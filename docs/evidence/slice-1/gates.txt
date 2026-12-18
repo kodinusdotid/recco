@@ -1,0 +1,22 @@
+# Gerbang otomatis Slice 1, 2026-12-19T03:13:03+07:00
+$ cargo fmt --all --check
+(OK)
+$ cargo clippy --workspace --all-targets --locked -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+$ cargo test --workspace --locked
+     Running unittests src/lib.rs (target/debug/build/recco-core/2f5ef983dfab8308/out/recco_core-2f5ef983dfab8308)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs (target/debug/build/recco-linux/730233d83eadb715/out/recco-730233d83eadb715)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/recco-store/367336105cc595b1/out/recco_store-367336105cc595b1)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/recco-ui-gtk/15695b8b428e5347/out/recco_ui_gtk-15695b8b428e5347)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ python3 -I scripts/check-boundaries.py
+crate netral diperiksa: recco-core, recco-store
+boundary OK: tidak ada ketergantungan terlarang
+$ cargo build --release --workspace --locked
+    Finished `release` profile [optimized] target(s) in 0.04s

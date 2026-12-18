@@ -166,7 +166,7 @@ Penegasan dari pemilik: target M1 Ubuntu 26.10; Windows dan 24.04 ditunda; **tid
 
 | Slice | Status | Catatan |
 |---|---|---|
-| 1 Application Skeleton | **IN PROGRESS** | Desain/AC: `docs/ARCHITECTURE.md` §4 |
+| 1 Application Skeleton | **SELESAI dengan batasan tercatat** (2026-12-19) | S1-AC1..13 lulus (AC8 sebagian; AC2 dengan batasan), **S1-AC14 (aksesibilitas) tidak diverifikasi**. Bukti: `docs/evidence/slice-1/`. Desain/AC: `docs/ARCHITECTURE.md` §4 |
 | 2 Basic Capture | NOT STARTED | Menunggu Slice 1; deliverable pertama menutup OR-2 |
 | 3 Recording Pipeline | NOT STARTED | OR-1, OR-4, OR-5, OR-6 |
 | 4 Reliability | NOT STARTED | OR-3 |
@@ -187,7 +187,7 @@ Sumber: PRD §28.5. Setiap risiko punya mitigasi dan acceptance criteria; **tida
 | OR-5 | L-1 belum ada; stok 26.10 tanpa H.264/AAC | C | OPEN | Tanpa bundling; `EncoderProbe`; §12.7; memo L-1 sebelum rilis publik |
 | OR-6 | Jalur software dasar belum terbukti real-time (VP9 1080p30 tidak real-time; x264 di universe) | B, C | OPEN | Uji kapabilitas real-time + turun preset + peringatan; ≥ 28,5 FPS atau peringatan eksplisit |
 | OR-7 | Zero-copy/encode HW tidak ada di 26.10 pada GPU referensi | A | OPEN (bukan M1) | Ditunda; tak ada janji HW di M1 |
-| OR-8 | Paket `-dev` belum terpasang; CI belum ada | C | OPEN (mitigasi aktif) | `scripts/dev-sysroot.sh`; CI di Phase 0; boundary AC-29 sebelum M1 |
+| OR-8 | Paket `-dev` belum terpasang; CI belum ada | C | OPEN (mitigasi aktif dan terbukti: Slice 1 dibangun dengan `scripts/dev-sysroot.sh`) | `scripts/dev-sysroot.sh`; CI di Phase 0; boundary AC-29 sebelum M1 |
 | OR-9 | Scope M1 belum dibekukan | D | OPEN | Hanya butir P0 M1 kandidat |
 | OR-10 | 26.10 rilis interim | D | OPEN | PAL; OQ-26 |
 | OR-11 | Format paket (OQ-27) | C | OPEN | Tidak bergantung pada Slice 1–3 |

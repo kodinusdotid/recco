@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Recco
+Comment=Perekam layar untuk GNOME Wayland
+Exec=recco
+Icon=media-record
+Terminal=false
+Categories=GNOME;GTK;AudioVideo;Recorder;
+StartupNotify=true
+DBusActivatable=false
