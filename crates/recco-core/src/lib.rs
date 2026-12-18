@@ -2,8 +2,10 @@
 
 pub mod diagnostics;
 pub mod error;
+pub mod preview;
 pub mod state;
 
 pub use diagnostics::{DiagnosticsReport, Entry, Status};
 pub use error::{Error, Result};
+pub use preview::{PreviewEvent, PreviewState};
 pub use state::{RecordingState, StateError, UiState};

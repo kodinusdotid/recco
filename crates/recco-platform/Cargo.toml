@@ -1,0 +1,16 @@
+[package]
+name = "recco-platform"
+description = "Recco: kontrak platform netral (tipe frame, trait capture). Tanpa GTK/GStreamer/portal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+async-channel = "2"
+
+[lints]
+workspace = true
