@@ -1,18 +1,22 @@
 //! `adw::Application`: siklus hidup, aksi, sinyal.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::DiagnosticsReport;
 
-use crate::window;
+use crate::model::{Capabilities, Section, Settings};
+use crate::{style, window};
 
 /// ID aplikasi (PRD §2).
 pub const APP_ID: &str = "id.kodinus.recco";
 
+/// Penyimpan pengaturan yang disediakan composition root. Dipanggil di thread pekerja (bukan main loop GTK).
+pub type SettingsSaver = Arc<dyn Fn(&Settings) -> Result<(), String> + Send + Sync>;
+
 /// Data awal dari composition root.
-#[derive(Debug, Clone)]
 pub struct UiInit {
     /// Versi aplikasi.
     pub version: String,
@@ -20,6 +24,23 @@ pub struct UiInit {
     pub diagnostics: DiagnosticsReport,
     /// Pesan untuk ditampilkan sebagai toast saat jendela muncul (mis. config dipulihkan).
     pub startup_notice: Option<String>,
+    /// Kapabilitas runtime: menentukan kontrol mana yang aktif.
+    pub capabilities: Capabilities,
+    /// Pengaturan awal (dari konfigurasi).
+    pub settings: Settings,
+    /// Menyimpan pengaturan yang diubah pengguna.
+    pub save_settings: SettingsSaver,
+}
+
+impl std::fmt::Debug for UiInit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UiInit")
+            .field("version", &self.version)
+            .field("startup_notice", &self.startup_notice)
+            .field("capabilities", &self.capabilities)
+            .field("settings", &self.settings)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Jalankan aplikasi sampai keluar. Mengembalikan kode keluar proses.
@@ -70,6 +91,7 @@ fn watch_signals() {
 }
 
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
+    style::install();
     let quit = gio::ActionEntry::builder("quit")
         .activate(|app: &adw::Application, _, _| {
             tracing::info!("aksi app.quit");
@@ -91,4 +113,11 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     app.add_action_entries([quit, about, diagnostics]);
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
+    app.set_accels_for_action("win.toggle-record", &["<Primary>r"]);
+    for (i, s) in Section::ALL.iter().enumerate() {
+        app.set_accels_for_action(
+            &format!("win.navigate::{}", s.id()),
+            &[&format!("<Alt>{}", i + 1)],
+        );
+    }
 }

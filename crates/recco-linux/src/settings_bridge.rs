@@ -1,0 +1,109 @@
+//! Jembatan `Config` (store) <-> `Settings` (UI). UI tidak bergantung pada `recco-store`.
+
+use std::sync::{Arc, Mutex};
+
+use recco_store::{Config, Paths};
+use recco_ui_gtk::{Settings, SettingsSaver};
+
+/// Nilai yang ditampilkan UI.
+pub fn to_settings(c: &Config) -> Settings {
+    Settings {
+        output_dir: c.paths.videos.clone(),
+        fps: c.video.fps,
+        encoder: c.video.encoder.clone(),
+        video_bitrate_kbps: c.video.bitrate_kbps,
+        scale: c.video.scale.clone(),
+        container: c.video.container.clone(),
+        codec: c.video.codec.clone(),
+        cursor: c.video.cursor,
+        system_audio: c.audio.system_enabled,
+        mic: c.audio.mic_enabled,
+        mic_device: c.audio.mic_device.clone(),
+        sample_rate: c.audio.sample_rate,
+        audio_bitrate_kbps: c.audio.bitrate_kbps,
+        countdown_s: c.ui.countdown_s,
+        notifications: c.ui.notifications,
+        start_minimized: c.ui.start_minimized,
+    }
+}
+
+/// Terapkan nilai UI ke konfigurasi. Bidang yang tidak dikenal UI (mis. screenshot) tidak disentuh.
+pub fn apply(c: &mut Config, s: &Settings) {
+    c.paths.videos.clone_from(&s.output_dir);
+    c.video.fps = s.fps;
+    c.video.encoder.clone_from(&s.encoder);
+    c.video.bitrate_kbps = s.video_bitrate_kbps;
+    c.video.scale.clone_from(&s.scale);
+    c.video.container.clone_from(&s.container);
+    c.video.codec.clone_from(&s.codec);
+    c.video.cursor = s.cursor;
+    c.audio.system_enabled = s.system_audio;
+    c.audio.mic_enabled = s.mic;
+    c.audio.mic_device.clone_from(&s.mic_device);
+    c.audio.sample_rate = s.sample_rate;
+    c.audio.bitrate_kbps = s.audio_bitrate_kbps;
+    c.ui.countdown_s = s.countdown_s;
+    c.ui.notifications = s.notifications;
+    c.ui.start_minimized = s.start_minimized;
+}
+
+/// Penyimpan untuk UI: validasi, tulis atomik, dan baru memperbarui salinan di memori bila berhasil.
+pub fn saver(paths: Paths, config: Config) -> SettingsSaver {
+    let current = Arc::new(Mutex::new(config));
+    Arc::new(move |s: &Settings| {
+        let mut guard = current
+            .lock()
+            .map_err(|_| "status konfigurasi tidak konsisten".to_string())?;
+        let mut next = guard.clone();
+        apply(&mut next, s);
+        let problems = next.problems();
+        if !problems.is_empty() {
+            return Err(problems.join("; "));
+        }
+        recco_store::save(&paths, &next).map_err(|e| e.to_string())?;
+        *guard = next;
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_is_lossless() {
+        let mut c = Config::default();
+        c.paths.videos = "/tmp/x".into();
+        c.video.fps = 60;
+        c.audio.mic_device = "usb".into();
+        c.ui.countdown_s = 3;
+        let mut back = Config::default();
+        back.screenshot.delay_s = 7;
+        apply(&mut back, &to_settings(&c));
+        back.screenshot = c.screenshot.clone();
+        assert_eq!(back, c);
+    }
+
+    #[test]
+    fn saver_persists_and_rejects_invalid_values() {
+        let d = std::env::temp_dir().join(format!("recco-bridge-{}", std::process::id()));
+        let paths = Paths::with_roots(&d.join("cfg"), &d.join("state"));
+        let save = saver(paths.clone(), Config::default());
+
+        let mut s = to_settings(&Config::default());
+        s.output_dir = "/srv/rekaman".into();
+        save(&s).unwrap();
+        let loaded = recco_store::load_or_default(&paths).unwrap();
+        assert_eq!(loaded.config.paths.videos, "/srv/rekaman");
+
+        s.fps = 0;
+        assert!(save(&s).is_err());
+        let loaded = recco_store::load_or_default(&paths).unwrap();
+        assert_eq!(
+            loaded.config.video.fps, 30,
+            "nilai tidak valid tidak ditulis"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

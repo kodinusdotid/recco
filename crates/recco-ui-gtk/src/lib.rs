@@ -1,8 +1,13 @@
-//! UI Linux: GTK4 + libadwaita (Slice 1: kerangka aplikasi).
+//! UI Linux: GTK4 + libadwaita (kerangka aplikasi, toolbar rekam, navigasi, halaman pengaturan).
 
 mod app;
 mod availability;
+mod model;
+mod pages;
+mod style;
+mod toolbar;
 mod window;
 
-pub use app::{APP_ID, UiInit, run};
+pub use app::{APP_ID, SettingsSaver, UiInit, run};
 pub use availability::{RecordAvailability, record_availability};
+pub use model::{Capabilities, Capability, Settings};

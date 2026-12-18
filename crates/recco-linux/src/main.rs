@@ -2,11 +2,12 @@
 
 mod env_probe;
 mod logging;
+mod settings_bridge;
 
 use std::process::ExitCode;
 
 use recco_store::{LoadOutcome, Paths, RecoveryReason};
-use recco_ui_gtk::UiInit;
+use recco_ui_gtk::{Capabilities, UiInit};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -56,10 +57,15 @@ fn main() -> ExitCode {
         }
     };
 
+    let settings = settings_bridge::to_settings(&loaded.config);
     let init = UiInit {
         version: VERSION.to_string(),
         diagnostics: env_probe::collect(VERSION),
         startup_notice,
+        // Belum ada capture/rekaman yang tersambung: semua kontrol terkait nonaktif dengan alasan (PLAT-02).
+        capabilities: Capabilities::default(),
+        settings,
+        save_settings: settings_bridge::saver(paths, loaded.config),
     };
     let code = recco_ui_gtk::run(init);
     ExitCode::from(code.get())

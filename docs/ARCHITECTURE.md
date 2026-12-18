@@ -42,8 +42,8 @@ recco-linux (bin "recco", composition root)
 |---|---|---|
 | `recco-core` | `RecordingState` + transisi legal (REC-08), `DiagnosticsReport` (PLAT-01, tipe + render teks), tipe error bersama | `thiserror` |
 | `recco-store` | Path XDG; `Config` TOML ber-versi skema, migrasi, fallback+backup bila korup (SET-09), tulis atomik | `serde`, `toml`, `thiserror` |
-| `recco-ui-gtk` | `adw::Application` (ID `id.kodinus.recco`), siklus hidup, jendela utama, dialog diagnostik dan tentang, aksi | `gtk4`, `libadwaita`, `tracing` |
-| `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jalankan UI | `tracing`, `tracing-subscriber` |
+| `recco-ui-gtk` | `adw::Application` (ID `id.kodinus.recco`), siklus hidup, jendela panel kontrol (toolbar rekam, navigasi samping, halaman), dialog diagnostik dan tentang, aksi; model tampilan murni (`model.rs`: kapabilitas → status kontrol) yang diuji tanpa display. Tidak bergantung pada `recco-store`: pengaturan diterima sebagai struct `Settings` + callback simpan dari composition root | `gtk4`, `libadwaita`, `tracing` |
+| `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), jalankan UI | `tracing`, `tracing-subscriber` |
 
 ## 3. Batas slice 1–5
 
@@ -64,7 +64,7 @@ Tiap slice menghasilkan aplikasi yang **dapat dibangun dan dijalankan**. Item di
 ### 4.1 Perilaku
 
 1. **Peluncuran:** `recco` memulai `adw::Application` `id.kodinus.recco`. Instans kedua tidak membuat jendela baru: meneruskan aktivasi ke instans pertama lalu keluar dengan kode 0.
-2. **Jendela utama** (`AdwApplicationWindow`): header bar dengan menu (Diagnostik, Tentang, Keluar); `AdwStatusPage` menampilkan status rekaman dari `RecordingState` (Slice 1: **Idle**, "Siap"); tombol *Mulai merekam* **dinonaktifkan** dengan alasan terlihat ("Penangkapan layar belum tersedia pada versi ini"). Ukuran dasar dan judul tersedia untuk pembaca layar.
+2. **Jendela utama** (`AdwApplicationWindow`, panel kontrol; diperbarui setelah Slice 1, lihat §4.4): header bar dengan menu (Diagnostik, Tentang, Keluar); **toolbar rekam** di bawah header; **navigasi samping** (Beranda, Umum, Video, Audio, Perekaman, Keluaran, Tentang); halaman konten. Status rekaman dari `RecordingState` (Slice 1: **Idle**); tombol *REC* dan *Mulai merekam* **dinonaktifkan** dengan alasan terlihat ("Penangkapan layar belum tersedia pada versi ini"). Judul halaman dan label kontrol tersedia untuk pembaca layar.
 3. **Aksi:** `app.quit` (Ctrl+Q), `app.diagnostics`, `app.about`. Aksi diekspor lewat D-Bus oleh `GApplication` sehingga dapat diuji dari luar.
 4. **Sinyal:** SIGINT/SIGTERM → keluar dengan anggun (kode 0).
 5. **Konfigurasi:** `~/.config/recco/config.toml` (`$XDG_CONFIG_HOME`). Tidak ada → dibuat dari default. Korup atau skema lebih baru dari yang didukung → salin ke `config.toml.corrupt-<epoch>` lalu pakai default dan tampilkan toast; aplikasi **tetap jalan** (SET-09). Penulisan atomik (tulis berkas sementara, `fsync`, `rename`).
@@ -96,6 +96,16 @@ Slice 1 **tidak** dinyatakan selesai sampai S1-AC1..AC13 lulus pada Ubuntu 26.10
 ### 4.3 Yang sengaja ditunda dari Slice 1
 
 CLI/IPC (`--record` dst.; PLAT-03 sisanya), `PlatformCapabilities` penuh (Slice 2), ikon aplikasi final dan `.desktop` terpasang (Phase 4; berkas `data/linux/id.kodinus.recco.desktop` disiapkan agar GNOME mengasosiasikan jendela), i18n, tema kustom.
+
+### 4.4 Panel kontrol (pembaruan UI pasca-Slice 1)
+
+Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni `toolbar_model(RecordingState, &Capabilities)` dan `audio_indicator(..)`; aksi jendela `win.toggle-record` (Ctrl+R), `win.pause`, dan `win.navigate(s)` (Alt+1…7) menjadi satu-satunya sumber status aktif tombol.
+
+- **Toolbar rekam:** mode sumber (Layar/Jendela/Wilayah), tombol status audio sistem dan mikrofon (membuka halaman Audio), indikator status, waktu dan jeda (hanya saat sesi berjalan), tombol REC/STOP. Saat diam tetapi tidak dapat merekam, indikator menampilkan "Belum siap", bukan "Siap". Log `jendela utama ditampilkan` tetap memuat label `UiState` (uji sistem S1-AC2).
+- **Kapabilitas:** `Capabilities` (rekam, wilayah, jeda, audio sistem, mikrofon) diisi composition root; default konservatif = semua tidak tersedia dengan alasan. Kontrol yang belum berfungsi dinonaktifkan dengan alasan (PLAT-02) atau tidak ditampilkan (screenshot, daftar rekaman terbaru, level input).
+- **Pengaturan:** hanya folder keluaran yang dapat diubah (dialog asinkron, validasi `access::can-write`, simpan via `gio::spawn_blocking`; UI diperbarui hanya bila simpan berhasil). Nilai video/audio/perekaman ditampilkan baca-saja sampai pipeline yang memakainya ada.
+- **Tema:** palet grafit untuk mode gelap (variabel warna libadwaita + kelas `recco-*`); aplikasi meminta `PreferDark`. Ini menyimpang dari PRD §15.1 ("mengikuti sistem") atas arahan desain pemilik produk; pilihan terang eksplisit dari sistem (`prefer-light`) tetap dihormati dan memakai Adwaita terang dengan aksen Recco.
+- **Idle:** tidak ada timer atau animasi saat diam; diukur 0,0–0,13% CPU (sama dengan UI Slice 1, 0,03–0,1%) bila jendela tidak disentuh. Interaksi penunjuk selama pengukuran S1-AC10 menaikkan angka dan bukan regresi.
 
 ## 5. Pengujian dan definisi selesai
 
