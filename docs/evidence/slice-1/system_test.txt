@@ -1,0 +1,41 @@
+# Slice 1 uji sistem  2026-12-19T03:11:29+07:00  bin=/home/cakadi190/projects/rust/recco/target/debug/recco
+# sesi: wayland / ubuntu:GNOME / WAYLAND_DISPLAY=wayland-0
+== A. peluncuran bersih (S1-AC2, AC5 sistem, AC7)
+PASS  S1-AC2 nama D-Bus id.kodinus.recco dimiliki
+PASS  S1-AC2 log 'jendela utama ditampilkan' (status Siap, tombol rekam nonaktif)
+PASS  S1-AC5 config default dibuat
+PASS  S1-AC7 log berkas ada dan stderr juga memuat log
+INFO  daftar jendela compositor: Error: GDBus.Error:org.freedesktop.DBus.Error.AccessDenied: GetWindows is not allowed
+== B. instans kedua (S1-AC3)
+PASS  S1-AC3 instans kedua keluar <= 5 s
+PASS  S1-AC3 instans kedua kode 0
+PASS  S1-AC3 tepat satu proses recco tersisa
+PASS  S1-AC3 instans pertama memfokuskan jendela
+== C. sumber daya idle 30 s (S1-AC10) dan jaringan (S1-AC11)
+INFO  pemanasan 5 s (biaya startup tidak dihitung sebagai idle; AC-22 mengukur kondisi idle)
+INFO  CPU idle=0.1%  RSS=114.7 MB
+PASS  S1-AC10 CPU idle < 1%
+PASS  S1-AC10 RSS < 150 MB
+PASS  S1-AC11 tanpa soket INET (jumlah=0)
+== D. keluar lewat aksi D-Bus app.quit (S1-AC4)
+INFO  waktu keluar: 0.12 s
+PASS  S1-AC4 app.quit menutup <= 3 s
+PASS  S1-AC4 kode keluar 0
+PASS  S1-AC4 tidak ada proses yatim
+PASS  S1-AC4 log mencatat aksi quit dan berhenti
+== E. SIGTERM (S1-AC4)
+PASS  S1-AC4 SIGTERM keluar anggun <= 3 s, kode 0 (rc=0)
+PASS  S1-AC4 tidak ada proses yatim setelah SIGTERM
+== F. config korup pada peluncuran nyata (S1-AC6)
+PASS  S1-AC6 aplikasi tetap berjalan dan tampil
+PASS  S1-AC6 cadangan config.toml.corrupt-* berisi berkas asli
+PASS  S1-AC6 config default sah ditulis
+PASS  S1-AC6 log memuat peringatan pemulihan
+== G. config skema lebih baru (S1-AC5)
+PASS  S1-AC5 skema 99 dicadangkan (bukan ditimpa) dan aplikasi jalan
+== H. direktori state tidak dapat dibuat (S1-AC7 degradasi)
+PASS  S1-AC7 log berkas tidak dapat dibuat -> aplikasi tetap jalan
+PASS  S1-AC7 peringatan 'log berkas dinonaktifkan' ke stderr
+PASS  akhir: tidak ada proses recco tersisa
+== RINGKASAN: PASS=25 FAIL=0
+# direktori sementara: /tmp/tmp.wq3zhpP1Tx

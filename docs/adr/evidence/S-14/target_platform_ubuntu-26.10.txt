@@ -1,0 +1,55 @@
+# Fakta platform target Ubuntu 26.10 (host ini), 2026-12-19T02:25:05+07:00
+os: Ubuntu 26.10 (stonking)
+kernel: 7.3.0-15-generic
+session: XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME
+--- versi paket (dpkg)
+gnome-shell: 51.0-2ubuntu3
+mutter: (tidak terpasang)
+libgtk-4-1: 4.24.1+ds-1
+libadwaita-1-0: 1.10.0-0ubuntu2
+libglib2.0-0t64: 2.90.0-1
+pipewire: 1.6.8-1ubuntu4.26.10.1
+wireplumber: 0.5.17-1ubuntu1
+xdg-desktop-portal: 1.21.1+ds-1ubuntu6
+xdg-desktop-portal-gnome: 51.0-0ubuntu1
+xdg-desktop-portal-gtk: 1.15.3-2ubuntu2
+gstreamer1.0-pipewire: 1.6.8-1ubuntu4.26.10.1
+libgstreamer1.0-0: 1.28.7-1
+gstreamer1.0-plugins-base: 1.28.7-1ubuntu0.3
+gstreamer1.0-plugins-good: 1.28.7-1ubuntu0.2
+libva2: 2.24.1-2
+mesa-va-drivers: (tidak terpasang)
+flatpak: (tidak terpasang)
+snapd: 2.78+ubuntu26.10
+xserver-xorg: (tidak terpasang)
+gnome-session: 51.0-0ubuntu1
+ubuntu-session: 51.0-0ubuntu1
+gnome-session-xsession: (tidak terpasang)
+xwayland: 2:24.1.14-1
+--- sesi tersedia
+ls: cannot access '/usr/share/xsessions': No such file or directory
+/usr/share/wayland-sessions:
+gnome-classic.desktop
+gnome.desktop
+ubuntu.desktop
+--- -dev (untuk membangun PoC Rust)
+libgtk-4-dev: 4.24.1+ds-1 (terpasang: tidak)
+libadwaita-1-dev: 1.10.0-0ubuntu2 (terpasang: tidak)
+libgstreamer1.0-dev: 1.28.7-1 (terpasang: tidak)
+libgstreamer-plugins-base1.0-dev: 1.28.7-1ubuntu0.3 (terpasang: tidak)
+libpipewire-0.3-dev: 1.6.8-1ubuntu4.26.10.1 (terpasang: tidak)
+--- pencarian paket plugin VA GStreamer di arsip
+clapper - Simple and modern GNOME media player
+clapper-common - Simple and modern GNOME media player - common files
+clapper-enhancers - Simple and modern GNOME media player - plugins
+gir1.2-clapper-0.0 - GObject introspection data for the clapper library
+gir1.2-clappergtk-0.0 - GObject introspection data for the clapper-gtk library
+libclapper-0.0-0 - Media player library used by Clapper
+libclapper-dev - Media player library used by Clapper - development files
+libclapper-gtk-0.0-0 - GTK integration library used by Clapper
+libclapper-gtk-dev - GTK integration library used by Clapper - development files
+--- libgstva di deb plugins-bad yang diunduh?
+0
+--- rust
+rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo 1.100.1 (3acc79c0c 2026-11-05)

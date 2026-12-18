@@ -1,0 +1,30 @@
+{
+ "seconds_of_media": 300,
+ "encode_wall_s": 162.9,
+ "mkv_bytes": 273641949,
+ "actual_mbps": 7.3,
+ "remux_s": 0.31,
+ "remux_rc": 0,
+ "mp4_bytes": 273693145,
+ "remux_MBps": 894.8,
+ "extrapolated_1h_8mbps_s": 4.0,
+ "video_payload_md5_equal": true,
+ "audio_payload_md5_equal": false,
+ "video_bytes": [
+  267561518,
+  267561518
+ ],
+ "audio_bytes": [
+  6002683,
+  6002683
+ ],
+ "last_pts_mkv": {
+  "video": 300.00033333299996,
+  "audio": 300.01033333299995
+ },
+ "last_pts_mp4": {
+  "video": 299.967,
+  "audio": 300.01033333299995
+ },
+ "max_pts_delta_ms": 33.3
+}

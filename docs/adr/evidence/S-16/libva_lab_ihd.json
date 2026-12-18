@@ -1,0 +1,46 @@
+{
+ "device": "/dev/dri/renderD128",
+ "vaInitialize": 0,
+ "libva": "1.24",
+ "vendor": "Intel iHD driver for Intel(R) Gen Graphics - 26.2.4 ()",
+ "profiles": {
+  "0(0)": [
+   "VLD"
+  ],
+  "MPEG2Main(1)": [
+   "VLD"
+  ],
+  "H264Main(6)": [
+   "VLD",
+   "EncSliceLP"
+  ],
+  "H264High(7)": [
+   "VLD",
+   "EncSliceLP"
+  ],
+  "12(12)": [
+   "VLD",
+   "EncPicture"
+  ],
+  "H264ConstrainedBaseline(13)": [
+   "VLD",
+   "EncSliceLP"
+  ],
+  "H264MultiviewHigh(14)": [
+   "VLD"
+  ],
+  "HEVCMain(17)": [
+   "VLD"
+  ],
+  "HEVCMain10(18)": [
+   "VLD"
+  ],
+  "VP9Profile0(19)": [
+   "VLD"
+  ],
+  "VP9Profile2(21)": [
+   "VLD"
+  ]
+ },
+ "h264_encode_capable": true
+}

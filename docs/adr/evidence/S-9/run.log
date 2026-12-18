@@ -1,0 +1,6 @@
+default_sink_before=alsa_output.usb-Jieli_Technology_USB_Composite_Device_4250315A34353416-00.analog-stereo
+default_sink_after_create=alsa_output.usb-Jieli_Technology_USB_Composite_Device_4250315A34353416-00.analog-stereo
+serial sys=647 mic=648
+wall_capture_s=60.011
+default_sink_end=alsa_output.usb-Jieli_Technology_USB_Composite_Device_4250315A34353416-00.analog-stereo
+node virtual tersisa: 0

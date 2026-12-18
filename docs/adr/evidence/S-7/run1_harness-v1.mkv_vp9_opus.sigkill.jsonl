@@ -1,0 +1,1 @@
+{"cfg": "mkv_vp9_opus", "i": 0, "mode": "sigkill", "T": 11.48, "file_size": 507013, "remux_s": 180.1, "remux_rc": -999, "header_duration": null, "seekable": false, "discover_err": null, "read_video_s": null, "read_audio_s": null, "probe_err": "ERROR: pipeline doesn't want to preroll.", "recovered": false}

@@ -1,0 +1,23 @@
+[package]
+name = "recco-linux"
+description = "Recco untuk Linux: composition root (binary `recco`)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "recco"
+path = "src/main.rs"
+
+[dependencies]
+recco-core.workspace = true
+recco-store.workspace = true
+recco-ui-gtk.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

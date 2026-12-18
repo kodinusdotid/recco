@@ -1,0 +1,24 @@
+# portal_caps 2026-12-19T00:12:12+07:00
+os=Ubuntu 26.10 session=wayland desktop=ubuntu:GNOME
+gnome-shell=GNOME Shell 51.0
+pipewire=Linked with libpipewire 1.6.8
+pkg xdg-desktop-portal 1.21.1+ds-1ubuntu6
+pkg xdg-desktop-portal-gnome 51.0-0ubuntu1
+portal.ScreenCast.version: u 5
+portal.Screenshot.version: u 2
+portal.GlobalShortcuts.version: u 2
+portal.Camera.version: u 1
+portal.RemoteDesktop.version: u 2
+portal.Notification.version: u 1
+portal.Settings.version: u 2
+portal.Background.version: u 2
+ScreenCast.AvailableSourceTypes: u 7  (bitmask: 1=monitor 2=window 4=virtual)
+ScreenCast.AvailableCursorModes: u 7  (bitmask: 1=hidden 2=embedded 4=metadata)
+impl portals aktif:
+  org.freedesktop.impl.portal.PermissionStore
+  org.freedesktop.impl.portal.Secret
+  org.freedesktop.impl.portal.desktop.gnome
+  org.freedesktop.impl.portal.desktop.gtk
+portal config:
+  gnome-portals.conf
+  portals

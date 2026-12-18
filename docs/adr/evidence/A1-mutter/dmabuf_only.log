@@ -1,0 +1,20 @@
+Setting pipeline to PAUSED ...
+ERROR: from element /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0: No supported formats found
+Additional debug info:
+../src/gst/gstpipewiresrc.c(1259): gst_pipewire_src_negotiate (): /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0:
+This element does not have formats in common with the peer
+ERROR: pipeline doesn't want to preroll.
+ERROR: from element /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0: stream error: No supported formats found
+Additional debug info:
+../src/gst/gstpipewiresrc.c(929): on_state_changed (): /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0
+ERROR: pipeline doesn't want to preroll.
+ERROR: from element /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0: Internal data stream error.
+Additional debug info:
+../libs/gst/base/gstbasesrc.c(3187): gst_base_src_loop (): /GstPipeline:pipeline0/GstPipeWireSrc:pipewiresrc0:
+streaming stopped, reason not-negotiated (-4)
+Failed to set pipeline to PAUSED.
+Setting pipeline to NULL ...
+Details:
+details, flow-return=(int)-4;
+ERROR: pipeline doesn't want to preroll.
+Freeing pipeline ...

@@ -1,0 +1,84 @@
+//! Composition root Linux: logging, konfigurasi, diagnostik, UI.
+
+mod env_probe;
+mod logging;
+
+use std::process::ExitCode;
+
+use recco_store::{LoadOutcome, Paths, RecoveryReason};
+use recco_ui_gtk::UiInit;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn main() -> ExitCode {
+    let paths = match Paths::from_env() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("recco: fatal: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let log_warning = logging::init(&paths);
+    install_panic_hook();
+    tracing::info!(version = VERSION, "Recco dimulai");
+    if let Some(w) = log_warning {
+        tracing::warn!("{w}");
+    }
+
+    let loaded = match recco_store::load_or_default(&paths) {
+        Ok(l) => l,
+        Err(e) => {
+            // Tidak dapat membaca/menulis konfigurasi sama sekali (mis. disk/izin): fatal, dengan pesan jelas.
+            tracing::error!(error = %e, "konfigurasi tidak dapat dimuat atau dibuat");
+            eprintln!("recco: fatal: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let startup_notice = match &loaded.outcome {
+        LoadOutcome::Created => {
+            tracing::info!("konfigurasi default dibuat");
+            None
+        }
+        LoadOutcome::Loaded => {
+            tracing::info!("konfigurasi dimuat");
+            None
+        }
+        LoadOutcome::Migrated { from } => {
+            tracing::info!(from, "konfigurasi dimigrasi");
+            None
+        }
+        LoadOutcome::Recovered { backup, reason } => {
+            tracing::warn!(backup = %backup.display(), ?reason, "konfigurasi tidak valid; default dipakai, berkas lama dicadangkan");
+            Some(match reason {
+                RecoveryReason::NewerSchema(_) => "Konfigurasi berasal dari versi Recco yang lebih baru; pengaturan default dipakai dan berkas lama dicadangkan.".to_string(),
+                _ => "Konfigurasi rusak; pengaturan default dipakai dan berkas lama dicadangkan.".to_string(),
+            })
+        }
+    };
+
+    let init = UiInit {
+        version: VERSION.to_string(),
+        diagnostics: env_probe::collect(VERSION),
+        startup_notice,
+    };
+    let code = recco_ui_gtk::run(init);
+    ExitCode::from(code.get())
+}
+
+fn install_panic_hook() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_else(|| "?".into());
+        let msg = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "panic".into());
+        tracing::error!(location = %loc, "PANIC: {msg}");
+        default(info);
+    }));
+}

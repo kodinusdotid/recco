@@ -1,0 +1,24 @@
+# S-16: jalur encode HW via GStreamer pada Ubuntu 26.10 / Intel CometLake-U UHD (8086:9b41), 2026-12-19T02:25:48+07:00
+## plugin qsv (gstreamer1.0-plugins-bad 1.28.6-1ubuntu1, universe)
+Plugin Details:
+  Name                     qsv
+  Description              Intel Quick Sync Video plugin
+  Filename                 /tmp/claude-1000/s/717808698645/scratchpad/lab-codecs/root/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstqsv.so
+  Version                  1.28.6
+  License                  LGPL
+  Source module            gst-plugins-bad
+  Documentation            https://gstreamer.freedesktop.org/documentation/qsv/
+  Source release date      2026-08-05
+  Binary package           GStreamer Bad Plugins (Ubuntu)
+  Origin URL               https://launchpad.net/ubuntu/+source/gst-plugins-bad1.0
+
+  Warning: No Intel graphics cards detected!
+
+
+  0 features:
+
+## qsvh264enc
+WARNING: erroneous pipeline: no element "qsvh264enc"
+## plugin va (libgstva): ada di deb plugins-bad? 0  (0 = tidak ada)
+## runtime oneVPL: libvpl2 1:2.16.0-1; libmfx-gen1.2 kandidat 26.1.2-1.1 (oneVPL GPU runtime ini menargetkan Gen12+; Comet Lake = Gen9.5, bukan fakta yang diverifikasi di sini)
+## kesimpulan teknis: tidak ada jalur encode HW GStreamer yang bekerja di host ini dari arsip; libva-level iHD mampu (lihat libva_lab_ihd.json)

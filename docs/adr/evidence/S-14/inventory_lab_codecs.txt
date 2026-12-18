@@ -1,0 +1,96 @@
+# tanggal: 2026-12-19T00:32:12+07:00
+# host: Ubuntu 26.10 kernel 7.3.0-15-generic
+# GST_PLUGIN_PATH='/tmp/claude-1000/s/717808698645/scratchpad/lab-codecs/root/usr/lib/x86_64-linux-gnu/gstreamer-1.0'  GST_REGISTRY='/tmp/claude-1000/s/717808698645/scratchpad/lab-codecs/registry.bin'
+## elemen (ADA/TIDAK ADA)
+ADA        x264enc  (lisensi plugin: GPL; paket: ?)
+TIDAK ADA  openh264enc
+TIDAK ADA  vah264enc
+TIDAK ADA  vaapih264enc
+TIDAK ADA  nvh264enc
+TIDAK ADA  qsvh264enc
+TIDAK ADA  v4l2h264enc
+TIDAK ADA  avenc_h264_omx
+ADA        avenc_aac  (lisensi plugin: LGPL; paket: ?)
+TIDAK ADA  fdkaacenc
+TIDAK ADA  voaacenc
+TIDAK ADA  faac
+ADA        opusenc  (lisensi plugin: LGPL; paket: ?)
+ADA        vorbisenc  (lisensi plugin: LGPL; paket: ?)
+ADA        vp9enc  (lisensi plugin: LGPL; paket: ?)
+ADA        vp8enc  (lisensi plugin: LGPL; paket: ?)
+ADA        av1enc  (lisensi plugin: LGPL; paket: ?)
+ADA        svtav1enc  (lisensi plugin: LGPL; paket: ?)
+ADA        h264parse  (lisensi plugin: LGPL; paket: ?)
+ADA        aacparse  (lisensi plugin: LGPL; paket: ?)
+ADA        opusparse  (lisensi plugin: LGPL; paket: ?)
+ADA        vp9parse  (lisensi plugin: LGPL; paket: ?)
+ADA        matroskamux  (lisensi plugin: LGPL; paket: ?)
+ADA        mp4mux  (lisensi plugin: LGPL; paket: ?)
+ADA        qtmux  (lisensi plugin: LGPL; paket: ?)
+TIDAK ADA  isofmp4mux
+ADA        splitmuxsink  (lisensi plugin: LGPL; paket: ?)
+ADA        pipewiresrc  (lisensi plugin: MIT/X11; paket: ?)
+ADA        pipewiresink  (lisensi plugin: MIT/X11; paket: ?)
+ADA        audiomixer  (lisensi plugin: LGPL; paket: ?)
+ADA        compositor  (lisensi plugin: LGPL; paket: ?)
+
+## paket apt (komponen arsip dan versi kandidat)
+--- gstreamer1.0-plugins-good
+gstreamer1.0-plugins-good:
+  Installed: 1.28.7-1ubuntu0.2
+  Candidate: 1.28.7-1ubuntu0.2
+  Version table:
+ *** 1.28.7-1ubuntu0.2 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking-updates/main amd64 Packages
+--- gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-bad:
+  Installed: (none)
+  Candidate: 1.28.6-1ubuntu1
+  Version table:
+     1.28.6-1ubuntu1 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking/universe amd64 Packages
+--- gstreamer1.0-plugins-ugly
+gstreamer1.0-plugins-ugly:
+  Installed: (none)
+  Candidate: 1.28.7-1
+  Version table:
+     1.28.7-1 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking/universe amd64 Packages
+--- gstreamer1.0-libav
+gstreamer1.0-libav:
+  Installed: (none)
+  Candidate: 1.28.7-1
+  Version table:
+     1.28.7-1 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking/universe amd64 Packages
+--- gstreamer1.0-vaapi
+gstreamer1.0-vaapi:
+  Installed: (none)
+  Candidate: (none)
+  Version table:
+--- gstreamer1.0-va
+gstreamer1.0-vaapi:
+  Installed: (none)
+  Candidate: (none)
+  Version table:
+--- intel-media-va-driver
+intel-media-va-driver:
+  Installed: (none)
+  Candidate: 26.2.4+dfsg1-1
+  Version table:
+     26.2.4+dfsg1-1 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking/universe amd64 Packages
+--- libva2
+libva2:
+  Installed: 2.24.1-2
+  Candidate: 2.24.1-2
+  Version table:
+ *** 2.24.1-2 500
+        500 https://mirror.jagoanhosting.id/ubuntu stonking/main amd64 Packages
+--- openh264-gst-plugins
+
+## perangkat render
+total 0
+drwxr-xr-x  2 root root        100 Dec 18 22:22 by-path
+crw-rw----+ 1 root video  226,   1 Dec 18 22:22 card1
+crw-rw----+ 1 root render 226, 128 Dec 18 22:22 renderD128

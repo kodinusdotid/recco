@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>PENDING</pre><video id=v muted playsinline preload=auto></video>
+<script>
+const q = new URLSearchParams(location.search), r = {file: q.get("f"), events: []};
+const v = document.getElementById("v"), o = document.getElementById("o");
+const fin = () => { o.textContent = "RESULT " + JSON.stringify(r); console.log("RECCO_RESULT " + JSON.stringify(r)); };
+v.addEventListener("error", () => { r.error = v.error && (v.error.code + ":" + v.error.message); fin(); });
+v.addEventListener("loadedmetadata", () => { r.duration = v.duration; r.w = v.videoWidth; r.h = v.videoHeight; r.events.push("metadata");
+  v.currentTime = v.duration * 0.5; });
+v.addEventListener("seeked", () => { if (!r.seeked) { r.seeked = true; r.seek_to = v.currentTime; r.events.push("seeked"); v.play().catch(e => { r.play_err = String(e); fin(); });
+  setTimeout(() => { const qlt = v.getVideoPlaybackQuality(); r.advanced_s = +(v.currentTime - r.seek_to).toFixed(2); r.decoded_frames = qlt.totalVideoFrames; r.dropped = qlt.droppedVideoFrames; r.ok = r.advanced_s > 1 && r.decoded_frames > 30; fin(); }, 3000); } });
+v.src = q.get("f"); setTimeout(() => { if (!document.getElementById("o").textContent.startsWith("RESULT")) { r.timeout = true; fin(); } }, 25000);
+</script>

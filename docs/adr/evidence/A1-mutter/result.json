@@ -1,0 +1,31 @@
+{
+ "started": "2026-12-19T00:27:30+0700",
+ "session": "/org/gnome/Mutter/ScreenCast/Session/u1",
+ "stream": "/org/gnome/Mutter/ScreenCast/Stream/u1",
+ "node_id": 88,
+ "negotiate_any": {
+  "rc": 255,
+  "seconds": 0.04,
+  "dmabuf_in_caps": false,
+  "mentions_modifier": false,
+  "got_eos": false,
+  "timeout": false
+ },
+ "cpu_path": {
+  "rc": 0,
+  "seconds": 0.56,
+  "dmabuf_in_caps": false,
+  "mentions_modifier": false,
+  "got_eos": true,
+  "timeout": false
+ },
+ "dmabuf_only": {
+  "rc": 1,
+  "seconds": 0.03,
+  "dmabuf_in_caps": false,
+  "mentions_modifier": false,
+  "got_eos": false,
+  "timeout": false
+ },
+ "session_stopped": true
+}

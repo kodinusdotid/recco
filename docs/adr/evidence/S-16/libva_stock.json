@@ -1,0 +1,6 @@
+{
+ "device": "/dev/dri/renderD128",
+ "vaInitialize": -1,
+ "libva": "1.24",
+ "error": "unknown libva error"
+}

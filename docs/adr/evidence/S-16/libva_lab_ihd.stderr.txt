@@ -1,0 +1,5 @@
+libva info: VA-API version 1.24.0
+libva info: User environment variable requested driver 'iHD'
+libva info: Trying to open /tmp/claude-1000/s/717808698645/scratchpad/lab-codecs/root/usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
+libva info: Found init function __vaDriverInit_1_24
+libva info: va_openDriver() returns 0

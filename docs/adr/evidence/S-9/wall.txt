@@ -1,0 +1,1 @@
+wall_capture_s=60.011

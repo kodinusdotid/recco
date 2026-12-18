@@ -1,0 +1,24 @@
+{
+ "seconds_of_media": 30,
+ "video": {
+  "packets_mkv": 900,
+  "packets_mp4": 900,
+  "first_pts_mkv": 0.0,
+  "first_pts_mp4": 0.0,
+  "max_abs_delta_ms": 0.0,
+  "mean_abs_delta_ms": 0.0,
+  "constant_offset_ms": 0.0
+ },
+ "audio": {
+  "packets_mkv": 1407,
+  "packets_mp4": 1407,
+  "first_pts_mkv": 0.0,
+  "first_pts_mp4": 0.0,
+  "max_abs_delta_ms": 0.0,
+  "mean_abs_delta_ms": 0.0,
+  "constant_offset_ms": 0.0
+ },
+ "av_offset_mkv_ms": 0.0,
+ "av_offset_mp4_ms": 0.0,
+ "av_offset_change_ms": 0.0
+}

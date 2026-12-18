@@ -1,0 +1,9 @@
+//! Tipe inti Recco yang netral terhadap platform dan UI (NFR-M1, AC-29).
+
+pub mod diagnostics;
+pub mod error;
+pub mod state;
+
+pub use diagnostics::{DiagnosticsReport, Entry, Status};
+pub use error::{Error, Result};
+pub use state::{RecordingState, StateError, UiState};

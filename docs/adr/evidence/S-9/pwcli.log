@@ -1,0 +1,796 @@
+Welcome to PipeWire version 1.6.8. Type 'help' for usage.
+>> create-node adapter { factory.name=support.null-audio-sink node.name=recco-poc-sys media.class=Audio/Sink object.linger=false audio.position=[FL FR] priority.session=1 priority.driver=1 }
+1 = @proxy:3
+>> create-node adapter { factory.name=support.null-audio-sink node.name=recco-poc-mic media.class=Audio/Sink object.linger=false audio.position=[FL FR] priority.session=1 priority.driver=1 }
+2 = @proxy:4
+>> remote 0 is named 'pipewire-0'
+Error: "unsupported type PipeWire:Interface:SecurityContext"
+Error: "unsupported type PipeWire:Interface:Profiler"
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 added global: 	id 112, type PipeWire:Interface:Port/3
+ 		object.serial = "649"
+ 		object.path = "recco-poc-sys:playback_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "109"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "playback_FL"
+ 		port.direction = "in"
+ 		port.alias = "recco-poc-sys:playback_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 127, type PipeWire:Interface:Port/3
+ 		object.serial = "650"
+ 		object.path = "recco-poc-sys:playback_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "109"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "playback_FR"
+ 		port.direction = "in"
+ 		port.alias = "recco-poc-sys:playback_FR"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 123, type PipeWire:Interface:Port/3
+ 		object.serial = "651"
+ 		object.path = "recco-poc-sys:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "109"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "recco-poc-sys:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 115, type PipeWire:Interface:Port/3
+ 		object.serial = "652"
+ 		object.path = "recco-poc-sys:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "109"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "recco-poc-sys:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 added global: 	id 130, type PipeWire:Interface:Port/3
+ 		object.serial = "653"
+ 		object.path = "recco-poc-mic:playback_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "106"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "playback_FL"
+ 		port.direction = "in"
+ 		port.alias = "recco-poc-mic:playback_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 136, type PipeWire:Interface:Port/3
+ 		object.serial = "654"
+ 		object.path = "recco-poc-mic:playback_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "106"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "playback_FR"
+ 		port.direction = "in"
+ 		port.alias = "recco-poc-mic:playback_FR"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 125, type PipeWire:Interface:Port/3
+ 		object.serial = "655"
+ 		object.path = "recco-poc-mic:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "106"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "recco-poc-mic:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 132, type PipeWire:Interface:Port/3
+ 		object.serial = "656"
+ 		object.path = "recco-poc-mic:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "106"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "recco-poc-mic:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 added global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "657"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36626"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "wpctl"
+ 		pipewire.access = "unrestricted"
+remote 0 client 94 changed
+remote 0 removed global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "657"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36626"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "wpctl"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "658"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36632"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "pw-dump"
+ 		pipewire.access = "unrestricted"
+remote 0 client 94 changed
+remote 0 removed global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "658"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36632"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "pw-dump"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "659"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36636"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "pw-dump"
+ 		pipewire.access = "unrestricted"
+remote 0 client 94 changed
+remote 0 removed global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "659"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36636"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0-manager"
+ 		application.name = "pw-dump"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 94, type PipeWire:Interface:Client/3
+ 		object.serial = "660"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36640"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0"
+ 		application.name = "pw-cat"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 88, type PipeWire:Interface:Node/3
+ 		object.serial = "661"
+ 		factory.id = "9"
+ 		client.id = "94"
+ 		application.name = "pw-play"
+ 		node.name = "pw-play"
+ 		media.class = "Stream/Output/Audio"
+ 		media.type = "Audio"
+ 		media.category = "Playback"
+ 		media.role = "Music"
+remote 0 added global: 	id 116, type PipeWire:Interface:Client/3
+ 		object.serial = "662"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36639"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0"
+ 		application.name = "pw-cat"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 117, type PipeWire:Interface:Node/3
+ 		object.serial = "663"
+ 		factory.id = "9"
+ 		client.id = "116"
+ 		application.name = "pw-play"
+ 		node.name = "pw-play"
+ 		media.class = "Stream/Output/Audio"
+ 		media.type = "Audio"
+ 		media.category = "Playback"
+ 		media.role = "Music"
+remote 0 client 94 changed
+remote 0 client 116 changed
+remote 0 node 88 changed
+remote 0 node 117 changed
+remote 0 node 88 changed
+remote 0 node 88 changed
+remote 0 added global: 	id 124, type PipeWire:Interface:Port/3
+ 		object.serial = "664"
+ 		object.path = "pw-play:output_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "88"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "output_FL"
+ 		port.direction = "out"
+ 		port.alias = "pw-play:output_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 114, type PipeWire:Interface:Port/3
+ 		object.serial = "665"
+ 		object.path = "pw-play:output_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "88"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "output_FR"
+ 		port.direction = "out"
+ 		port.alias = "pw-play:output_FR"
+ 		port.group = "stream.0"
+remote 0 node 88 changed
+remote 0 port 130 changed
+remote 0 port 130 changed
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 added global: 	id 102, type PipeWire:Interface:Link/3
+ 		object.serial = "666"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "124"
+ 		link.input.port = "130"
+ 		link.output.node = "88"
+ 		link.input.node = "106"
+remote 0 port 136 changed
+remote 0 port 136 changed
+remote 0 added global: 	id 111, type PipeWire:Interface:Link/3
+ 		object.serial = "667"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "114"
+ 		link.input.port = "136"
+ 		link.output.node = "88"
+ 		link.input.node = "106"
+remote 0 port 130 changed
+remote 0 port 136 changed
+remote 0 node 88 changed
+remote 0 port 124 changed
+remote 0 node 88 changed
+remote 0 port 124 changed
+remote 0 port 114 changed
+remote 0 port 114 changed
+remote 0 port 124 changed
+remote 0 port 114 changed
+remote 0 link 102 changed
+remote 0 link 102 changed
+remote 0 link 111 changed
+remote 0 link 111 changed
+remote 0 node 88 changed
+remote 0 node 88 changed
+remote 0 node 88 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 node 117 changed
+remote 0 node 117 changed
+remote 0 added global: 	id 100, type PipeWire:Interface:Port/3
+ 		object.serial = "668"
+ 		object.path = "pw-play:output_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "117"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "output_FL"
+ 		port.direction = "out"
+ 		port.alias = "pw-play:output_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 118, type PipeWire:Interface:Port/3
+ 		object.serial = "669"
+ 		object.path = "pw-play:output_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "117"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "output_FR"
+ 		port.direction = "out"
+ 		port.alias = "pw-play:output_FR"
+ 		port.group = "stream.0"
+remote 0 node 117 changed
+remote 0 port 112 changed
+remote 0 port 112 changed
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 added global: 	id 96, type PipeWire:Interface:Link/3
+ 		object.serial = "670"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "100"
+ 		link.input.port = "112"
+ 		link.output.node = "117"
+ 		link.input.node = "109"
+remote 0 port 127 changed
+remote 0 port 127 changed
+remote 0 added global: 	id 134, type PipeWire:Interface:Link/3
+ 		object.serial = "671"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "118"
+ 		link.input.port = "127"
+ 		link.output.node = "117"
+ 		link.input.node = "109"
+remote 0 port 112 changed
+remote 0 port 127 changed
+remote 0 node 117 changed
+remote 0 port 100 changed
+remote 0 node 117 changed
+remote 0 port 100 changed
+remote 0 port 118 changed
+remote 0 port 118 changed
+remote 0 port 100 changed
+remote 0 port 118 changed
+remote 0 link 96 changed
+remote 0 link 96 changed
+remote 0 link 134 changed
+remote 0 link 134 changed
+remote 0 node 117 changed
+remote 0 node 117 changed
+remote 0 node 117 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 added global: 	id 137, type PipeWire:Interface:Client/3
+ 		object.serial = "672"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36648"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0"
+ 		application.name = "gst-launch-1.0"
+ 		pipewire.access = "unrestricted"
+remote 0 added global: 	id 138, type PipeWire:Interface:Node/3
+ 		object.serial = "673"
+ 		factory.id = "9"
+ 		client.id = "137"
+ 		node.description = "gst-launch-1.0"
+ 		node.name = "gst-launch-1.0"
+ 		media.class = "Stream/Input/Audio"
+remote 0 client 137 changed
+remote 0 node 138 changed
+remote 0 node 138 changed
+remote 0 node 138 changed
+remote 0 added global: 	id 135, type PipeWire:Interface:Port/3
+ 		object.serial = "674"
+ 		object.path = "gst-launch-1.0:input_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "input_FL"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 122, type PipeWire:Interface:Port/3
+ 		object.serial = "675"
+ 		object.path = "gst-launch-1.0:input_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "input_FR"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FR"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 90, type PipeWire:Interface:Port/3
+ 		object.serial = "676"
+ 		object.path = "gst-launch-1.0:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 126, type PipeWire:Interface:Port/3
+ 		object.serial = "677"
+ 		object.path = "gst-launch-1.0:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 node 138 changed
+remote 0 node 109 changed
+remote 0 node 109 changed
+remote 0 port 123 changed
+remote 0 added global: 	id 104, type PipeWire:Interface:Link/3
+ 		object.serial = "678"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "123"
+ 		link.input.port = "135"
+ 		link.output.node = "109"
+ 		link.input.node = "138"
+remote 0 port 115 changed
+remote 0 added global: 	id 121, type PipeWire:Interface:Link/3
+ 		object.serial = "679"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "115"
+ 		link.input.port = "122"
+ 		link.output.node = "109"
+ 		link.input.node = "138"
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 90 changed
+remote 0 port 126 changed
+remote 0 port 122 changed
+remote 0 port 122 changed
+remote 0 port 135 changed
+remote 0 port 122 changed
+remote 0 link 104 changed
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 link 104 changed
+remote 0 link 121 changed
+remote 0 link 121 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 122 changed
+remote 0 node 138 changed
+remote 0 node 138 changed
+remote 0 node 138 changed
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 link 104 changed
+remote 0 link 121 changed
+remote 0 node 138 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 122 changed
+remote 0 node 138 changed
+remote 0 node 138 changed
+remote 0 added global: 	id 110, type PipeWire:Interface:Node/3
+ 		object.serial = "680"
+ 		factory.id = "9"
+ 		client.id = "137"
+ 		node.description = "gst-launch-1.0"
+ 		node.name = "gst-launch-1.0"
+ 		media.class = "Stream/Input/Audio"
+remote 0 node 110 changed
+remote 0 node 110 changed
+remote 0 node 110 changed
+remote 0 added global: 	id 128, type PipeWire:Interface:Port/3
+ 		object.serial = "681"
+ 		object.path = "gst-launch-1.0:input_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "input_FL"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 133, type PipeWire:Interface:Port/3
+ 		object.serial = "682"
+ 		object.path = "gst-launch-1.0:input_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "input_FR"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FR"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 129, type PipeWire:Interface:Port/3
+ 		object.serial = "683"
+ 		object.path = "gst-launch-1.0:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 added global: 	id 131, type PipeWire:Interface:Port/3
+ 		object.serial = "684"
+ 		object.path = "gst-launch-1.0:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 node 110 changed
+remote 0 node 106 changed
+remote 0 node 106 changed
+remote 0 port 125 changed
+remote 0 added global: 	id 139, type PipeWire:Interface:Link/3
+ 		object.serial = "685"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "125"
+ 		link.input.port = "128"
+ 		link.output.node = "106"
+ 		link.input.node = "110"
+remote 0 port 132 changed
+remote 0 added global: 	id 140, type PipeWire:Interface:Link/3
+ 		object.serial = "686"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "132"
+ 		link.input.port = "133"
+ 		link.output.node = "106"
+ 		link.input.node = "110"
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 129 changed
+remote 0 port 131 changed
+remote 0 port 133 changed
+remote 0 port 133 changed
+remote 0 port 128 changed
+remote 0 port 133 changed
+remote 0 link 139 changed
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 link 139 changed
+remote 0 link 140 changed
+remote 0 link 140 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 133 changed
+remote 0 node 110 changed
+remote 0 node 110 changed
+remote 0 node 110 changed
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 link 139 changed
+remote 0 link 140 changed
+remote 0 node 110 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 133 changed
+remote 0 node 110 changed
+remote 0 node 110 changed
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 link 104 changed
+remote 0 link 121 changed
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 link 139 changed
+remote 0 link 140 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 122 changed
+remote 0 node 138 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 133 changed
+remote 0 node 110 changed
+remote 0 node 138 changed
+remote 0 node 110 changed
+remote 0 port 123 changed
+remote 0 port 115 changed
+remote 0 link 104 changed
+remote 0 link 121 changed
+remote 0 port 125 changed
+remote 0 port 132 changed
+remote 0 link 139 changed
+remote 0 link 140 changed
+remote 0 port 135 changed
+remote 0 node 138 changed
+remote 0 port 122 changed
+remote 0 node 138 changed
+remote 0 port 128 changed
+remote 0 node 110 changed
+remote 0 port 133 changed
+remote 0 node 110 changed
+remote 0 node 138 changed
+remote 0 node 110 changed
+remote 0 node 138 changed
+remote 0 port 123 changed
+remote 0 port 123 changed
+remote 0 removed global: 	id 104, type PipeWire:Interface:Link/3
+ 		object.serial = "678"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "123"
+ 		link.input.port = "135"
+ 		link.output.node = "109"
+ 		link.input.node = "138"
+remote 0 removed global: 	id 135, type PipeWire:Interface:Port/3
+ 		object.serial = "674"
+ 		object.path = "gst-launch-1.0:input_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "input_FL"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FL"
+ 		port.group = "stream.0"
+remote 0 port 115 changed
+remote 0 port 115 changed
+remote 0 removed global: 	id 121, type PipeWire:Interface:Link/3
+ 		object.serial = "679"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "115"
+ 		link.input.port = "122"
+ 		link.output.node = "109"
+ 		link.input.node = "138"
+remote 0 removed global: 	id 122, type PipeWire:Interface:Port/3
+ 		object.serial = "675"
+ 		object.path = "gst-launch-1.0:input_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "input_FR"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FR"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 90, type PipeWire:Interface:Port/3
+ 		object.serial = "676"
+ 		object.path = "gst-launch-1.0:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 126, type PipeWire:Interface:Port/3
+ 		object.serial = "677"
+ 		object.path = "gst-launch-1.0:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "138"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 138, type PipeWire:Interface:Node/3
+ 		object.serial = "673"
+ 		factory.id = "9"
+ 		client.id = "137"
+ 		node.description = "gst-launch-1.0"
+ 		node.name = "gst-launch-1.0"
+ 		media.class = "Stream/Input/Audio"
+remote 0 node 110 changed
+remote 0 port 125 changed
+remote 0 port 125 changed
+remote 0 removed global: 	id 139, type PipeWire:Interface:Link/3
+ 		object.serial = "685"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "125"
+ 		link.input.port = "128"
+ 		link.output.node = "106"
+ 		link.input.node = "110"
+remote 0 removed global: 	id 128, type PipeWire:Interface:Port/3
+ 		object.serial = "681"
+ 		object.path = "gst-launch-1.0:input_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "input_FL"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FL"
+ 		port.group = "stream.0"
+remote 0 port 132 changed
+remote 0 port 132 changed
+remote 0 removed global: 	id 140, type PipeWire:Interface:Link/3
+ 		object.serial = "686"
+ 		factory.id = "21"
+ 		client.id = "33"
+ 		link.output.port = "132"
+ 		link.input.port = "133"
+ 		link.output.node = "106"
+ 		link.input.node = "110"
+remote 0 removed global: 	id 133, type PipeWire:Interface:Port/3
+ 		object.serial = "682"
+ 		object.path = "gst-launch-1.0:input_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "input_FR"
+ 		port.direction = "in"
+ 		port.alias = "gst-launch-1.0:input_FR"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 129, type PipeWire:Interface:Port/3
+ 		object.serial = "683"
+ 		object.path = "gst-launch-1.0:monitor_0"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FL"
+ 		port.id = "0"
+ 		port.name = "monitor_FL"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FL"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 131, type PipeWire:Interface:Port/3
+ 		object.serial = "684"
+ 		object.path = "gst-launch-1.0:monitor_1"
+ 		format.dsp = "32 bit float mono audio"
+ 		node.id = "110"
+ 		audio.channel = "FR"
+ 		port.id = "1"
+ 		port.name = "monitor_FR"
+ 		port.direction = "out"
+ 		port.monitor = "true"
+ 		port.alias = "gst-launch-1.0:monitor_FR"
+ 		port.group = "stream.0"
+remote 0 removed global: 	id 110, type PipeWire:Interface:Node/3
+ 		object.serial = "680"
+ 		factory.id = "9"
+ 		client.id = "137"
+ 		node.description = "gst-launch-1.0"
+ 		node.name = "gst-launch-1.0"
+ 		media.class = "Stream/Input/Audio"
+remote 0 removed global: 	id 137, type PipeWire:Interface:Client/3
+ 		object.serial = "672"
+ 		module.id = "2"
+ 		pipewire.protocol = "protocol-native"
+ 		pipewire.sec.pid = "36648"
+ 		pipewire.sec.uid = "1000"
+ 		pipewire.sec.gid = "1000"
+ 		pipewire.sec.label = "unconfined"
+ 		pipewire.sec.socket = "pipewire-0"
+ 		application.name = "gst-launch-1.0"
+ 		pipewire.access = "unrestricted"

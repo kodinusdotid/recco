@@ -1,0 +1,94 @@
+//! `adw::Application`: siklus hidup, aksi, sinyal.
+
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+use recco_core::DiagnosticsReport;
+
+use crate::window;
+
+/// ID aplikasi (PRD §2).
+pub const APP_ID: &str = "id.kodinus.recco";
+
+/// Data awal dari composition root.
+#[derive(Debug, Clone)]
+pub struct UiInit {
+    /// Versi aplikasi.
+    pub version: String,
+    /// Diagnostik lingkungan yang sudah dikumpulkan.
+    pub diagnostics: DiagnosticsReport,
+    /// Pesan untuk ditampilkan sebagai toast saat jendela muncul (mis. config dipulihkan).
+    pub startup_notice: Option<String>,
+}
+
+/// Jalankan aplikasi sampai keluar. Mengembalikan kode keluar proses.
+pub fn run(init: UiInit) -> glib::ExitCode {
+    let app = adw::Application::builder().application_id(APP_ID).build();
+    let init = Rc::new(init);
+
+    {
+        let init = Rc::clone(&init);
+        app.connect_startup(move |app| setup_actions(app, &init));
+    }
+    {
+        let init = Rc::clone(&init);
+        app.connect_activate(move |app| window::present(app, &init));
+    }
+    watch_signals();
+    // Argumen CLI belum dipakai (PLAT-03 sisanya di slice mendatang): jangan teruskan ke GApplication.
+    let code = app.run_with_args::<&str>(&[]);
+    tracing::info!(code = code.get(), "aplikasi berhenti");
+    code
+}
+
+/// SIGINT/SIGTERM -> keluar anggun lewat main loop GTK (thread pemantau tidak menyentuh GTK secara langsung).
+fn watch_signals() {
+    use signal_hook::consts::{SIGINT, SIGTERM};
+    let mut signals = match signal_hook::iterator::Signals::new([SIGINT, SIGTERM]) {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::warn!(error = %e, "penanganan sinyal tidak dapat dipasang");
+            return;
+        }
+    };
+    let spawned = std::thread::Builder::new()
+        .name("signals".into())
+        .spawn(move || {
+            if let Some(sig) = signals.forever().next() {
+                tracing::info!(signal = sig, "sinyal diterima; keluar");
+                glib::MainContext::default().invoke(|| {
+                    if let Some(app) = gio::Application::default() {
+                        app.quit();
+                    }
+                });
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "thread sinyal gagal dibuat");
+    }
+}
+
+fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
+    let quit = gio::ActionEntry::builder("quit")
+        .activate(|app: &adw::Application, _, _| {
+            tracing::info!("aksi app.quit");
+            app.quit();
+        })
+        .build();
+    let about = {
+        let init = Rc::clone(init);
+        gio::ActionEntry::builder("about")
+            .activate(move |app: &adw::Application, _, _| window::show_about(app, &init))
+            .build()
+    };
+    let diagnostics = {
+        let init = Rc::clone(init);
+        gio::ActionEntry::builder("diagnostics")
+            .activate(move |app: &adw::Application, _, _| window::show_diagnostics(app, &init))
+            .build()
+    };
+    app.add_action_entries([quit, about, diagnostics]);
+    app.set_accels_for_action("app.quit", &["<Primary>q"]);
+    app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
+}

@@ -1,0 +1,17 @@
+{
+ "planned_s": 600,
+ "wall_s": 600.1,
+ "pipeline_died_early": false,
+ "rss_first_mb": 117.4,
+ "rss_last_mb": 117.9,
+ "rss_max_mb": 117.9,
+ "rss_growth_mb": 0.5,
+ "rss_growth_second_half_mb": 0.1,
+ "cpu_mean_pct": 86.2,
+ "working_mkv_bytes": 24418119,
+ "mp4_bytes": 24531002,
+ "remux_s": 0.7,
+ "remux_rc": 0,
+ "peak_disk_over_final": 1.995,
+ "stderr_tail": ""
+}

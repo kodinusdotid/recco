@@ -1,0 +1,19 @@
+[package]
+name = "recco-ui-gtk"
+description = "Recco: UI GTK4 + libadwaita untuk Linux."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+recco-core.workspace = true
+gtk.workspace = true
+adw.workspace = true
+tracing.workspace = true
+signal-hook = "0.3"
+
+[lints]
+workspace = true

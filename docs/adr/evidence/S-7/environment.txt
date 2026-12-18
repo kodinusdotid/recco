@@ -1,0 +1,12 @@
+# Lingkungan eksekusi S-7 (2026-12-19T00:11:48+07:00)
+OS: Ubuntu 26.10, kernel 7.3.0-15-generic
+CPU: Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz, 8 thread; RAM 30Gi
+Disk: /dev/nvme0n1p2 468G NVMe filesystem ext4
+Session: wayland / ubuntu:GNOME
+GStreamer: gst-inspect-1.0 version 1.28.7
+x264enc: Version 1.28.7 (paket Ubuntu, diekstrak ke folder lab, BUKAN terpasang di sistem)
+avenc_aac: dari gstreamer1.0-libav 1.28.7-1 (folder lab)
+Isi sumber: videotestsrc pattern=ball 1920x1080@30 I420 -> x264enc veryfast 8000 kbps (low-entropy: data jauh di bawah 8 Mbps); audiotestsrc 440 Hz -> AAC 160 kbps
+Muxer: matroskamux/mp4mux 1.28.7
+Catatan: SIGKILL tidak menguji kehilangan cache OS (power loss); itu arm terpisah dan BELUM dijalankan.
+Catatan: 2 worker berjalan paralel pada 8 thread; beban bersaing dapat memengaruhi waktu, bukan kebenaran data.
