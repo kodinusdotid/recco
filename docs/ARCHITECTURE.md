@@ -101,7 +101,7 @@ Slice 1 **tidak** dinyatakan selesai sampai S1-AC1..AC13 lulus pada Ubuntu 26.10
 
 ### 4.3 Yang sengaja ditunda dari Slice 1
 
-CLI/IPC (`--record` dst.; PLAT-03 sisanya), `PlatformCapabilities` penuh (Slice 2), ikon aplikasi final dan `.desktop` terpasang (Phase 4; berkas `data/linux/id.kodinus.recco.desktop` disiapkan agar GNOME mengasosiasikan jendela), i18n, tema kustom.
+CLI/IPC (`--record` dst.; PLAT-03 sisanya), `PlatformCapabilities` penuh (Slice 2), ikon aplikasi final dan pemasangan `.desktop` lewat paket (Phase 4; berkas `data/linux/id.kodinus.recco.desktop` disiapkan agar GNOME mengasosiasikan jendela, untuk build pengembangan dipasang dengan `scripts/install-desktop-entry.sh`), i18n, tema kustom.
 
 ### 4.4 Panel kontrol (pembaruan UI pasca-Slice 1)
 
@@ -115,6 +115,7 @@ Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni
 - **Bahasa dan informasi teknis (pembaruan pasca-MP4):** semua teks pengguna memakai bahasa Indonesia sehari-hari; nama elemen GStreamer, codec mentah, dan ringkasan berpanah ("VP9 + Opus → Matroska") tidak lagi tampil di halaman. Halaman memakai istilah pengguna: Format video (MP4/WebM/MKV), Kualitas video (Hemat ruang 4 Mbps / Seimbang 8 Mbps / Tinggi 16 Mbps), Frame rate, Resolusi, Kualitas audio (96/160/256 kbps); pilihan encoder tetap tersedia di baris "Pengaturan lanjutan" (`adw::ExpanderRow`) dengan label seperti "H.264, prosesor (x264)". Dihapus: grup Build dan Runtime di Tentang, baris "Kombinasi yang dipakai", baris Sample rate, penjelasan remux/Matroska di Keluaran, `model::selection_summary`. Detail teknis lengkap tetap di dialog "Informasi sistem" (Ctrl+D, menu, Umum, Tentang) untuk laporan masalah.
 - **Pesan galat:** `RecordingEvent::Failed` membawa `message` (apa yang terjadi, kemungkinan sebab, langkah berikutnya) dan `detail` opsional (teks GStreamer/portal mentah). UI menampilkan `detail` hanya di dalam expander "Detail teknis" pada dialog galat; log tetap mencatat keduanya.
 - **Beranda:** kartu siap merekam (ringkasan `model::recording_summary`, mis. "Layar penuh · MP4 · 30 fps"), "Rekaman terbaru" dengan gambar mini 96 × 54, durasi, resolusi, ukuran, tanggal, tombol buka folder; status memuat/kosong/tidak terbaca. Gambar mini dibuat di proses anak (§4.5) dan disimpan di `~/.cache/recco/thumbnails` (nama = hash path + ukuran + mtime; berkas yatim dipangkas setiap pemindaian).
+- **Nama aplikasi di GNOME:** `glib::set_application_name("Recco")`; saat start, `recco_platform_linux::register_host_app` memanggil `org.freedesktop.host.portal.Registry.Register` (xdg-desktop-portal 1.19+) di thread latar, dan setiap jalur portal menunggu pendaftaran itu (`host_app::ensure_registered`, batas 3 s) sebelum panggilan portal pertama pada koneksi D-Bus bersama ashpd. Dengan itu dialog berbagi layar dan indikator bilah atas memakai nama dan ikon dari `id.kodinus.recco.desktop`, juga saat Recco dijalankan dari terminal. Recco tidak membuat ikon tray (StatusNotifierItem): GNOME tidak punya tray tanpa ekstensi AppIndicator (PRD PLAT-04, P2 di Linux).
 - **Idle:** tidak ada timer atau animasi saat diam; diukur 0,0–0,13% CPU (sama dengan UI Slice 1, 0,03–0,1%) bila jendela tidak disentuh. Interaksi penunjuk selama pengukuran S1-AC10 menaikkan angka dan bukan regresi.
 
 ### 4.5 Perekaman (Slice 3 dan sebagian Slice 4–5)

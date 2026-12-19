@@ -46,6 +46,8 @@ impl std::fmt::Debug for UiInit {
 
 /// Jalankan aplikasi sampai keluar. Mengembalikan kode keluar proses.
 pub fn run(init: UiInit) -> glib::ExitCode {
+    // Nama tampilan untuk shell, dialog sistem, dan teknologi bantu (bawaannya nama biner `recco`).
+    glib::set_application_name("Recco");
     let app = adw::Application::builder().application_id(APP_ID).build();
     let init = Rc::new(init);
 

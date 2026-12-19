@@ -27,6 +27,7 @@ pub(crate) fn map_error(e: ashpd::Error) -> CaptureError {
 
 /// Sambung ke portal dan buat sesi.
 pub(crate) async fn create_session() -> Result<(Screencast, Session<Screencast>), CaptureError> {
+    crate::host_app::ensure_registered();
     let proxy = Screencast::new().await.map_err(map_error)?;
     let session = proxy
         .create_session(Default::default())

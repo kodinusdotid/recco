@@ -63,6 +63,10 @@ fn main() -> ExitCode {
         }
     };
 
+    // Nama dan ikon di dialog berbagi layar dan indikator GNOME diambil dari `id.kodinus.recco.desktop`
+    // lewat app ID ini (lihat recco_platform_linux::host_app).
+    recco_platform_linux::register_host_app(recco_ui_gtk::APP_ID);
+
     let settings = settings_bridge::to_settings(&loaded.config);
     let init = UiInit {
         version: VERSION.to_string(),

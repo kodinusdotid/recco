@@ -10,6 +10,7 @@
 mod backend;
 mod discovery;
 mod finalize;
+mod host_app;
 mod pipeline;
 mod portal;
 mod probe_ipc;
@@ -25,6 +26,7 @@ use recco_platform::media::{
 };
 
 pub use backend::{LinuxCaptureBackend, ProbeInfo, Source};
+pub use host_app::register_host_app;
 pub use pipeline::{PipelineSpec, build_processing_description};
 pub use probe_ipc::{PROBE_ENV, child_main as media_probe_main};
 
@@ -99,6 +101,7 @@ fn screenshot_failed(message: &str, detail: &dyn std::fmt::Display) -> String {
 /// Screenshot interaktif lewat portal (pengguna memilih area/jendela/layar di dialog sistem), lalu salin ke `dest`.
 async fn screenshot(dest: &Path) -> Result<(u32, u32), String> {
     use ashpd::desktop::screenshot::Screenshot;
+    host_app::ensure_registered();
     let shot = Screenshot::request()
         .interactive(true)
         .modal(true)
