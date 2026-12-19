@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use gst::prelude::*;
+use recco_core::image::{ImageExport, ImageFormat};
 use recco_core::naming;
 use recco_platform::media::{Preferences, RecordingEvent, RecordingRequest, SourceKind, resolve};
 use recco_platform::{Receiver, media::RecordingControl};
@@ -139,20 +140,28 @@ fn record_shots(
     wait(&rx, |e| *e == RecordingEvent::Recording);
     pump(&rx, seg);
     // Screenshot saat merekam dan saat dijeda: area yang sama dengan video.
-    let shot = |name: &str| {
+    let shot = |name: &str, format: ImageFormat| {
         let dest = req_dir.join(name);
-        let size = s.area_snapshot().expect("area Sekitar Tetikus")(&dest).unwrap();
-        assert_eq!(
-            recco_core::image::png_size(&dest).unwrap(),
-            size,
-            "dimensi yang dilaporkan = isi berkas"
-        );
+        let export = ImageExport {
+            format,
+            quality: 90,
+        };
+        let size = s.area_snapshot().expect("area Sekitar Tetikus")(&dest, export).unwrap();
+        let bytes = std::fs::read(&dest).unwrap();
+        assert_eq!(recco_core::image::sniff(&bytes), Some(format), "isi berkas");
+        if format == ImageFormat::Png {
+            assert_eq!(
+                recco_core::image::png_size(&dest).unwrap(),
+                size,
+                "dimensi yang dilaporkan = isi berkas"
+            );
+        }
         size
     };
-    shots.push(shot("rekam.png"));
+    shots.push(shot("rekam.png", ImageFormat::Png));
     s.pause();
     pump(&rx, pause);
-    shots.push(shot("jeda.png"));
+    shots.push(shot("jeda.webp", ImageFormat::Webp));
     s.resume();
     pump(&rx, seg);
     s.stop();

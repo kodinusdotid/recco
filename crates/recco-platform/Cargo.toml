@@ -9,6 +9,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+recco-core.workspace = true
 thiserror.workspace = true
 async-channel = "2"
 

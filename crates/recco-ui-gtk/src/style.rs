@@ -118,9 +118,24 @@ button.recco-rec.recco-stop {
 button.recco-rec.recco-stop:hover { background-color: color-mix(in srgb, var(--recco-rec) 88%, white); }
 button.recco-rec.recco-hero { padding: 8px 28px; min-height: 44px; font-size: 1.08em; }
 
+/* Panel navigasi: kartu bersudut membulat yang berjarak 8 px dari bilah rekam dan tepi jendela, bukan pita yang
+   menempel di bawah bilah. Latar panel split view dikosongkan agar hanya kartu ini yang terlihat. */
+overlay-split-view > widget.sidebar-pane {
+  background: none;
+  box-shadow: none;
+  border: none;
+}
+.recco-sidebar-pane {
+  margin: 8px 0 8px 8px;
+  border-radius: 12px;
+  background-color: var(--sidebar-bg-color);
+  color: var(--sidebar-fg-color);
+  box-shadow: 0 0 0 1px var(--sidebar-shade-color);
+}
+
 /* Navigasi samping: tanpa garis tepi. Aktif = oranye penuh, teks putih (#c05600, kontras 4.6:1; oranye yang lebih
    terang gagal WCAG dengan teks putih). Hover = latar oranye lembut, teks oranye. */
-.recco-sidebar { padding: 8px; }
+.recco-sidebar { padding: 8px; background: none; }
 .recco-sidebar row {
   padding: 2px 12px;
   margin-bottom: 2px;

@@ -578,15 +578,18 @@ pub trait RecordingControl {
     /// batal.
     fn set_region(&self, region: Option<(u32, u32, u32, u32)>);
     /// Screenshot dari area yang sedang direkam, bila mode rekamnya menentukan area sendiri (Sekitar Tetikus):
-    /// fungsi yang menyimpan frame terakhir sebagai PNG ke tujuan dan mengembalikan dimensinya. Dapat dijalankan di
-    /// thread lain. `None` = pakai screenshot sistem.
+    /// fungsi yang menyimpan frame terakhir dalam format yang diminta ke tujuan dan mengembalikan dimensinya. Dapat
+    /// dijalankan di thread lain. `None` = pakai screenshot sistem.
     fn area_snapshot(&self) -> Option<Snapshot> {
         None
     }
 }
 
 /// Lihat [`RecordingControl::area_snapshot`].
-pub type Snapshot = Box<dyn FnOnce(&std::path::Path) -> Result<(u32, u32), String> + Send>;
+pub type Snapshot = Box<
+    dyn FnOnce(&std::path::Path, recco_core::image::ImageExport) -> Result<(u32, u32), String>
+        + Send,
+>;
 
 /// Metadata berkas media.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -649,9 +652,13 @@ pub trait MediaPlatform: Send + Sync {
             })
             .collect()
     }
-    /// Screenshot interaktif lewat portal; simpan ke `dest` (memblokir sampai pengguna selesai). Mengembalikan
-    /// dimensi gambar yang benar-benar tersimpan.
-    fn screenshot(&self, dest: &Path) -> Result<(u32, u32), String>;
+    /// Screenshot interaktif lewat portal; simpan ke `dest` dalam format `export` (memblokir sampai pengguna
+    /// selesai). Mengembalikan dimensi gambar yang benar-benar tersimpan.
+    fn screenshot(
+        &self,
+        dest: &Path,
+        export: recco_core::image::ImageExport,
+    ) -> Result<(u32, u32), String>;
     /// Minta pintasan yang berlaku di luar jendela aplikasi. Sistem dapat menampilkan dialog persetujuan dan
     /// pengguna dapat mengganti tombolnya di sana; hasil dan pemicu dilaporkan lewat `events`. Kembali segera.
     /// Sesi berakhir saat nilai kembalian di-drop. Bawaan: tidak didukung.

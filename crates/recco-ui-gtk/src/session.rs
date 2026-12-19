@@ -525,8 +525,11 @@ pub(crate) fn screenshots_dir(ctx: &Ctx) -> PathBuf {
 
 fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
     let dir = screenshots_dir(ctx);
-    let stem = ctx.settings().file_stem(&now_stamp());
-    let dest = naming::unique_final_path(&dir, &stem, "png", Path::exists);
+    let settings = ctx.settings();
+    let stem = settings.file_stem(&now_stamp());
+    // Akhiran mengikuti format pilihan; isi berkas dienkode dalam format yang sama oleh backend.
+    let export = settings.screenshot_export();
+    let dest = naming::unique_final_path(&dir, &stem, export.format.extension(), Path::exists);
     let media = Arc::clone(&ctx.init.media);
     // Saat merekam Sekitar Tetikus, screenshot = area yang sedang direkam (ukuran sama dengan video).
     let area = ctx
@@ -540,8 +543,8 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
     glib::spawn_future_local(async move {
         let d = dest.clone();
         let res = gio::spawn_blocking(move || match area {
-            Some(save) => save(&d),
-            None => media.screenshot(&d),
+            Some(save) => save(&d, export),
+            None => media.screenshot(&d, export),
         })
         .await;
         action.set_enabled(true);

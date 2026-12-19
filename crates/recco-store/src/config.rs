@@ -77,8 +77,11 @@ pub struct Audio {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Screenshot {
-    /// Format berkas.
+    /// Format berkas: `png` | `jpg` | `jpeg` | `gif` | `webp`. Nilai lain dibaca sebagai PNG (tidak membuat seluruh
+    /// konfigurasi dipulihkan).
     pub format: String,
+    /// Kualitas JPG/JPEG, 1..=100 (di luar rentang dibatasi saat dipakai).
+    pub quality: u32,
     /// Salin ke clipboard.
     pub copy_to_clipboard: bool,
     /// Tunda (detik).
@@ -197,6 +200,7 @@ impl Default for Screenshot {
     fn default() -> Self {
         Self {
             format: "png".into(),
+            quality: 90,
             copy_to_clipboard: true,
             delay_s: 0,
         }

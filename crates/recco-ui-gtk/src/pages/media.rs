@@ -8,7 +8,9 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use super::{LOCKED, choice_row, group, live_capability_row, notice_label, switch_row};
+use super::{
+    LOCKED, choice_row, choice_row_with, group, live_capability_row, notice_label, switch_row,
+};
 use crate::displays;
 use crate::icons;
 use crate::model::{
@@ -51,10 +53,10 @@ fn format_notice(ctx: &Rc<Ctx>) -> gtk::Widget {
 }
 
 /// Baris yang tertutup secara bawaan, berisi pengaturan yang biasanya tidak perlu diubah.
-fn advanced(rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
+fn advanced(subtitle: &str, rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
     let e = adw::ExpanderRow::builder()
         .title("Pengaturan lanjutan")
-        .subtitle("Biasanya tidak perlu diubah. Otomatis memilih yang berfungsi di komputer ini.")
+        .subtitle(subtitle)
         .use_markup(false)
         .build();
     for r in rows {
@@ -64,7 +66,7 @@ fn advanced(rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
 }
 
 pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let result = group("Hasil rekaman", None);
+    let result = group("Hasil video", None);
     result.add(&choice_row(
         ctx,
         "Format video",
@@ -102,7 +104,7 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         },
     ));
     result.add(&output_size_row(ctx));
-    result.add(&choice_row(
+    let scale = choice_row(
         ctx,
         "Batas resolusi",
         Some(
@@ -110,14 +112,17 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         ),
         |_, s| {
             if output_size_summary(s, &[]).scale_locked {
-                Err("Tidak berlaku untuk Sekitar Tetikus: ukuran video sama dengan ukuran area.".to_owned())
+                Err(
+                    "Tidak berlaku untuk Sekitar Tetikus: ukuran video sama dengan ukuran area."
+                        .to_owned(),
+                )
             } else {
                 Ok(scale_choices(s))
             }
         },
         |s| s.scale.clone(),
         |s, v| v.clone_into(&mut s.scale),
-    ));
+    );
     let encoder = choice_row(
         ctx,
         "Encoder video",
@@ -130,27 +135,113 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| s.encoder.clone(),
         |s, v| v.clone_into(&mut s.encoder),
     );
-    result.add(&advanced(&[&encoder]));
+    result.add(&advanced(
+        "Batas resolusi dan encoder. Biasanya tidak perlu diubah.",
+        &[&scale, &encoder],
+    ));
 
-    let area = group(
+    vec![
+        area_group(ctx).upcast(),
+        result.upcast(),
+        format_notice(ctx),
+    ]
+}
+
+/// Mode di bilah atas, dalam urutan yang sama: (id, nama, penjelasan saat dipilih).
+const MODES: [(&str, &str, &str); 4] = [
+    (
+        "screen",
+        "Layar",
+        "Seluruh layar. Layarnya dipilih di dialog sistem setiap kali merekam.",
+    ),
+    (
+        "region",
+        "Wilayah",
+        "Pilih layar, lalu tarik kotak di atas gambarnya setiap kali merekam.",
+    ),
+    (
+        "window",
+        "Jendela",
+        "Satu jendela aplikasi, dipilih di dialog sistem setiap kali merekam.",
+    ),
+    (
+        "mouse",
+        "Sekitar Tetikus",
+        "Area tetap yang bergeser saat tetikus mendekati tepinya dan tidak pernah keluar dari layar. Ukuran area \
+         menjadi ukuran video.",
+    ),
+];
+
+/// Alasan mode tidak dapat dipakai, atau `None` bila dapat.
+fn mode_unavailable(ctx: &Ctx, id: &str) -> Option<String> {
+    let caps = ctx.caps();
+    match id {
+        "region" => caps.region.reason(),
+        "mouse" => caps.follow_mouse.reason(),
+        _ => caps.screen.reason(),
+    }
+    .map(str::to_owned)
+}
+
+/// Pilihan mode: sama dengan daftar mode di bilah atas (lewat aksi `win.capture-mode`, jadi keduanya selalu sama).
+/// Mode yang tidak dapat dipakai tidak ditawarkan, kecuali yang sedang tersimpan; alasannya ada di subjudul.
+fn mode_row(ctx: &Rc<Ctx>) -> adw::ComboRow {
+    choice_row_with(
+        ctx,
+        "Mode",
+        |c, s| {
+            let mut text = MODES
+                .iter()
+                .find(|(id, ..)| *id == s.mode)
+                .map_or("", |(_, _, about)| *about)
+                .to_owned();
+            for (id, name, _) in MODES {
+                if let Some(why) = mode_unavailable(c, id) {
+                    text.push_str(&format!(" {name} tidak tersedia: {why}"));
+                }
+            }
+            text
+        },
+        |c, s| {
+            if let Some(why) = c.caps().screen.reason() {
+                return Err(why.to_owned());
+            }
+            Ok(MODES
+                .iter()
+                .filter_map(|(id, name, _)| {
+                    let off = mode_unavailable(c, id).is_some();
+                    (!off || *id == s.mode).then(|| Choice {
+                        id: (*id).to_owned(),
+                        label: if off {
+                            format!("{name} (tidak tersedia)")
+                        } else {
+                            (*name).to_owned()
+                        },
+                    })
+                })
+                .collect())
+        },
+        |s| s.mode.clone(),
+        |c, id| {
+            if mode_unavailable(c, id).is_none() {
+                ActionGroupExt::change_action_state(&c.window, "capture-mode", &id.to_variant());
+            }
+        },
+    )
+}
+
+/// Area rekaman: mode, ukuran area Sekitar Tetikus (hanya saat mode itu dipilih), dan kursor.
+fn area_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
+    let g = group(
         "Area rekaman",
-        Some(
-            "Pilih Layar, Jendela, Wilayah, atau Sekitar Tetikus di bilah atas. Layar atau jendelanya dipilih di dialog sistem setiap kali merekam.",
-        ),
+        Some("Mode juga dapat diganti dari bilah atas."),
     );
-    area.add(&live_capability_row(
-        ctx,
-        "Layar penuh dan jendela",
-        "Dapat dipakai.",
-        |c| c.caps().screen.clone(),
-    ));
-    area.add(&live_capability_row(
-        ctx,
-        "Wilayah layar",
-        "Pilih layar, lalu tarik kotak di atas gambarnya.",
-        |c| c.caps().region.clone(),
-    ));
-    area.add(&switch_row(
+    g.add(&mode_row(ctx));
+    let follow = follow_rows(ctx);
+    for r in &follow {
+        g.add(r);
+    }
+    g.add(&switch_row(
         ctx,
         "Tampilkan kursor",
         "Penunjuk tetikus terlihat di rekaman.",
@@ -158,19 +249,24 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| s.cursor,
         |s, v| s.cursor = v,
     ));
-
-    let follow = follow_group(ctx);
-    place_follow_group(ctx, &follow, &area);
-    vec![
-        result.upcast(),
-        format_notice(ctx),
-        area.upcast(),
-        follow.upcast(),
-    ]
+    ctx.on_settings(move |s| {
+        let mouse = s.mode == "mouse";
+        for r in &follow {
+            // Baris petunjuk mengatur tampilnya sendiri dari angka yang diketik; di luar mode ini selalu sembunyi.
+            if r.has_css_class("recco-size-hint") {
+                if !mouse {
+                    r.set_visible(false);
+                }
+            } else {
+                r.set_visible(mouse);
+            }
+        }
+    });
+    g
 }
 
-/// Ukuran video menurut area rekaman yang dipilih (baca-saja). Ditulis ulang setiap kali mode, batas resolusi, ukuran
-/// area, atau monitor berubah.
+/// Ukuran video menurut area rekaman yang dipilih (baca-saja). Ditulis ulang setiap kali mode, batas resolusi, atau
+/// monitor berubah. Disembunyikan untuk Sekitar Tetikus: ukurannya sudah tampil di "Ukuran yang direkam".
 fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title("Ukuran video")
@@ -183,24 +279,12 @@ fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
         .selectable(true)
         .build();
     row.add_suffix(&value);
-    // Sekitar Tetikus: ukuran video = ukuran area, jadi baris ini membuka pengaturan ukuran area.
-    let go = gtk::Image::from_icon_name(icons::NEXT);
-    row.add_suffix(&go);
-    row.set_action_name(Some("win.follow-settings"));
     let r = row.clone();
     ctx.on_settings(move |s| {
         let o = output_size_summary(s, &displays::sizes());
         value.set_label(&o.value);
-        let mouse = s.mode == "mouse";
-        go.set_visible(mouse);
-        r.set_activatable(mouse);
-        if mouse {
-            r.set_action_name(Some("win.follow-settings"));
-            r.set_subtitle(&format!("{} Pilih untuk mengubah ukuran area.", o.detail));
-        } else {
-            r.set_action_name(None);
-            r.set_subtitle(&o.detail);
-        }
+        r.set_subtitle(&o.detail);
+        r.set_visible(s.mode != "mouse");
     });
     row
 }
@@ -302,30 +386,17 @@ fn refresh_follow_hint(s: &Settings, rows: &[(FollowSide, adw::EntryRow)], hint:
     }
 }
 
-/// Pengaturan Sekitar Tetikus: status, ukuran area (preset sebagai pintasan, lebar dan tinggi bebas).
-fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
-    let g = group(
-        "Sekitar Tetikus",
-        Some(
-            "Ukuran area menjadi ukuran video, dan juga dapat dipilih dari daftar mode di bilah atas. Area \
-             bergeser saat tetikus mendekati tepinya dan tidak pernah keluar dari layar yang dipilih, juga di \
-             sistem dengan beberapa layar.",
-        ),
-    );
-    g.add(&live_capability_row(
-        ctx,
-        "Mengikuti tetikus",
-        "Dapat dipakai di sistem ini.",
-        |c| c.caps().follow_mouse.clone(),
-    ));
-    g.add(&choice_row(
+/// Baris ukuran area Sekitar Tetikus: preset sebagai pintasan, lebar dan tinggi bebas, kunci rasio, dan ukuran yang
+/// benar-benar direkam. Ukuran yang sama juga dapat dipilih dari daftar mode di bilah atas.
+fn follow_rows(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
+    let preset = choice_row(
         ctx,
         "Ukuran area",
         Some("Preset mengisi lebar dan tinggi. Ukuran lain bisa diketik di bawah."),
         |_, s| Ok(follow_size_choices(s, largest_display(&displays::sizes()))),
         |s| s.follow_preset.clone(),
         |s, v| v.clone_into(&mut s.follow_preset),
-    ));
+    );
     let width = follow_side_row(ctx, FollowSide::Width);
     let height = follow_side_row(ctx, FollowSide::Height);
     let hint = adw::ActionRow::builder()
@@ -401,8 +472,8 @@ fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
             refresh_follow_hint(s, &rows[..], &hint);
         });
     }
-    // Dari bilah atas ("Semua pengaturan ukuran") dan baris Ukuran video: buka halaman ini lalu fokus ke Lebar, yang
-    // juga menggulir halaman ke grup ini.
+    // Dari bilah atas ("Semua pengaturan ukuran"): buka halaman ini lalu fokus ke Lebar, yang juga menggulir halaman
+    // ke baris ini.
     let open = gio::SimpleAction::new("follow-settings", None);
     {
         let (window, width) = (ctx.window.clone(), width.clone());
@@ -415,42 +486,14 @@ fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         });
     }
     ctx.window.add_action(&open);
-    g.add(&width);
-    g.add(&height);
-    g.add(&hint);
-    g.add(&lock);
-    g.add(&effective);
-    g
-}
-
-/// Grup Sekitar Tetikus tepat di bawah judul halaman saat mode itu aktif, selain itu setelah grup Area rekaman.
-fn place_follow_group(ctx: &Rc<Ctx>, follow: &adw::PreferencesGroup, area: &adw::PreferencesGroup) {
-    let place = {
-        let (follow, area) = (follow.clone(), area.clone());
-        move |mouse: bool| {
-            let Some(body) = follow.parent().and_downcast::<gtk::Box>() else {
-                return;
-            };
-            if mouse {
-                body.reorder_child_after(&follow, body.first_child().as_ref());
-            } else {
-                body.reorder_child_after(&follow, Some(&area));
-            }
-        }
-    };
-    let place = Rc::new(place);
-    let mouse = Rc::new(Cell::new(ctx.settings().mode == "mouse"));
-    {
-        let (place, mouse) = (Rc::clone(&place), Rc::clone(&mouse));
-        follow.connect_notify_local(Some("parent"), move |_, _| place(mouse.get()));
-    }
-    ctx.on_settings(move |s| {
-        let now = s.mode == "mouse";
-        if now != mouse.get() {
-            mouse.set(now);
-            place(now);
-        }
-    });
+    vec![
+        preset.upcast(),
+        width.upcast(),
+        height.upcast(),
+        hint.upcast(),
+        lock.upcast(),
+        effective.upcast(),
+    ]
 }
 
 fn level_bar() -> gtk::LevelBar {
@@ -604,7 +647,10 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| s.audio_encoder.clone(),
         |s, v| v.clone_into(&mut s.audio_encoder),
     );
-    quality.add(&advanced(&[&encoder]));
+    quality.add(&advanced(
+        "Biasanya tidak perlu diubah. Otomatis memilih yang berfungsi di komputer ini.",
+        &[&encoder],
+    ));
 
     vec![
         system.upcast(),

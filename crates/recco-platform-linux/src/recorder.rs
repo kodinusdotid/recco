@@ -791,47 +791,32 @@ impl RecordingControl for LinuxRecording {
     }
     fn area_snapshot(&self) -> Option<recco_platform::media::Snapshot> {
         let sample = self.shared.follow_last.lock().ok()?.clone()?;
-        Some(Box::new(move |dest: &Path| save_png(&sample, dest)))
+        Some(Box::new(move |dest: &Path, export| {
+            save_snapshot(&sample, dest, export)
+        }))
     }
 }
 
-/// Simpan frame sebagai PNG; dimensi dibaca kembali dari berkas yang tersimpan.
-fn save_png(sample: &gst::Sample, dest: &Path) -> Result<(u32, u32), String> {
-    let fail = |msg: &str, e: &dyn std::fmt::Display| {
-        tracing::warn!(detail = %e, "{msg}");
-        msg.to_owned()
-    };
+/// Simpan frame dalam format `export`. GStreamer mengubah frame menjadi PNG; format lain dienkode dari PNG itu.
+fn save_snapshot(
+    sample: &gst::Sample,
+    dest: &Path,
+    export: recco_core::image::ImageExport,
+) -> Result<(u32, u32), String> {
     const ENCODE: &str = "Screenshot tidak dapat dibuat dari area rekaman. Coba lagi.";
+    let fail = |e: &dyn std::fmt::Display| {
+        tracing::warn!(detail = %e, "{ENCODE}");
+        ENCODE.to_owned()
+    };
     let png = gst_video::convert_sample(
         sample,
         &gst::Caps::builder("image/png").build(),
         Some(gst::ClockTime::from_seconds(5)),
     )
-    .map_err(|e| fail(ENCODE, &e))?;
+    .map_err(|e| fail(&e))?;
     let buf = png.buffer().ok_or_else(|| ENCODE.to_owned())?;
-    let map = buf.map_readable().map_err(|e| fail(ENCODE, &e))?;
-    if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| {
-            fail(
-                "Folder screenshot tidak dapat dibuat. Pilih folder lain di halaman Keluaran.",
-                &e,
-            )
-        })?;
-    }
-    std::fs::write(dest, map.as_slice()).map_err(|e| {
-        fail(
-            "Screenshot tidak dapat disimpan ke folder screenshot. Periksa ruang kosong dan izin foldernya.",
-            &e,
-        )
-    })?;
-    let size = recco_core::image::png_size(dest).map_err(|e| {
-        fail(
-            "Screenshot tersimpan, tetapi berkasnya tidak dapat dibaca.",
-            &e,
-        )
-    })?;
-    tracing::info!(dest = %dest.display(), width = size.0, height = size.1, "screenshot area Sekitar Tetikus disimpan");
-    Ok(size)
+    let map = buf.map_readable().map_err(|e| fail(&e))?;
+    crate::image_export::save(map.as_slice(), dest, export)
 }
 
 impl Drop for LinuxRecording {

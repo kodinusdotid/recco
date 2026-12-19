@@ -3,6 +3,22 @@
 Semua perubahan penting pada Recco dicatat di sini. Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/),
 dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [Belum dirilis]
+
+### Ditambahkan
+- Format screenshot dapat dipilih di Keluaran → Screenshot: PNG (bawaan), JPG, JPEG, GIF, atau WebP. Isi berkas
+  benar-benar dienkode dalam format itu, bukan hanya diganti akhirannya. JPG/JPEG punya pilihan kualitas; GIF
+  menyimpan gambar diam (paling banyak 256 warna); WebP disimpan tanpa kehilangan detail. Berlaku juga untuk
+  screenshot area Sekitar Tetikus selama merekam.
+
+### Diubah
+- Navigasi samping menjadi panel bersudut membulat yang berjarak dari bilah rekam dan tepi jendela.
+- Halaman Video kini dua grup: Area rekaman (mode, ukuran area Sekitar Tetikus yang tampil hanya saat mode itu
+  dipilih, kursor) dan Hasil video (format, kualitas, frame rate, ukuran video). Batas resolusi pindah ke
+  Pengaturan lanjutan bersama encoder. Mode di halaman ini dan di bilah atas selalu sama.
+- Halaman Keluaran: folder dan nama berkas rekaman digabung dalam satu grup Rekaman. Baris Format video dihapus dari
+  halaman ini; formatnya tetap diatur di halaman Video dan tetap dipakai saat merekam.
+
 ## [0.1.0] - 2026-12-19
 
 Rilis pertama.

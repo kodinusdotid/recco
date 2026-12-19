@@ -1,11 +1,12 @@
-//! Keluaran: folder rekaman, nama berkas, format, dan screenshot.
+//! Keluaran: folder dan nama berkas rekaman, lalu folder dan format screenshot. Format video diatur di halaman Video.
 
 use std::rc::Rc;
 
 use adw::prelude::*;
+use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
 use recco_core::naming::{self, FilenamePreset};
 
-use super::{Folder, choice_row, folder_row, group, link_row, value_row};
+use super::{Folder, choice_row, choice_row_with, folder_row, group, value_row};
 use crate::model::{Choice, Settings, filename_preview};
 use crate::window::Ctx;
 
@@ -65,19 +66,52 @@ pub(super) fn text_row(
     row
 }
 
-pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let location = group("Rekaman", None);
-    location.add(&folder_row(ctx, Folder::Videos, true));
-    let format = link_row("Format video", "", "win.navigate", Some("video"), None);
-    location.add(&format);
+/// Penjelasan singkat format screenshot yang dipilih.
+fn image_format_about(f: ImageFormat) -> &'static str {
+    match f {
+        ImageFormat::Png => "Tanpa kehilangan detail; teks tetap tajam. Disarankan.",
+        ImageFormat::Jpg => "Berkas kecil, sebagian detail hilang. Cocok untuk foto.",
+        ImageFormat::Jpeg => "Sama dengan JPG, dengan akhiran .jpeg.",
+        ImageFormat::Gif => "Gambar diam, paling banyak 256 warna. Gradasi tampak berbintik.",
+        ImageFormat::Webp => {
+            "Tanpa kehilangan detail, lebih kecil dari PNG. Aplikasi lama belum tentu bisa membuka."
+        }
+    }
+}
 
-    let names = group(
-        "Nama berkas",
+/// Pilihan kualitas JPG/JPEG. Nilai tersimpan yang tidak ada di daftar tetap ditampilkan.
+fn image_quality_choices(s: &Settings) -> Vec<Choice> {
+    let mut v: Vec<Choice> = [
+        (95u8, "Sangat tinggi"),
+        (DEFAULT_JPEG_QUALITY, "Tinggi (bawaan)"),
+        (80, "Seimbang"),
+        (65, "Berkas kecil"),
+    ]
+    .into_iter()
+    .map(|(q, label)| Choice {
+        id: q.to_string(),
+        label: label.to_owned(),
+    })
+    .collect();
+    let cur = s.screenshot_export().quality.to_string();
+    if !v.iter().any(|c| c.id == cur) {
+        v.push(Choice {
+            label: format!("Kualitas {cur}"),
+            id: cur,
+        });
+    }
+    v
+}
+
+pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
+    let rec = group(
+        "Rekaman",
         Some(
             "Berkas lama tidak pernah ditimpa. Bila namanya sudah ada, Recco menambahkan _2, _3, dan seterusnya.",
         ),
     );
-    names.add(&choice_row(
+    rec.add(&folder_row(ctx, Folder::Videos, true));
+    rec.add(&choice_row(
         ctx,
         "Pola nama",
         None,
@@ -93,7 +127,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| FilenamePreset::from_id(&s.filename_preset).id().to_owned(),
         |s, v| v.clone_into(&mut s.filename_preset),
     ));
-    names.add(&text_row(
+    rec.add(&text_row(
         ctx,
         "Awalan nama",
         |s| s.filename_prefix.clone(),
@@ -118,7 +152,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         },
         |s, v| v.clone_into(&mut s.filename_template),
     );
-    names.add(&template);
+    rec.add(&template);
     let tokens = adw::ActionRow::builder()
         .title("Kode yang dapat dipakai")
         .subtitle(
@@ -130,9 +164,9 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         )
         .use_markup(false)
         .build();
-    names.add(&tokens);
+    rec.add(&tokens);
     let example = value_row("Contoh", None, "");
-    names.add(&example);
+    rec.add(&example);
 
     {
         let c = Rc::downgrade(ctx);
@@ -141,16 +175,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             let custom = FilenamePreset::from_id(&s.filename_preset) == FilenamePreset::Custom;
             template.set_visible(custom);
             tokens.set_visible(custom);
-            let ext = match &*c.selection() {
-                Ok(sel) => {
-                    format.set_subtitle(sel.container.label());
-                    sel.container.extension()
-                }
-                Err(e) => {
-                    format.set_subtitle(e);
-                    "mp4"
-                }
-            };
+            // Akhiran mengikuti format video yang dipilih di halaman Video.
+            let ext = c
+                .selection()
+                .as_ref()
+                .map_or("mp4", |sel| sel.container.extension());
             let name = filename_preview(s, ext);
             example.set_subtitle(&name);
             example.set_tooltip_text(Some(&name));
@@ -164,7 +193,46 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         ),
     );
     shots.add(&folder_row(ctx, Folder::Screenshots, true));
-    shots.add(&value_row("Format gambar", None, "PNG"));
+    shots.add(&choice_row_with(
+        ctx,
+        "Format gambar",
+        |_, s| image_format_about(s.screenshot_export().format).to_owned(),
+        |_, _| {
+            Ok(ImageFormat::ALL
+                .iter()
+                .map(|f| Choice {
+                    id: f.id().to_owned(),
+                    label: f.label().to_owned(),
+                })
+                .collect())
+        },
+        |s| s.screenshot_export().format.id().to_owned(),
+        |c, id| c.update_settings(|s| id.clone_into(&mut s.screenshot_format)),
+    ));
+    let quality = choice_row(
+        ctx,
+        "Kualitas gambar",
+        Some("Makin rendah, makin kecil berkasnya dan makin banyak detail yang hilang."),
+        |_, s| Ok(image_quality_choices(s)),
+        |s| s.screenshot_export().quality.to_string(),
+        |s, v| {
+            if let Ok(q) = v.parse() {
+                s.screenshot_quality = q;
+            }
+        },
+    );
+    shots.add(&quality);
+    {
+        let quality = quality.clone();
+        ctx.on_settings(move |s| quality.set_visible(s.screenshot_export().format.has_quality()));
+    }
+    let shot_example = value_row("Contoh", None, "");
+    shots.add(&shot_example);
+    ctx.on_settings(move |s| {
+        let name = filename_preview(s, s.screenshot_export().format.extension());
+        shot_example.set_subtitle(&name);
+        shot_example.set_tooltip_text(Some(&name));
+    });
 
-    vec![location.upcast(), names.upcast(), shots.upcast()]
+    vec![rec.upcast(), shots.upcast()]
 }

@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
 use recco_store::{Config, Paths};
 use recco_ui_gtk::{Settings, SettingsSaver};
 
@@ -21,6 +22,9 @@ pub fn to_settings(c: &Config) -> Settings {
         system_device: c.audio.system_device.clone(),
         audio_encoder: c.audio.encoder.clone(),
         screenshots_dir: c.paths.screenshots.clone(),
+        screenshot_format: ImageFormat::from_id(&c.screenshot.format).id().to_owned(),
+        screenshot_quality: u8::try_from(c.screenshot.quality.clamp(1, 100))
+            .unwrap_or(DEFAULT_JPEG_QUALITY),
         sample_rate: c.audio.sample_rate,
         audio_bitrate_kbps: c.audio.bitrate_kbps,
         countdown_s: c.ui.countdown_s,
@@ -59,6 +63,8 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.audio.system_device.clone_from(&s.system_device);
     c.audio.encoder.clone_from(&s.audio_encoder);
     c.paths.screenshots.clone_from(&s.screenshots_dir);
+    c.screenshot.format.clone_from(&s.screenshot_format);
+    c.screenshot.quality = u32::from(s.screenshot_quality);
     c.audio.sample_rate = s.sample_rate;
     c.audio.bitrate_kbps = s.audio_bitrate_kbps;
     c.ui.countdown_s = s.countdown_s;
@@ -135,6 +141,38 @@ mod tests {
         apply(&mut back, &to_settings(&c));
         back.screenshot = c.screenshot.clone();
         assert_eq!(back, c);
+    }
+
+    #[test]
+    fn screenshot_format_roundtrips_and_unknown_values_fall_back() {
+        let mut c = Config::default();
+        c.screenshot.format = "webp".into();
+        c.screenshot.quality = 70;
+        let s = to_settings(&c);
+        assert_eq!(
+            (s.screenshot_format.as_str(), s.screenshot_quality),
+            ("webp", 70)
+        );
+        let mut back = Config::default();
+        apply(&mut back, &s);
+        assert_eq!(back.screenshot.format, "webp");
+        assert_eq!(back.screenshot.quality, 70);
+        assert_eq!(
+            back.screenshot.copy_to_clipboard,
+            c.screenshot.copy_to_clipboard
+        );
+
+        // Berkas yang disunting tangan: tidak memicu pemulihan, dibaca sebagai nilai yang dapat dipakai.
+        c.screenshot.format = "BMP".into();
+        c.screenshot.quality = 500;
+        assert!(c.problems().is_empty());
+        let s = to_settings(&c);
+        assert_eq!(
+            (s.screenshot_format.as_str(), s.screenshot_quality),
+            ("png", 100)
+        );
+        c.screenshot.format = "JPEG".into();
+        assert_eq!(to_settings(&c).screenshot_format, "jpeg");
     }
 
     #[test]

@@ -597,6 +597,8 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
 
     let pane = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
+        .css_classes(["recco-sidebar-pane"])
+        .overflow(gtk::Overflow::Hidden)
         .build();
     pane.append(&scroll);
     pane.append(&footer);

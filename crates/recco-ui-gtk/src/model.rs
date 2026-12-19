@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use recco_core::image::{ImageExport, ImageFormat};
 use recco_core::naming::{self, FilenamePreset, LocalStamp};
 use recco_core::shortcuts::ShortcutAction;
 use recco_core::{RecordingState, UiState};
@@ -234,6 +235,10 @@ pub struct Settings {
     pub audio_encoder: String,
     /// Folder screenshot; kosong = default platform.
     pub screenshots_dir: String,
+    /// Format screenshot (`png` | `jpg` | `jpeg` | `gif` | `webp`).
+    pub screenshot_format: String,
+    /// Kualitas screenshot JPG/JPEG (1..=100).
+    pub screenshot_quality: u8,
     /// Sample rate audio.
     pub sample_rate: u32,
     /// Bitrate audio (kbps).
@@ -315,6 +320,15 @@ impl Settings {
             &self.filename_template,
             t,
         )
+    }
+
+    /// Format dan kualitas screenshot tersimpan; format yang tidak dikenal menjadi PNG.
+    #[must_use]
+    pub fn screenshot_export(&self) -> ImageExport {
+        ImageExport {
+            format: ImageFormat::from_id(&self.screenshot_format),
+            quality: self.screenshot_quality.clamp(1, 100),
+        }
     }
 
     /// Mode rekam tersimpan.
@@ -2378,6 +2392,8 @@ pub(crate) mod tests_support {
             system_device: "default".into(),
             audio_encoder: "auto".into(),
             screenshots_dir: String::new(),
+            screenshot_format: "png".into(),
+            screenshot_quality: 90,
             sample_rate: 48000,
             audio_bitrate_kbps: 160,
             countdown_s: 0,

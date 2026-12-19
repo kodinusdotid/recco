@@ -15,6 +15,7 @@ mod follow_capture;
 mod follow_frame;
 mod global_shortcuts;
 mod host_app;
+mod image_export;
 mod pipeline;
 mod portal;
 mod probe_ipc;
@@ -91,8 +92,12 @@ impl MediaPlatform for LinuxMedia {
         probe_ipc::library(paths, thumbnails)
     }
 
-    fn screenshot(&self, dest: &Path) -> Result<(u32, u32), String> {
-        async_io::block_on(screenshot(dest))
+    fn screenshot(
+        &self,
+        dest: &Path,
+        export: recco_core::image::ImageExport,
+    ) -> Result<(u32, u32), String> {
+        async_io::block_on(screenshot(dest, export))
     }
     fn global_shortcuts(
         &self,
@@ -109,8 +114,12 @@ fn screenshot_failed(message: &str, detail: &dyn std::fmt::Display) -> String {
     message.to_owned()
 }
 
-/// Screenshot interaktif lewat portal (pengguna memilih area/jendela/layar di dialog sistem), lalu salin ke `dest`.
-async fn screenshot(dest: &Path) -> Result<(u32, u32), String> {
+/// Screenshot interaktif lewat portal (pengguna memilih area/jendela/layar di dialog sistem), lalu simpan ke `dest`
+/// dalam format `export`.
+async fn screenshot(
+    dest: &Path,
+    export: recco_core::image::ImageExport,
+) -> Result<(u32, u32), String> {
     use ashpd::desktop::screenshot::Screenshot;
     host_app::ensure_registered();
     let shot = Screenshot::request()
@@ -128,29 +137,10 @@ async fn screenshot(dest: &Path) -> Result<(u32, u32), String> {
         })?;
     let (src, _) = gst::glib::filename_from_uri(shot.uri().as_str())
         .map_err(|e| screenshot_failed("Screenshot tidak dapat diambil. Coba lagi.", &e))?;
-    if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| {
-            screenshot_failed(
-                "Folder screenshot tidak dapat dibuat. Pilih folder lain di halaman Keluaran.",
-                &e,
-            )
-        })?;
-    }
-    std::fs::copy(&src, dest).map_err(|e| {
-        screenshot_failed(
-            "Screenshot tidak dapat disimpan ke folder screenshot. Periksa ruang kosong dan izin foldernya.",
-            &e,
-        )
-    })?;
-    // Dimensi dibaca dari berkas yang tersimpan, bukan dari permintaan, agar yang dilaporkan sesuai isi berkas.
-    let size = recco_core::image::png_size(dest).map_err(|e| {
-        screenshot_failed(
-            "Screenshot tersimpan, tetapi berkasnya tidak dapat dibaca.",
-            &e,
-        )
-    })?;
-    tracing::info!(dest = %dest.display(), width = size.0, height = size.1, "screenshot disimpan");
-    Ok(size)
+    let png = std::fs::read(&src)
+        .map_err(|e| screenshot_failed("Screenshot tidak dapat diambil. Coba lagi.", &e))?;
+    // Dimensi dikembalikan dari gambar yang benar-benar dienkode, bukan dari permintaan.
+    image_export::save(&png, dest, export)
 }
 
 #[cfg(test)]

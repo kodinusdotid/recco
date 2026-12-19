@@ -188,16 +188,33 @@ fn choice_row(
     current: impl Fn(&Settings) -> String + 'static,
     apply: impl Fn(&mut Settings, &str) + 'static,
 ) -> adw::ComboRow {
+    let subtitle = subtitle.unwrap_or_default().to_owned();
+    choice_row_with(
+        ctx,
+        title,
+        move |_, _| subtitle.clone(),
+        options,
+        current,
+        move |c, id| c.update_settings(|s| apply(s, id)),
+    )
+}
+
+/// Seperti [`choice_row`], dengan subjudul yang mengikuti pengaturan (mis. penjelasan pilihan yang aktif) dan
+/// tindakan sendiri saat pengguna memilih.
+fn choice_row_with(
+    ctx: &Rc<Ctx>,
+    title: &str,
+    subtitle: impl Fn(&Ctx, &Settings) -> String + 'static,
+    options: impl Fn(&Ctx, &Settings) -> Result<Vec<Choice>, String> + 'static,
+    current: impl Fn(&Settings) -> String + 'static,
+    pick: impl Fn(&Rc<Ctx>, &str) + 'static,
+) -> adw::ComboRow {
     let model = gtk::StringList::new(&[]);
     let row = adw::ComboRow::builder()
         .title(title)
         .use_markup(false)
         .model(&model)
         .build();
-    let base_subtitle = subtitle.map(str::to_owned);
-    if let Some(s) = &base_subtitle {
-        row.set_subtitle(s);
-    }
     let choices: Rc<RefCell<Vec<Choice>>> = Rc::default();
     let updating = Rc::new(Cell::new(false));
     let available = Rc::new(Cell::new(false));
@@ -234,7 +251,7 @@ fn choice_row(
                         row.set_selected(i);
                     }
                     available.set(true);
-                    row.set_subtitle(base_subtitle.as_deref().unwrap_or(""));
+                    row.set_subtitle(&subtitle(&c, s));
                     row.set_tooltip_text(None);
                 }
                 Err(why) => {
@@ -266,7 +283,7 @@ fn choice_row(
                 .ok()
                 .and_then(|i| choices.borrow().get(i).map(|c| c.id.clone()));
             if let Some(id) = id {
-                c.update_settings(|s| apply(s, &id));
+                pick(&c, &id);
             }
         });
     }
