@@ -1,4 +1,5 @@
-//! Ikon aplikasi: Font Awesome Free 7.3.1 (ikon CC BY 4.0), disematkan sebagai GResource ikon simbolik.
+//! Ikon aplikasi: Font Awesome Free 7.3.1 (ikon CC BY 4.0), disematkan sebagai GResource ikon simbolik, plus ikon
+//! aplikasi Recco ([`APP`], berwarna, sumber tunggal di `data/linux/icons/hicolor/scalable/apps/`).
 //!
 //! Satu-satunya sumber nama ikon di UI. Semua ikon bernama `recco-*-symbolic` sehingga tidak tertukar dengan ikon
 //! tema sistem, dan GTK mewarnainya dengan warna teks (tema terang dan gelap). Sumber SVG ada di `data/icons`,
@@ -9,6 +10,10 @@ use gtk::{gdk, gio, glib};
 
 const RESOURCE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icons.gresource"));
 const RESOURCE_PATH: &str = "/id/kodinus/recco/icons";
+
+/// Ikon aplikasi Recco (rakun di atas bingkai rekam). Nama sama dengan app ID, sesuai berkas `.desktop` dan tema
+/// hicolor; tersemat di `scalable/apps` sehingga tersedia juga tanpa pemasangan.
+pub const APP: &str = "id.kodinus.recco";
 
 // Navigasi
 /// Beranda.
@@ -150,6 +155,26 @@ mod tests {
             files.len(),
             ALL.len(),
             "ikon tersemat tanpa konstanta (atau sebaliknya)"
+        );
+    }
+
+    #[test]
+    fn app_icon_is_embedded_and_matches_the_app_id() {
+        assert_eq!(APP, crate::app::APP_ID);
+        let r = resource().unwrap();
+        let path = format!("{RESOURCE_PATH}/scalable/apps/{APP}.svg");
+        let data = r
+            .lookup_data(&path, gio::ResourceLookupFlags::NONE)
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
+        let svg = std::str::from_utf8(&data).unwrap();
+        assert!(svg.contains("<svg") && svg.contains("viewBox"), "{path}");
+        let installed = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/linux/icons/hicolor/scalable/apps")
+            .join(format!("{APP}.svg"));
+        assert_eq!(
+            std::fs::read(installed).unwrap(),
+            data.to_vec(),
+            "salinan tersemat berbeda dari berkas yang dipasang"
         );
     }
 

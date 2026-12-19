@@ -27,7 +27,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         "MIT",
     ));
     license.add(&value_row(
-        "Ikon",
+        "Ikon antarmuka",
         Some("Font Awesome Free 7.3.1, © Fonticons, Inc."),
         "CC BY 4.0",
     ));
@@ -42,21 +42,12 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
 }
 
 fn brand() -> gtk::Box {
-    let mark = gtk::Box::builder()
-        .css_classes(["recco-brand-mark"])
-        .halign(gtk::Align::Start)
+    let mark = gtk::Image::builder()
+        .icon_name(icons::APP)
+        .pixel_size(72)
         .valign(gtk::Align::Center)
+        .accessible_role(gtk::AccessibleRole::Presentation)
         .build();
-    mark.append(
-        &gtk::Image::builder()
-            .icon_name(icons::RECORDING)
-            .pixel_size(32)
-            .margin_start(16)
-            .margin_end(16)
-            .margin_top(16)
-            .margin_bottom(16)
-            .build(),
-    );
     let text = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .valign(gtk::Align::Center)

@@ -78,6 +78,10 @@ def convert(src: str) -> str:
     )
 
 
+APP_ICON = "id.kodinus.recco.svg"
+APP_ICON_SRC = f"../../../../data/linux/icons/hicolor/scalable/apps/{APP_ICON}"
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -94,6 +98,9 @@ def main() -> None:
     files = "\n".join(
         f'    <file alias="scalable/actions/{n}">{n}</file>' for n in names
     )
+    # Ikon aplikasi Recco (bukan Font Awesome): satu berkas sumber di data/linux, ikut disematkan agar jendela,
+    # dialog Tentang, dan halaman Tentang memakainya tanpa pemasangan.
+    files += f'\n    <file alias="scalable/apps/{APP_ICON}">{APP_ICON_SRC}</file>'
     (OUT / "icons.gresource.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f"<!-- Dibuat oleh scripts/import-fa-icons.py dari Font Awesome Free {version}. -->\n"

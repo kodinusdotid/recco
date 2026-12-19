@@ -729,7 +729,7 @@ pub(crate) fn show_diagnostics(app: &adw::Application, init: &Rc<UiInit>) {
 pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
     let dialog = adw::AboutDialog::builder()
         .application_name("Recco")
-        .application_icon("media-record")
+        .application_icon(icons::APP)
         .developer_name("Kodinus Group (PT Kodingin Digital Nusantara)")
         .version(init.version.as_str())
         .copyright("© 2026 Kodinus Group (PT Kodingin Digital Nusantara)")
@@ -737,7 +737,7 @@ pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
         .comments("Perekam layar untuk desktop GNOME di Ubuntu.")
         .build();
     dialog.add_legal_section(
-        "Ikon: Font Awesome Free 7.3.1",
+        "Ikon antarmuka: Font Awesome Free 7.3.1",
         Some("© Fonticons, Inc. (https://fontawesome.com)"),
         gtk::License::Custom,
         Some(

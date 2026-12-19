@@ -27,5 +27,6 @@
     <file alias="scalable/actions/recco-bars-symbolic.svg">recco-bars-symbolic.svg</file>
     <file alias="scalable/actions/recco-table-columns-symbolic.svg">recco-table-columns-symbolic.svg</file>
     <file alias="scalable/actions/recco-file-video-regular-symbolic.svg">recco-file-video-regular-symbolic.svg</file>
+    <file alias="scalable/apps/id.kodinus.recco.svg">../../../../data/linux/icons/hicolor/scalable/apps/id.kodinus.recco.svg</file>
   </gresource>
 </gresources>

@@ -10,6 +10,9 @@ fn main() -> Result<(), String> {
     let out =
         PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("icons.gresource");
     println!("cargo::rerun-if-changed=data/icons");
+    println!(
+        "cargo::rerun-if-changed=../../data/linux/icons/hicolor/scalable/apps/id.kodinus.recco.svg"
+    );
     let status = Command::new("glib-compile-resources")
         .arg("--sourcedir")
         .arg(&dir)

@@ -96,6 +96,8 @@ fn watch_signals() {
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     style::install();
     crate::icons::register();
+    // Ikon jendela (dipakai bila compositor tidak menemukan ikon dari berkas .desktop, dan oleh dialog GTK).
+    gtk::Window::set_default_icon_name(crate::icons::APP);
     let quit = gio::ActionEntry::builder("quit")
         .activate(|app: &adw::Application, _, _| {
             tracing::info!("aksi app.quit");

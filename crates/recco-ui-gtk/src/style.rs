@@ -127,13 +127,6 @@ button.recco-rec.recco-hero { padding: 10px 28px; min-height: 44px; font-size: 1
 .recco-thumb.placeholder image { opacity: 0.6; }
 
 .recco-brand-name { font-size: 2em; font-weight: 800; letter-spacing: 0.02em; }
-.recco-brand-mark {
-  min-width: 64px;
-  min-height: 64px;
-  border-radius: 18px;
-  background-color: var(--recco-rec-soft);
-  color: var(--recco-rec);
-}
 "#;
 
 /// Palet grafit untuk mode gelap.
