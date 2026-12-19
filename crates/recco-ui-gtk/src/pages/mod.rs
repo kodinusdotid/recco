@@ -15,6 +15,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::icons;
 use crate::model::{Capability, Section, Settings};
 use crate::window::Ctx;
 
@@ -156,7 +157,7 @@ fn link_row(
     if let Some(w) = status {
         row.add_suffix(w);
     }
-    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row.add_suffix(&gtk::Image::from_icon_name(icons::NEXT));
     row
 }
 
@@ -168,7 +169,7 @@ fn notice(text: &str) -> gtk::Widget {
         .build();
     b.append(
         &gtk::Image::builder()
-            .icon_name("dialog-information-symbolic")
+            .icon_name(icons::INFO)
             .valign(gtk::Align::Start)
             .build(),
     );
@@ -224,7 +225,7 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         row.add_suffix(&choose);
     }
     let open = gtk::Button::builder()
-        .icon_name("folder-open-symbolic")
+        .icon_name(icons::FOLDER_OPEN)
         .valign(gtk::Align::Center)
         .css_classes(["flat"])
         .tooltip_text("Buka folder di Berkas")
@@ -237,7 +238,7 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
     row.add_suffix(&open);
 
     let reset = gtk::Button::builder()
-        .icon_name("edit-undo-symbolic")
+        .icon_name(icons::RESET)
         .valign(gtk::Align::Center)
         .css_classes(["flat"])
         .tooltip_text("Kembalikan ke folder default")

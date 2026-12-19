@@ -6,6 +6,7 @@ use adw::prelude::*;
 use recco_core::Status;
 
 use super::{group, link_row, value_row};
+use crate::icons;
 use crate::window::{Ctx, full_report};
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
@@ -57,6 +58,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         Some("© 2026 Kodinus Group (PT Kodingin Digital Nusantara)"),
         "MIT",
     ));
+    license.add(&value_row(
+        "Ikon",
+        Some("Font Awesome Free 7.3.1, © Fonticons, Inc."),
+        "CC BY 4.0",
+    ));
     license.add(&link_row(
         "Kredit dan detail",
         "Pengembang, hak cipta, dan teks lisensi.",
@@ -76,7 +82,7 @@ fn brand(version: &str) -> gtk::Box {
         .build();
     mark.append(
         &gtk::Image::builder()
-            .icon_name("media-record-symbolic")
+            .icon_name(icons::RECORDING)
             .pixel_size(32)
             .margin_start(16)
             .margin_end(16)

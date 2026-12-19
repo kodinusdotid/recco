@@ -5,6 +5,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 use super::{NOT_WIRED_NOTICE, capability_row, group, notice, pill, value_row};
+use crate::icons;
 use crate::model::{AudioKind, audio_indicator, container_label, encoder_label, scale_label};
 use crate::window::Ctx;
 
@@ -77,14 +78,9 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             AudioKind::System,
             s.system_audio,
             &caps.system_audio,
-            "audio-speakers-symbolic",
+            icons::SPEAKER,
         ),
-        (
-            AudioKind::Microphone,
-            s.mic,
-            &caps.microphone,
-            "audio-input-microphone-symbolic",
-        ),
+        (AudioKind::Microphone, s.mic, &caps.microphone, icons::MIC),
     ] {
         let ind = audio_indicator(kind, enabled, cap);
         let row = adw::ActionRow::builder()

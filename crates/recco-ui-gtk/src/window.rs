@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 use recco_core::{DiagnosticsReport, RecordingState};
 
 use crate::app::{APP_ID, UiInit};
+use crate::icons;
 use crate::model::{Capabilities, Section, Settings, ToolbarModel, toolbar_model};
 use crate::pages;
 use crate::toolbar::RecordingToolbar;
@@ -183,7 +184,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
 
     // Header bar.
     let sidebar_toggle = gtk::ToggleButton::builder()
-        .icon_name("sidebar-show-symbolic")
+        .icon_name(icons::SIDEBAR)
         .tooltip_text("Tampilkan navigasi")
         .build();
     split
@@ -201,7 +202,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     menu.append(Some("Tentang Recco"), Some("app.about"));
     menu.append(Some("Keluar"), Some("app.quit"));
     let menu_btn = gtk::MenuButton::builder()
-        .icon_name("open-menu-symbolic")
+        .icon_name(icons::MENU)
         .menu_model(&menu)
         .primary(true)
         .tooltip_text("Menu utama")
@@ -473,5 +474,15 @@ pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
         .license_type(gtk::License::MitX11)
         .comments("Perekam layar untuk Ubuntu (GNOME, Wayland).")
         .build();
+    dialog.add_legal_section(
+        "Ikon: Font Awesome Free 7.3.1",
+        Some("© Fonticons, Inc. (https://fontawesome.com)"),
+        gtk::License::Custom,
+        Some(
+            "Ikon dilisensikan di bawah Creative Commons Attribution 4.0 International (CC BY 4.0): \
+             https://creativecommons.org/licenses/by/4.0/. Ikon diubah: viewBox dibuat persegi dan warna diatur \
+             oleh tema.",
+        ),
+    );
     dialog.present(app.active_window().as_ref());
 }

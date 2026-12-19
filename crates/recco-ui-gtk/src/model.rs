@@ -7,6 +7,7 @@ use std::time::Duration;
 use recco_core::{RecordingState, UiState};
 
 use crate::availability::record_availability;
+use crate::icons;
 
 /// Ketersediaan satu kemampuan, beserta alasan yang ditampilkan bila tidak tersedia.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -280,11 +281,8 @@ impl AudioKind {
 #[must_use]
 pub fn audio_indicator(kind: AudioKind, enabled: bool, cap: &Capability) -> AudioIndicator {
     let (on_icon, off_icon) = match kind {
-        AudioKind::System => ("audio-speakers-symbolic", "audio-volume-muted-symbolic"),
-        AudioKind::Microphone => (
-            "audio-input-microphone-symbolic",
-            "microphone-disabled-symbolic",
-        ),
+        AudioKind::System => (icons::SPEAKER, icons::SPEAKER_OFF),
+        AudioKind::Microphone => (icons::MIC, icons::MIC_OFF),
     };
     match (enabled, cap) {
         (_, Capability::Unavailable(reason)) => AudioIndicator {
@@ -387,13 +385,13 @@ impl Section {
     #[must_use]
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Home => "go-home-symbolic",
-            Self::General => "preferences-system-symbolic",
-            Self::Video => "camera-video-symbolic",
-            Self::Audio => "audio-speakers-symbolic",
-            Self::Recording => "media-record-symbolic",
-            Self::Output => "folder-symbolic",
-            Self::About => "help-about-symbolic",
+            Self::Home => icons::HOME,
+            Self::General => icons::GENERAL,
+            Self::Video => icons::VIDEO,
+            Self::Audio => icons::SPEAKER,
+            Self::Recording => icons::RECORDING,
+            Self::Output => icons::FOLDER,
+            Self::About => icons::INFO,
         }
     }
 

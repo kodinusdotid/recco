@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 
+use crate::icons;
 use crate::model::{
     AudioIndicator, AudioKind, Capabilities, PrimaryAction, Settings, Tone, ToolbarModel,
     audio_indicator, format_elapsed,
@@ -11,9 +12,9 @@ use crate::model::{
 
 /// Mode sumber. Di Wayland, sumber konkret tetap dipilih pengguna di dialog portal; mode hanya membatasi jenisnya.
 const MODES: [(&str, &str, &str); 3] = [
-    ("screen", "video-display-symbolic", "Layar"),
-    ("window", "focus-windows-symbolic", "Jendela"),
-    ("region", "selection-mode-symbolic", "Wilayah"),
+    ("screen", icons::SCREEN, "Layar"),
+    ("window", icons::WINDOW, "Jendela"),
+    ("region", icons::REGION, "Wilayah"),
 ];
 
 /// Tombol status audio yang membuka halaman Audio.
@@ -152,13 +153,13 @@ impl RecordingToolbar {
         status.append(&timer);
 
         let pause = gtk::Button::builder()
-            .icon_name("media-playback-pause-symbolic")
+            .icon_name(icons::PAUSE)
             .css_classes(["circular", "flat"])
             .action_name("win.pause")
             .visible(false)
             .build();
 
-        let rec_icon = gtk::Image::from_icon_name("media-record-symbolic");
+        let rec_icon = gtk::Image::from_icon_name(icons::RECORD);
         let rec_label = gtk::Label::new(Some("REC"));
         let rec_content = gtk::Box::builder().spacing(6).build();
         rec_content.append(&rec_icon);
@@ -264,9 +265,9 @@ impl RecordingToolbar {
             Some(p) => {
                 self.pause.set_visible(true);
                 let (icon, label) = if p.paused {
-                    ("media-playback-start-symbolic", "Lanjutkan rekaman")
+                    (icons::RESUME, "Lanjutkan rekaman")
                 } else {
-                    ("media-playback-pause-symbolic", "Jeda rekaman")
+                    (icons::PAUSE, "Jeda rekaman")
                 };
                 self.pause.set_icon_name(icon);
                 let tip = p
@@ -281,8 +282,8 @@ impl RecordingToolbar {
         }
 
         let (icon, label, a11y) = match m.primary {
-            PrimaryAction::Record => ("media-record-symbolic", "REC", "Mulai merekam"),
-            PrimaryAction::Stop => ("media-playback-stop-symbolic", "STOP", "Hentikan rekaman"),
+            PrimaryAction::Record => (icons::RECORD, "REC", "Mulai merekam"),
+            PrimaryAction::Stop => (icons::STOP, "STOP", "Hentikan rekaman"),
         };
         self.rec_icon.set_icon_name(Some(icon));
         self.rec_label.set_label(label);

@@ -92,6 +92,7 @@ fn watch_signals() {
 
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     style::install();
+    crate::icons::register();
     let quit = gio::ActionEntry::builder("quit")
         .activate(|app: &adw::Application, _, _| {
             tracing::info!("aksi app.quit");

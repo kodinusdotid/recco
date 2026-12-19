@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dibuat oleh scripts/import-fa-icons.py dari Font Awesome Free 7.3.1. -->
+<gresources>
+  <gresource prefix="/id/kodinus/recco/icons">
+    <file alias="scalable/actions/recco-house-symbolic.svg">recco-house-symbolic.svg</file>
+    <file alias="scalable/actions/recco-gear-symbolic.svg">recco-gear-symbolic.svg</file>
+    <file alias="scalable/actions/recco-video-symbolic.svg">recco-video-symbolic.svg</file>
+    <file alias="scalable/actions/recco-volume-high-symbolic.svg">recco-volume-high-symbolic.svg</file>
+    <file alias="scalable/actions/recco-volume-xmark-symbolic.svg">recco-volume-xmark-symbolic.svg</file>
+    <file alias="scalable/actions/recco-microphone-symbolic.svg">recco-microphone-symbolic.svg</file>
+    <file alias="scalable/actions/recco-microphone-slash-symbolic.svg">recco-microphone-slash-symbolic.svg</file>
+    <file alias="scalable/actions/recco-circle-symbolic.svg">recco-circle-symbolic.svg</file>
+    <file alias="scalable/actions/recco-circle-dot-symbolic.svg">recco-circle-dot-symbolic.svg</file>
+    <file alias="scalable/actions/recco-folder-symbolic.svg">recco-folder-symbolic.svg</file>
+    <file alias="scalable/actions/recco-folder-open-regular-symbolic.svg">recco-folder-open-regular-symbolic.svg</file>
+    <file alias="scalable/actions/recco-circle-info-symbolic.svg">recco-circle-info-symbolic.svg</file>
+    <file alias="scalable/actions/recco-display-symbolic.svg">recco-display-symbolic.svg</file>
+    <file alias="scalable/actions/recco-window-restore-regular-symbolic.svg">recco-window-restore-regular-symbolic.svg</file>
+    <file alias="scalable/actions/recco-crop-simple-symbolic.svg">recco-crop-simple-symbolic.svg</file>
+    <file alias="scalable/actions/recco-pause-symbolic.svg">recco-pause-symbolic.svg</file>
+    <file alias="scalable/actions/recco-play-symbolic.svg">recco-play-symbolic.svg</file>
+    <file alias="scalable/actions/recco-stop-symbolic.svg">recco-stop-symbolic.svg</file>
+    <file alias="scalable/actions/recco-rotate-left-symbolic.svg">recco-rotate-left-symbolic.svg</file>
+    <file alias="scalable/actions/recco-chevron-right-symbolic.svg">recco-chevron-right-symbolic.svg</file>
+    <file alias="scalable/actions/recco-bars-symbolic.svg">recco-bars-symbolic.svg</file>
+    <file alias="scalable/actions/recco-table-columns-symbolic.svg">recco-table-columns-symbolic.svg</file>
+  </gresource>
+</gresources>

@@ -5,6 +5,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 use super::{group, link_row, output_folder_row, pill};
+use crate::icons;
 use crate::model::{AudioKind, PrimaryAction, audio_indicator, container_label, encoder_label};
 use crate::window::Ctx;
 
@@ -30,7 +31,7 @@ fn readiness(ctx: &Rc<Ctx>) -> gtk::Box {
         .build();
 
     let content = gtk::Box::builder().spacing(8).build();
-    content.append(&gtk::Image::from_icon_name("media-record-symbolic"));
+    content.append(&gtk::Image::from_icon_name(icons::RECORD));
     content.append(&gtk::Label::new(Some("Mulai merekam")));
     let hero = gtk::Button::builder()
         .child(&content)
@@ -81,7 +82,7 @@ fn sources(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         .use_markup(false)
         .subtitle("Layar atau jendela dipilih lewat dialog sistem saat perekaman dimulai.")
         .build();
-    source.add_prefix(&gtk::Image::from_icon_name("video-display-symbolic"));
+    source.add_prefix(&gtk::Image::from_icon_name(icons::SCREEN));
     let cap = &ctx.caps().recording;
     source.add_suffix(&pill(
         if cap.is_available() {

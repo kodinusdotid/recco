@@ -2,6 +2,7 @@
 
 mod app;
 mod availability;
+mod icons;
 mod model;
 mod pages;
 mod style;
