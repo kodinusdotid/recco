@@ -14,9 +14,7 @@ use recco_platform::{PixelFormat, VideoFrame};
 
 use super::{Folder, group, notice_label};
 use crate::icons;
-use crate::model::{
-    AudioKind, PrimaryAction, ToolbarModel, audio_indicator, format_elapsed, format_size,
-};
+use crate::model::{AudioKind, PrimaryAction, Tone, ToolbarModel, audio_indicator, format_size};
 use crate::session::{LOW_SPACE, LibraryItem, LibraryState};
 use crate::toolbar::MODES;
 use crate::window::Ctx;
@@ -196,27 +194,33 @@ fn texture(f: &VideoFrame) -> Option<gdk::MemoryTexture> {
     ))
 }
 
-/// Format, fps, dan audio yang akan dipakai, mis. "MP4 · 30 fps · Audio sistem aktif · Mikrofon nonaktif".
+/// Format, fps, dan audio yang akan dipakai dalam dua kalimat, mis. "Disimpan sebagai MP4 dengan 30 fps. Audio
+/// sistem dan mikrofon ikut direkam." Format hanya disebut bila dapat dipenuhi.
 fn summary(c: &Ctx) -> String {
     let s = c.settings();
     let caps = c.caps();
-    let mut parts = Vec::new();
-    if let Ok(sel) = c.selection().as_ref() {
-        parts.push(sel.container.label().to_owned());
+    let video = match c.selection().as_ref() {
+        Ok(sel) => format!(
+            "Disimpan sebagai {} dengan {} fps.",
+            sel.container.label(),
+            s.fps
+        ),
+        Err(_) => format!("Direkam dengan {} fps.", s.fps),
+    };
+    let on = |kind, enabled, cap| audio_indicator(kind, enabled, cap).tone == Tone::Ok;
+    let system = on(AudioKind::System, s.system_audio, &caps.system_audio);
+    let mic = on(AudioKind::Microphone, s.mic, &caps.microphone);
+    format!("{video} {}", audio_sentence(system, mic))
+}
+
+/// Kalimat tentang suara yang ikut direkam.
+fn audio_sentence(system: bool, mic: bool) -> &'static str {
+    match (system, mic) {
+        (true, true) => "Audio sistem dan mikrofon ikut direkam.",
+        (true, false) => "Audio sistem ikut direkam, mikrofon tidak.",
+        (false, true) => "Mikrofon ikut direkam, audio sistem tidak.",
+        (false, false) => "Tanpa suara: audio sistem dan mikrofon tidak direkam.",
     }
-    parts.push(format!("{} fps", s.fps));
-    for (kind, enabled, cap) in [
-        (AudioKind::System, s.system_audio, &caps.system_audio),
-        (AudioKind::Microphone, s.mic, &caps.microphone),
-    ] {
-        let ind = audio_indicator(kind, enabled, cap);
-        parts.push(format!(
-            "{} {}",
-            kind.title(),
-            ind.state_label.to_lowercase()
-        ));
-    }
-    parts.join(" · ")
 }
 
 /// Keterangan mode yang dipilih dan tombol mulai merekam (titik fokus layar). Selama merekam, kartu ini menampilkan
@@ -413,6 +417,9 @@ fn thumbnail(item: &LibraryItem, fallback_icon: &str) -> gtk::Widget {
     let frame = gtk::Box::builder()
         .width_request(THUMB_W)
         .height_request(THUMB_H)
+        // Ikon pengganti di dalamnya meminta ruang lebar (hexpand); tanpa ini bingkai ikut melebar sebanyak sisa
+        // ruang baris, sehingga lebar gambar mini berbeda-beda saat keterangan terbungkus dua baris.
+        .hexpand(false)
         .valign(gtk::Align::Center)
         .margin_top(6)
         .margin_bottom(6)
@@ -444,29 +451,73 @@ fn thumbnail(item: &LibraryItem, fallback_icon: &str) -> gtk::Widget {
     frame.upcast()
 }
 
-/// Keterangan berkas: durasi, resolusi, format (untuk gambar), ukuran, waktu. Nilai yang tidak terbaca dilewati,
-/// tidak ditebak.
-fn item_details(item: &LibraryItem, show_format: bool) -> String {
-    let when = item
-        .modified
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .and_then(|d| i64::try_from(d.as_secs()).ok())
-        .and_then(|s| glib::DateTime::from_unix_local(s).ok())
-        .and_then(|d| d.format("%d-%m-%Y %H:%M").ok())
-        .map(|s| s.to_string());
+/// Durasi dalam kata, mis. "1 jam 2 menit", "1 menit 27 detik", "46 detik".
+fn spoken_duration(d: std::time::Duration) -> String {
+    let t = d.as_secs();
+    let (h, m, s) = (t / 3600, (t / 60) % 60, t % 60);
+    match (h, m) {
+        (0, 0) => format!("{s} detik"),
+        (0, _) if s == 0 => format!("{m} menit"),
+        (0, _) => format!("{m} menit {s} detik"),
+        (_, 0) => format!("{h} jam"),
+        _ => format!("{h} jam {m} menit"),
+    }
+}
+
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+/// Waktu berkas dalam kata: "hari ini pukul 02.00", "kemarin pukul 21.51", atau "19 Des 2026 pukul 14.59".
+fn spoken_time(t: std::time::SystemTime) -> Option<String> {
+    let secs = i64::try_from(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()?;
+    let d = glib::DateTime::from_unix_local(secs).ok()?;
+    let now = glib::DateTime::now_local().ok()?;
+    let clock = format!("pukul {:02}.{:02}", d.hour(), d.minute());
+    let same_day = |a: &glib::DateTime, b: &glib::DateTime| {
+        a.year() == b.year() && a.day_of_year() == b.day_of_year()
+    };
+    if same_day(&d, &now) {
+        return Some(format!("hari ini {clock}"));
+    }
+    if now.add_days(-1).is_ok_and(|y| same_day(&d, &y)) {
+        return Some(format!("kemarin {clock}"));
+    }
+    let month = MONTHS.get(usize::try_from(d.month() - 1).ok()?)?;
+    Some(format!("{} {month} {} {clock}", d.day_of_month(), d.year()))
+}
+
+/// Keterangan berkas dalam kalimat, mis. "1 menit 27 detik, 608 × 1080, 44.1 MB. Direkam hari ini pukul 02.00."
+/// Nilai yang tidak terbaca dilewati, tidak ditebak.
+fn item_details(item: &LibraryItem, kind: Kind) -> String {
     let mut parts = Vec::new();
     if let Some(d) = item.duration {
-        parts.push(format_elapsed(d));
+        parts.push(spoken_duration(d));
     }
-    if let Some((w, h)) = item.dimensions {
-        parts.push(format!("{w} × {h}"));
-    }
-    if show_format && let Some(ext) = item.path.extension().and_then(|e| e.to_str()) {
-        parts.push(ext.to_uppercase());
+    let format = match kind {
+        Kind::Image => item
+            .path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_uppercase),
+        Kind::Video => None,
+    };
+    match (item.dimensions, format) {
+        (Some((w, h)), Some(f)) => parts.push(format!("{w} × {h} {f}")),
+        (Some((w, h)), None) => parts.push(format!("{w} × {h}")),
+        (None, Some(f)) => parts.push(f),
+        (None, None) => {}
     }
     parts.push(format_size(item.size));
-    parts.extend(when);
-    parts.join(" · ")
+    let mut text = format!("{}.", parts.join(", "));
+    if let Some(when) = item.modified.and_then(spoken_time) {
+        let verb = match kind {
+            Kind::Video => "Direkam",
+            Kind::Image => "Diambil",
+        };
+        text.push_str(&format!(" {verb} {when}."));
+    }
+    text
 }
 
 /// Jenis berkas di satu tab.
@@ -500,7 +551,7 @@ impl Kind {
 fn item_row(item: &LibraryItem, kind: Kind) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(&item.name)
-        .subtitle(item_details(item, matches!(kind, Kind::Image)))
+        .subtitle(item_details(item, kind))
         .use_markup(false)
         .activatable(true)
         .build();

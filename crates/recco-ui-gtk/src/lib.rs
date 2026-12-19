@@ -2,6 +2,7 @@
 
 mod app;
 mod availability;
+mod changelog;
 mod dialogs;
 mod displays;
 mod follow_size;

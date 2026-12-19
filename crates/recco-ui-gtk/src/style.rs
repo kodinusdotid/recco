@@ -271,6 +271,11 @@ button.recco-secondary {
 }
 button.recco-secondary.alone { border-radius: 999px; box-shadow: none; }
 
+/* Catatan perubahan di halaman Tentang: paragraf dengan jarak 8 px, judul bagian tebal dengan ruang di atasnya. */
+.recco-changelog { padding: 12px 16px 16px 16px; }
+.recco-changelog-head { font-weight: 700; margin-top: 8px; }
+.recco-changelog-head:first-child { margin-top: 0; }
+
 /* Gambar mini rekaman */
 .recco-thumb {
   border-radius: 6px;
