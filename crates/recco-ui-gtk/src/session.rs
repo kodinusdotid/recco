@@ -53,6 +53,10 @@ pub(crate) struct LibraryState {
     pub free_bytes: Option<u64>,
     /// Folder ada tetapi tidak dapat dibaca (mis. izin).
     pub unreadable: bool,
+    /// Screenshot terbaru di folder screenshot (gambar mini dibuat dari berkasnya).
+    pub images: Vec<LibraryItem>,
+    /// Folder screenshot ada tetapi tidak dapat dibaca.
+    pub images_unreadable: bool,
 }
 
 /// Pasang aksi jendela: `win.toggle-record`, `win.pause`, `win.capture-mode`, `win.screenshot`,
@@ -175,13 +179,14 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
             glib::Propagation::Stop
         });
     }
-    // Folder keluaran berubah: pindai ulang.
+    // Folder rekaman atau folder screenshot berubah: pindai ulang.
     {
         let c = Rc::downgrade(ctx);
-        let last = std::cell::RefCell::new(String::new());
+        let last = std::cell::RefCell::new((String::new(), String::new()));
         ctx.on_settings(move |s| {
-            if *last.borrow() != s.output_dir {
-                *last.borrow_mut() = s.output_dir.clone();
+            let now = (s.output_dir.clone(), s.screenshots_dir.clone());
+            if *last.borrow() != now {
+                *last.borrow_mut() = now;
                 if let Some(c) = c.upgrade()
                     && c.library.borrow().scanned
                 {
@@ -620,6 +625,9 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
         })
         .await;
         action.set_enabled(true);
+        if matches!(res, Ok(Ok(_))) {
+            scan_library(&ctx);
+        }
         match res {
             Ok(Ok((w, h))) => ctx.toast_with(
                 &format!(
@@ -683,24 +691,50 @@ fn prune_thumbnails(dir: &Path, keep: &[LibraryItem]) {
 
 fn scan(
     dir: &Path,
+    images_dir: &Path,
     thumbnails: &Path,
     media: &dyn recco_platform::media::MediaPlatform,
 ) -> LibraryState {
+    let (mut recent, unreadable) = list_files(dir, |ext| Container::from_id(ext).is_some());
+    // Dibaca di proses anak (LinuxMedia): Discoverer dan decoder di proses UI menahan ~18 MB RSS secara permanen
+    // (S1-AC10).
+    let paths: Vec<PathBuf> = recent.iter().map(|i| i.path.clone()).collect();
+    for (item, info) in recent.iter_mut().zip(media.describe(&paths, thumbnails)) {
+        item.duration = info.duration;
+        item.dimensions = info.dimensions;
+        item.thumbnail = info.thumbnail;
+    }
+    prune_thumbnails(thumbnails, &recent);
+    let (images, images_unreadable) = scan_images(images_dir, &thumbnails.join("images"));
+    LibraryState {
+        scanned: true,
+        recent,
+        unfinished: naming::find_unfinished(dir),
+        free_bytes: free_space(dir),
+        unreadable,
+        images,
+        images_unreadable,
+    }
+}
+
+/// Berkas biasa di `dir` yang lolos `keep(akhiran)`, terbaru dulu, paling banyak [`LIBRARY_LIMIT`]. `true` = folder
+/// ada tetapi tidak dapat dibaca.
+fn list_files(dir: &Path, keep: impl Fn(&str) -> bool) -> (Vec<LibraryItem>, bool) {
     let listing = std::fs::read_dir(dir);
     let unreadable = matches!(&listing, Err(e) if e.kind() != std::io::ErrorKind::NotFound);
     if let Err(e) = &listing
         && unreadable
     {
-        tracing::warn!(error = %e, dir = %dir.display(), "folder rekaman tidak dapat dibaca");
+        tracing::warn!(error = %e, dir = %dir.display(), "folder tidak dapat dibaca");
     }
-    let mut recent: Vec<LibraryItem> = listing
+    let mut items: Vec<LibraryItem> = listing
         .map(|rd| {
             rd.filter_map(Result::ok)
                 .filter_map(|e| {
                     let path = e.path();
                     let name = path.file_name()?.to_str()?.to_owned();
                     let ext = path.extension()?.to_str()?;
-                    if name.starts_with('.') || Container::from_id(ext).is_none() {
+                    if name.starts_with('.') || !keep(ext) {
                         return None;
                     }
                     let meta = e.metadata().ok().filter(std::fs::Metadata::is_file)?;
@@ -717,34 +751,62 @@ fn scan(
                 .collect()
         })
         .unwrap_or_default();
-    recent.sort_by_key(|i| std::cmp::Reverse(i.modified));
-    recent.truncate(LIBRARY_LIMIT);
-    // Dibaca di proses anak (LinuxMedia): Discoverer dan decoder di proses UI menahan ~18 MB RSS secara permanen
-    // (S1-AC10).
-    let paths: Vec<PathBuf> = recent.iter().map(|i| i.path.clone()).collect();
-    for (item, info) in recent.iter_mut().zip(media.describe(&paths, thumbnails)) {
-        item.duration = info.duration;
-        item.dimensions = info.dimensions;
-        item.thumbnail = info.thumbnail;
+    items.sort_by_key(|i| std::cmp::Reverse(i.modified));
+    items.truncate(LIBRARY_LIMIT);
+    (items, unreadable)
+}
+
+/// Screenshot terbaru beserta ukuran gambar (dari header) dan gambar mini yang disimpan di `thumbs`.
+fn scan_images(dir: &Path, thumbs: &Path) -> (Vec<LibraryItem>, bool) {
+    let (mut items, unreadable) = list_files(dir, |ext| {
+        recco_core::image::ImageFormat::ALL
+            .iter()
+            .any(|f| f.id().eq_ignore_ascii_case(ext))
+    });
+    if !items.is_empty() && std::fs::create_dir_all(thumbs).is_err() {
+        tracing::debug!(dir = %thumbs.display(), "folder gambar mini screenshot tidak dapat dibuat");
     }
-    prune_thumbnails(thumbnails, &recent);
-    LibraryState {
-        scanned: true,
-        recent,
-        unfinished: naming::find_unfinished(dir),
-        free_bytes: free_space(dir),
-        unreadable,
+    for item in &mut items {
+        item.dimensions = gtk::gdk_pixbuf::Pixbuf::file_info(&item.path)
+            .and_then(|(_, w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?)));
+        item.thumbnail = image_thumbnail(item, thumbs);
     }
+    prune_thumbnails(thumbs, &items);
+    (items, unreadable)
+}
+
+/// Gambar mini 192 × 108 (dua kali ukuran tampil). Namanya diturunkan dari jalur, ukuran, dan waktu ubah berkas,
+/// jadi berkas yang ditimpa mendapat gambar mini baru dan yang lama dibersihkan oleh `prune_thumbnails`.
+fn image_thumbnail(item: &LibraryItem, thumbs: &Path) -> Option<PathBuf> {
+    let stamp = item
+        .modified
+        .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    let key = format!("{}\n{}\n{stamp}", item.path.display(), item.size);
+    let name = glib::compute_checksum_for_string(glib::ChecksumType::Sha1, &key)?;
+    let dest = thumbs.join(format!("{name}.png"));
+    if dest.is_file() {
+        return Some(dest);
+    }
+    let pix = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(&item.path, 192, 192, true)
+        .map_err(|e| tracing::debug!(error = %e, path = %item.path.display(), "gambar mini screenshot gagal dibuat"))
+        .ok()?;
+    pix.savev(&dest, "png", &[])
+        .map_err(|e| tracing::debug!(error = %e, "gambar mini screenshot tidak dapat disimpan"))
+        .ok()?;
+    Some(dest)
 }
 
 /// Pindai folder keluaran di thread pekerja.
 pub(crate) fn scan_library(ctx: &Rc<Ctx>) {
     let dir = ctx.output_dir();
+    let images_dir = screenshots_dir(ctx);
     let media = Arc::clone(&ctx.init.media);
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
         let thumbs = thumbnails_dir();
-        let Ok(mut state) = gio::spawn_blocking(move || scan(&dir, &thumbs, media.as_ref())).await
+        let Ok(mut state) =
+            gio::spawn_blocking(move || scan(&dir, &images_dir, &thumbs, media.as_ref())).await
         else {
             return;
         };
@@ -755,6 +817,7 @@ pub(crate) fn scan_library(ctx: &Rc<Ctx>) {
         tracing::debug!(
             recent = state.recent.len(),
             unfinished = state.unfinished.len(),
+            images = state.images.len(),
             free = ?state.free_bytes,
             "pustaka rekaman dipindai"
         );

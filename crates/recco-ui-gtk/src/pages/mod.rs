@@ -39,7 +39,8 @@ pub(crate) fn build(section: Section, ctx: &Rc<Ctx>) -> gtk::Widget {
     page(section, &content)
 }
 
-/// Kerangka halaman: judul, deskripsi, lalu grup; digulir dan dibatasi lebarnya.
+/// Kerangka halaman: judul, deskripsi, lalu grup; digulir dan dibatasi lebarnya. Beranda tanpa judul dan deskripsi:
+/// tabnya sudah menjadi kepala halaman, dan nama bagian tetap tampil di header bar.
 fn page(section: Section, content: &[gtk::Widget]) -> gtk::Widget {
     let body = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -65,7 +66,9 @@ fn page(section: Section, content: &[gtk::Widget]) -> gtk::Widget {
             .css_classes(["dim-label", "recco-page-desc"])
             .build(),
     );
-    body.append(&header);
+    if section != Section::Home {
+        body.append(&header);
+    }
     for w in content {
         body.append(w);
     }
@@ -437,11 +440,6 @@ impl Folder {
             p
         }
     }
-}
-
-/// Baris folder rekaman (dengan Ganti, Buka, Kembalikan).
-fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
-    folder_row(ctx, Folder::Videos, editable)
 }
 
 /// Baris folder: lokasi sekarang, tombol Ganti, Buka di Berkas, dan Kembalikan ke bawaan.

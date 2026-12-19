@@ -15,7 +15,7 @@ use crate::model::{
 };
 
 /// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
-const MODES: [(&str, &str, &str, &str); 4] = [
+pub(crate) const MODES: [(&str, &str, &str, &str); 4] = [
     (
         "screen",
         icons::SCREEN,

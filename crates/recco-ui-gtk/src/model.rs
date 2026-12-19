@@ -200,18 +200,6 @@ pub fn mode_label(mode: SourceKind) -> &'static str {
     }
 }
 
-/// Ringkasan rekaman yang akan dibuat dalam bahasa pengguna, mis. "Layar penuh · MP4 · 30 fps". Format hanya
-/// disebut bila dapat dipenuhi.
-#[must_use]
-pub fn recording_summary(mode: SourceKind, sel: Option<&Selection>, s: &Settings) -> String {
-    let mut parts = vec![mode_label(mode).to_owned()];
-    if let Some(sel) = sel {
-        parts.push(sel.container.label().to_owned());
-    }
-    parts.push(format!("{} fps", s.fps));
-    parts.join(" · ")
-}
-
 /// Nilai konfigurasi yang ditampilkan UI. Dipetakan dari/ke `Config` oleh composition root (UI tidak bergantung pada store).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -808,7 +796,7 @@ impl Section {
     #[must_use]
     pub fn description(self) -> &'static str {
         match self {
-            Self::Home => "Mulai merekam dan buka rekaman terbaru.",
+            Self::Home => "Pilih cara merekam, lalu buka hasilnya di tab Video atau Screenshot.",
             Self::General => "Tampilan aplikasi dan bantuan.",
             Self::Video => "Format, kualitas, dan area rekaman.",
             Self::Audio => "Suara yang ikut direkam.",
@@ -2492,15 +2480,7 @@ mod tests {
         assert!(c.recording.is_available() && c.pause.is_available());
         assert!(c.system_audio.is_available() && c.microphone.is_available());
         let sel = sel.unwrap();
-        assert_eq!(
-            recording_summary(SourceKind::Monitor, Some(&sel), &settings()),
-            "Layar penuh · WebM · 30 fps"
-        );
-        assert_eq!(
-            recording_summary(SourceKind::Window, None, &settings()),
-            "Jendela · 30 fps",
-            "format tidak disebut bila tidak dapat dipenuhi"
-        );
+        assert_eq!(sel.container.label(), "WebM");
         assert!(sel.notice.is_some(), "fallback Auto harus terlihat");
         // Pilihan Otomatis menyebut hasilnya; tidak ada nama elemen GStreamer di label.
         let s = settings();

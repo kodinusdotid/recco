@@ -218,6 +218,59 @@ overlay-split-view > widget.sidebar-pane {
 }
 .recco-readiness-title { font-size: 1.15em; font-weight: 700; }
 
+/* Tab Beranda: garis bawah oranye pada tab aktif, bukan tombol bersambung. Teks tab nonaktif memakai warna redup
+   yang sama dengan teks sekunder (lolos 4.5:1); garis 2 px dan tebal huruf membedakan yang aktif, bukan warna saja. */
+.recco-tabbar { border-bottom: 1px solid var(--recco-card-border); }
+stackswitcher.recco-tabs > button {
+  margin: 0 0 -1px 0;
+  padding: 8px 12px;
+  min-height: 32px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-bottom: 2px solid transparent;
+  color: #5a6478;
+}
+stackswitcher.recco-tabs > button:hover { color: var(--window-fg-color); border-bottom-color: alpha(var(--accent-bg-color), 0.45); }
+stackswitcher.recco-tabs > button:checked {
+  color: var(--window-fg-color);
+  font-weight: 700;
+  border-bottom-color: var(--accent-bg-color);
+}
+
+/* Ubin mode di tab Rekam: datar dengan garis 1 px seperti kartu; yang dipilih diberi latar oranye lembut, garis
+   oranye 2 px, dan ikon oranye, jadi pilihan terbaca dari bentuk garis juga, bukan dari warna saja. */
+button.recco-mode-tile {
+  min-height: 88px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  background-color: var(--card-bg-color);
+  box-shadow: inset 0 0 0 1px var(--recco-card-border);
+}
+button.recco-mode-tile:hover { background-color: color-mix(in srgb, var(--card-bg-color) 92%, var(--window-fg-color)); }
+button.recco-mode-tile:active { background-color: color-mix(in srgb, var(--card-bg-color) 86%, var(--window-fg-color)); }
+button.recco-mode-tile:checked {
+  background-color: alpha(var(--accent-bg-color), 0.14);
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+  color: var(--window-fg-color);
+}
+button.recco-mode-tile:checked image { color: var(--accent-color); }
+button.recco-mode-tile:checked label { font-weight: 700; }
+button.recco-mode-tile:disabled { opacity: 0.55; }
+.recco-panel-icon { color: var(--accent-color); margin-top: 2px; }
+
+/* Grup tombol di tab Rekam: Mulai merekam (oranye, tindakan utama) dan Ambil screenshot (netral) menempel menjadi
+   satu pil. Hanya ujung luar yang membulat; garis 1 px di antara keduanya memisahkan dua tindakan. Tinggi 44 px. */
+.recco-action-group > button.recco-rec.recco-hero { border-radius: 999px 0 0 999px; }
+button.recco-secondary {
+  padding: 8px 20px;
+  min-height: 44px;
+  border-radius: 0 999px 999px 0;
+  font-weight: 600;
+  box-shadow: inset 1px 0 0 alpha(var(--window-fg-color), 0.18);
+}
+button.recco-secondary.alone { border-radius: 999px; box-shadow: none; }
+
 /* Gambar mini rekaman */
 .recco-thumb {
   border-radius: 6px;
@@ -283,6 +336,7 @@ const DARK_CSS: &str = r#"
   --recco-card-border: #26324a;
 }
 .dim-label, .caption.dim-label { color: #9aa6ba; opacity: 1; }
+stackswitcher.recco-tabs > button { color: #9aa6ba; }
 "#;
 
 /// Pasang stylesheet ke display default dan tema awal. Dipanggil sekali saat `startup`.
