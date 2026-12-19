@@ -505,3 +505,55 @@ fn print_inventory() {
         );
     }
 }
+
+fn rss_kb() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("VmRSS:"))
+                .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
+        })
+        .unwrap_or(0)
+}
+
+/// Setelah rekaman selesai dan `release_memory`, RSS kembali dekat ke nilai sebelum merekam (buffer encoder tidak
+/// tertahan). Diabaikan secara bawaan karena RSS ikut naik oleh uji lain di proses yang sama; jalankan sendiri:
+/// `BENCH_C=webm cargo test -p recco-platform-linux --release recording_memory -- --ignored --nocapture`.
+#[test]
+#[ignore = "ukur sendiri, tanpa uji lain di proses yang sama"]
+fn recording_memory_is_returned_after_release() {
+    let dir = tmpdir("memory");
+    let c = std::env::var("BENCH_C").unwrap_or_else(|_| "auto".into());
+    let Some(req) = request(&dir, &c, true, true) else {
+        eprintln!("dilewati: tidak ada encoder");
+        return;
+    };
+    crate::memory::trim();
+    let before = rss_kb();
+    let (tx, rx) = recco_platform::bounded(16);
+    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
+    wait_for(
+        &rx,
+        |e| *e == RecordingEvent::Recording,
+        Duration::from_secs(10),
+    );
+    pump(&rx, Duration::from_secs(4));
+    let during = rss_kb();
+    s.stop();
+    let ev = wait_for(&rx, is_terminal, Duration::from_secs(40));
+    let _ = finalize::inspect(&finished(&ev).path);
+    drop(s);
+    drop(rx);
+    std::thread::sleep(Duration::from_millis(500));
+    let after = rss_kb();
+    crate::memory::trim();
+    let released = rss_kb();
+    eprintln!("RSS kB: sebelum={before} merekam={during} selesai={after} dilepas={released}");
+    assert!(
+        released < before + 20 * 1024,
+        "RSS tertahan {} kB setelah rekaman",
+        released.saturating_sub(before)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

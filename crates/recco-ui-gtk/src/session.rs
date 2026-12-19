@@ -706,6 +706,9 @@ fn scan(
     }
     prune_thumbnails(thumbnails, &recent);
     let (images, images_unreadable) = scan_images(images_dir, &thumbnails.join("images"));
+    // Pemindaian berjalan setelah rekaman, pemulihan, screenshot, dan saat mulai: saat yang tepat untuk
+    // mengembalikan buffer encoder dan sisa alokasi lain yang sudah dibebaskan.
+    media.release_memory();
     LibraryState {
         scanned: true,
         recent,

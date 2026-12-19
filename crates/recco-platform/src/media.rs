@@ -151,11 +151,11 @@ pub struct VideoEncoder {
 }
 
 impl VideoEncoder {
-    /// Nama tampilan, mis. "VP9 · perangkat lunak (vp9enc)".
+    /// Nama tampilan, mis. "VP9 lewat perangkat lunak (vp9enc)".
     #[must_use]
     pub fn label(&self) -> String {
         format!(
-            "{} · {} ({})",
+            "{} lewat {} ({})",
             self.codec.label(),
             if self.hardware {
                 "perangkat keras"
@@ -692,6 +692,9 @@ pub trait MediaPlatform: Send + Sync {
         let _ = (shortcuts, events);
         Err("Pintasan di luar jendela tidak didukung di sistem ini.".into())
     }
+    /// Kembalikan memori yang sudah dibebaskan ke sistem (mis. buffer encoder setelah rekaman selesai). Dipanggil
+    /// dari thread pekerja; boleh dipanggil kapan saja. Bawaan: tidak melakukan apa-apa.
+    fn release_memory(&self) {}
 }
 
 /// Pintasan yang diminta dari sistem.

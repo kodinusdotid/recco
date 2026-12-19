@@ -18,6 +18,7 @@ mod global_shortcuts;
 mod host_app;
 mod image_export;
 mod keystroke_overlay;
+mod memory;
 mod pipeline;
 mod portal;
 mod probe_ipc;
@@ -111,6 +112,10 @@ impl MediaPlatform for LinuxMedia {
         events: recco_platform::Sender<recco_platform::media::GlobalShortcutEvent>,
     ) -> Result<Box<dyn recco_platform::media::GlobalShortcutSession>, String> {
         global_shortcuts::start(shortcuts, events)
+    }
+
+    fn release_memory(&self) {
+        memory::trim();
     }
 }
 
