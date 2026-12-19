@@ -3,9 +3,9 @@
 Semua perubahan penting pada Recco dicatat di sini. Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/),
 dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
-## [0.1.0] - belum dirilis
+## [0.1.0] - 2026-12-19
 
-Rilis pertama. Disusun dari riwayat git sampai 2026-12-19.
+Rilis pertama.
 
 ### Ditambahkan
 
@@ -64,4 +64,4 @@ Rilis pertama. Disusun dari riwayat git sampai 2026-12-19.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[0.1.0]: https://github.com/kodinusdotid/recco/commits/main
+[0.1.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.1.0
