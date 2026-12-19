@@ -29,6 +29,7 @@ const BASE_CSS: &str = r#"
   --card-bg-color: #ffffff;
   --recco-nav-hover-bg: #f6e3d2;
   --recco-nav-hover-fg: #a84d00;
+  --recco-card-border: #dce1ea;
 }
 .dim-label, .caption.dim-label { color: #5a6478; opacity: 1; }
 
@@ -118,6 +119,15 @@ button.recco-rec.recco-stop {
 button.recco-rec.recco-stop:hover { background-color: color-mix(in srgb, var(--recco-rec) 88%, white); }
 button.recco-rec.recco-hero { padding: 8px 28px; min-height: 44px; font-size: 1.08em; }
 
+/* Kartu tanpa bayangan: libadwaita memberi daftar pengaturan (boxed-list) dan `.card` bayangan tiga lapis. Diganti
+   garis 1 px di sisi dalam tepi (outline dengan offset -1 px), sehingga ukuran, radius, dan padding kartu tidak
+   berubah. Kartu tetap terpisah dari latar lewat garis ini dan warna latar kartu yang sedikit berbeda. */
+list.boxed-list, list.content, list.boxed-list-separate > row, .card, .recco-readiness, .recco-sidebar-pane {
+  box-shadow: none;
+  outline: 1px solid var(--recco-card-border);
+  outline-offset: -1px;
+}
+
 /* Panel navigasi: kartu bersudut membulat yang berjarak 8 px dari bilah rekam dan tepi jendela, bukan pita yang
    menempel di bawah bilah. Latar panel split view dikosongkan agar hanya kartu ini yang terlihat. */
 overlay-split-view > widget.sidebar-pane {
@@ -130,7 +140,6 @@ overlay-split-view > widget.sidebar-pane {
   border-radius: 12px;
   background-color: var(--sidebar-bg-color);
   color: var(--sidebar-fg-color);
-  box-shadow: 0 0 0 1px var(--sidebar-shade-color);
 }
 
 /* Navigasi samping: tanpa garis tepi. Aktif = oranye penuh, teks putih (#c05600, kontras 4.6:1; oranye yang lebih
@@ -196,7 +205,6 @@ overlay-split-view > widget.sidebar-pane {
   padding: 16px;
   border-radius: 12px;
   background-color: var(--card-bg-color);
-  box-shadow: 0 0 0 1px var(--card-shade-color);
 }
 .recco-readiness-title { font-size: 1.15em; font-weight: 700; }
 
@@ -262,6 +270,7 @@ const DARK_CSS: &str = r#"
   --recco-warn: #f0b04a;
   --recco-nav-hover-bg: rgb(242 140 40 / 0.14);
   --recco-nav-hover-fg: #ff9f43;
+  --recco-card-border: #26324a;
 }
 .dim-label, .caption.dim-label { color: #9aa6ba; opacity: 1; }
 "#;
