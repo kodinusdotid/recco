@@ -51,14 +51,20 @@ menubutton.recco-mode > button {
 .recco-mode-item .recco-mode-check { color: var(--accent-color); }
 .recco-size-head { padding: 8px 12px 4px; }
 
-/* Sumber audio: ikon, nama, dan meter level nyata. */
-.recco-chip {
-  padding: 4px 8px;
+/* Sumber di bilah rekam: tombol ikon 36 px dengan titik status di pojok ikon. Sumber mati: ikon dicoret dan
+   diredupkan (tetap >= 3:1 terhadap latar bilah). Meter level tegak tampil di sebelah ikon selama merekam. */
+button.recco-chip {
+  padding: 0;
+  min-width: 36px;
   min-height: 36px;
   border-radius: 8px;
 }
-.recco-chip .recco-chip-state { font-size: 0.82em; }
-levelbar.recco-meter { min-width: 64px; }
+button.recco-chip .recco-dot { min-width: 7px; min-height: 7px; }
+button.recco-chip.off image { opacity: 0.7; }
+levelbar.recco-meter-v { min-width: 4px; min-height: 20px; }
+levelbar.recco-meter-v trough { min-width: 4px; min-height: 20px; border-radius: 2px; padding: 0; }
+levelbar.recco-meter-v block { min-width: 4px; border-radius: 2px; }
+levelbar.recco-meter.horizontal { min-width: 64px; }
 levelbar.recco-meter trough { min-height: 6px; border-radius: 3px; padding: 0; }
 levelbar.recco-meter block { min-height: 6px; border-radius: 3px; }
 levelbar.recco-meter block.filled.low { background-color: var(--recco-ok); }

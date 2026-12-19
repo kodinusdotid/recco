@@ -273,7 +273,9 @@ impl Ctx {
 }
 
 /// Ukuran panel kontrol (piksel logis).
-const PANEL_SIZE: (i32, i32) = (1000, 680);
+const PANEL_SIZE: (i32, i32) = (760, 600);
+/// Lebar terkecil: bilah rekam (mode, tiga ikon sumber, waktu, screenshot, REC) masih muat tanpa terpotong.
+const MIN_WIDTH: i32 = 640;
 /// Ruang yang disisakan untuk panel shell dan dekorasi saat jendela harus diperkecil.
 const SCREEN_MARGIN: (i32, i32) = (48, 96);
 
@@ -303,6 +305,9 @@ fn fit_to_monitor(window: &adw::ApplicationWindow) {
             h,
             "layar lebih kecil dari panel; jendela diperkecil"
         );
+        // Ukuran minimum ikut turun agar jendela tetap muat di layar yang lebih kecil dari minimum biasa.
+        let (min_w, min_h) = window.size_request();
+        window.set_size_request(min_w.min(w), min_h.min(h));
         window.set_default_size(w, h);
     }
 }
@@ -320,8 +325,8 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         .title("Recco")
         .default_width(PANEL_SIZE.0)
         .default_height(PANEL_SIZE.1)
-        .width_request(360)
-        .height_request(400)
+        .width_request(MIN_WIDTH)
+        .height_request(440)
         .resizable(false)
         .build();
     // Panel kontrol berukuran tetap; diperkecil hanya bila layar (logis, setelah skala) lebih kecil.
@@ -396,12 +401,12 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     for s in Section::ALL {
         stack.add_named(&pages::build(s, &ctx), Some(s.id()));
     }
-    let (sidebar, nav) = build_sidebar(&ctx);
+    let (sidebar, nav, nav_labels) = build_sidebar(&ctx);
     let split = adw::OverlaySplitView::builder()
         .sidebar(&sidebar)
         .content(&stack)
-        .min_sidebar_width(200.0)
-        .max_sidebar_width(232.0)
+        .min_sidebar_width(184.0)
+        .max_sidebar_width(220.0)
         .build();
 
     let title = adw::WindowTitle::new("Recco", Section::Home.title());
@@ -492,7 +497,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     toasts.set_child(Some(&view));
     window.set_content(Some(&toasts));
 
-    add_breakpoints(&window, &split, &toolbar);
+    add_breakpoints(&window, &split, &toolbar, &nav_labels);
 
     if let Some(first) = nav.row_at_index(0) {
         nav.select_row(Some(&first));
@@ -549,12 +554,14 @@ fn install_actions(ctx: &Rc<Ctx>, nav: &gtk::ListBox) {
     ctx.window.add_action(&navigate);
 }
 
-fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
+/// Navigasi samping. Mengembalikan juga label yang disembunyikan saat jendela sempit (navigasi hanya ikon).
+fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox, Vec<gtk::Widget>) {
     let nav = gtk::ListBox::builder()
         .css_classes(["navigation-sidebar", "recco-sidebar"])
         .selection_mode(gtk::SelectionMode::Browse)
         .build();
     nav.update_property(&[gtk::accessible::Property::Label("Navigasi")]);
+    let mut labels: Vec<gtk::Widget> = Vec::new();
     for s in Section::ALL {
         let content = gtk::Box::builder()
             .spacing(12)
@@ -564,9 +571,13 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
             .margin_bottom(6)
             .build();
         content.append(&gtk::Image::from_icon_name(s.icon()));
-        content.append(&gtk::Label::builder().label(s.title()).xalign(0.0).build());
+        let label = gtk::Label::builder().label(s.title()).xalign(0.0).build();
+        content.append(&label);
+        labels.push(label.upcast());
         let row = gtk::ListBoxRow::builder().child(&content).build();
-        row.set_tooltip_text(Some(s.description()));
+        // Nama bagian tetap ada saat label disembunyikan (navigasi hanya ikon).
+        row.set_tooltip_text(Some(&format!("{}\n{}", s.title(), s.description())));
+        row.update_property(&[gtk::accessible::Property::Label(s.title())]);
         nav.append(&row);
     }
     let scroll = gtk::ScrolledWindow::builder()
@@ -602,21 +613,24 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
         .build();
     pane.append(&scroll);
     pane.append(&footer);
-    (pane, nav)
+    labels.push(footer.upcast());
+    (pane, nav, labels)
 }
 
-/// Hanya berlaku bila jendela tetap harus diperkecil agar muat di layar kecil/skala besar (lihat `fitted_size`):
-/// navigasi menjadi panel overlay dan label toolbar disembunyikan bertahap. Pengguna tidak dapat mengubah ukuran.
+/// Tata letak adaptif. Di bawah 700 sp navigasi hanya ikon (label dan kaki disembunyikan, panel menyempit) sehingga
+/// konten tetap lebar, dan tombol mode di bilah rekam hanya ikon. Di bawah 560 sp (hanya bila layar sangat kecil
+/// memaksa jendela lebih kecil dari lebar minimum, lihat `fitted_size`) navigasi menjadi panel overlay.
 fn add_breakpoints(
     window: &adw::ApplicationWindow,
     split: &adw::OverlaySplitView,
     toolbar: &RecordingToolbar,
+    nav_labels: &[gtk::Widget],
 ) {
     let f = false.to_value();
     let t = true.to_value();
-    let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+    let icons = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
         adw::BreakpointConditionLengthType::MaxWidth,
-        820.0,
+        700.0,
         adw::LengthUnit::Sp,
     ));
     let compact = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
@@ -624,16 +638,23 @@ fn add_breakpoints(
         560.0,
         adw::LengthUnit::Sp,
     ));
-    for bp in [&narrow, &compact] {
-        bp.add_setter(split, "collapsed", Some(&t));
-        bp.add_setter(split, "show-sidebar", Some(&f));
+    for l in nav_labels {
+        icons.add_setter(l, "visible", Some(&f));
     }
-    for w in toolbar.compact_hidden_widgets() {
-        compact.add_setter(&w, "visible", Some(&f));
-    }
+    icons.add_setter(split, "min-sidebar-width", Some(&64.0f64.to_value()));
+    icons.add_setter(split, "max-sidebar-width", Some(&64.0f64.to_value()));
+    // Bilah rekam: nama mode disembunyikan (ikon mode dan tooltip tetap menyebutnya).
+    icons.add_setter(toolbar.mode_name(), "visible", Some(&f));
+    icons.add_setter(
+        toolbar.mode_button(),
+        "width-request",
+        Some(&(-1).to_value()),
+    );
+    compact.add_setter(split, "collapsed", Some(&t));
+    compact.add_setter(split, "show-sidebar", Some(&f));
     compact.add_setter(toolbar.row(), "spacing", Some(&4.to_value()));
     // Yang terakhir ditambahkan menang bila beberapa kondisi terpenuhi.
-    window.add_breakpoint(narrow);
+    window.add_breakpoint(icons);
     window.add_breakpoint(compact);
 }
 
@@ -756,6 +777,7 @@ mod tests {
         assert_eq!(fitted_size((1280, 800)), PANEL_SIZE);
         // 1366x768 pada skala 200% = 683x384 logis
         assert_eq!(fitted_size((683, 384)), (635, 288));
-        assert_eq!(fitted_size((1024, 768)), (976, 672));
+        assert_eq!(fitted_size((1024, 768)), PANEL_SIZE);
+        assert_eq!(fitted_size((800, 600)), (752, 504));
     }
 }

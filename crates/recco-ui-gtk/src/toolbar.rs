@@ -52,59 +52,55 @@ fn meter_value(db: Option<f64>) -> f64 {
 struct Chip {
     button: gtk::Button,
     icon: gtk::Image,
-    state: gtk::Label,
     meter: gtk::LevelBar,
-    labels: gtk::Box,
     dot: gtk::Box,
     active: Cell<bool>,
 }
 
 impl Chip {
-    fn new(short: &str) -> Self {
-        let icon = gtk::Image::new();
-        let name = gtk::Label::builder().label(short).xalign(0.0).build();
-        let state = gtk::Label::builder()
-            .xalign(0.0)
-            .css_classes(["recco-chip-state", "dim-label"])
+    /// Tombol ikon: ikon sumber (dicoret bila mati), titik status di pojok, dan meter level tegak di sebelah ikon
+    /// selama merekam. Nama dan status ada di tooltip dan label aksesibel, bukan teks di bilah.
+    fn new() -> Self {
+        let icon = gtk::Image::builder().margin_top(4).margin_end(4).build();
+        let dot = gtk::Box::builder()
+            .css_classes(["recco-dot"])
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
             .build();
+        let badge = gtk::Overlay::builder()
+            .child(&icon)
+            .valign(gtk::Align::Center)
+            .build();
+        badge.add_overlay(&dot);
         let meter = gtk::LevelBar::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .inverted(true)
             .min_value(0.0)
             .max_value(1.0)
-            .css_classes(["recco-meter"])
+            .css_classes(["recco-meter", "recco-meter-v"])
             .valign(gtk::Align::Center)
             .visible(false)
             .build();
         meter.add_offset_value("low", 0.70);
         meter.add_offset_value("high", 0.92);
         meter.add_offset_value("full", 1.0);
-        let labels = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .valign(gtk::Align::Center)
+        let content = gtk::Box::builder()
             .spacing(4)
+            .halign(gtk::Align::Center)
             .build();
-        labels.append(&name);
-        labels.append(&state);
-        labels.append(&meter);
-        let dot = gtk::Box::builder()
-            .css_classes(["recco-dot"])
-            .valign(gtk::Align::Center)
-            .build();
-        let content = gtk::Box::builder().spacing(8).build();
-        content.append(&icon);
-        content.append(&labels);
-        content.append(&dot);
+        content.append(&badge);
+        content.append(&meter);
         let button = gtk::Button::builder()
             .child(&content)
             .css_classes(["flat", "recco-chip"])
+            .valign(gtk::Align::Center)
             .action_name("win.navigate")
             .action_target(&"audio".to_variant())
             .build();
         Self {
             button,
             icon,
-            state,
             meter,
-            labels,
             dot,
             active: Cell::new(false),
         }
@@ -112,8 +108,12 @@ impl Chip {
 
     fn apply(&self, kind: AudioKind, ind: &AudioIndicator) {
         self.icon.set_icon_name(Some(ind.icon));
-        self.state.set_label(ind.state_label);
         self.active.set(ind.tone == Tone::Ok);
+        if ind.tone == Tone::Ok {
+            self.button.remove_css_class("off");
+        } else {
+            self.button.add_css_class("off");
+        }
         self.button
             .set_tooltip_text(Some(&format!("{}: {}", kind.title(), ind.detail)));
         self.button
@@ -130,7 +130,6 @@ impl Chip {
     fn show_meter(&self, running: bool) {
         let on = running && self.active.get();
         self.meter.set_visible(on);
-        self.state.set_visible(!on);
         self.dot.set_visible(!on);
         if !on {
             self.meter.set_value(0.0);
@@ -344,14 +343,19 @@ impl RecordingToolbar {
             .valign(gtk::Align::Center)
             .build();
 
-        let system = Chip::new("Sistem");
-        let mic = Chip::new("Mikrofon");
+        let system = Chip::new();
+        let mic = Chip::new();
 
         let state_dot = gtk::Box::builder()
             .css_classes(["recco-dot"])
             .valign(gtk::Align::Center)
             .build();
-        let state_label = gtk::Label::builder().css_classes(["dim-label"]).build();
+        // Status (Siap, Merekam, Dijeda) tidak ditulis di bilah agar muat di jendela sempit: titik dan warna waktu
+        // menunjukkannya, teksnya ada di tooltip dan label aksesibel waktu rekaman.
+        let state_label = gtk::Label::builder()
+            .css_classes(["dim-label"])
+            .visible(false)
+            .build();
         let timer = gtk::Label::builder()
             .label(format_elapsed(Duration::ZERO))
             .css_classes(["recco-timer"])
@@ -362,6 +366,7 @@ impl RecordingToolbar {
             .spacing(8)
             .css_classes(["recco-clock", "idle"])
             .valign(gtk::Align::Center)
+            .accessible_role(gtk::AccessibleRole::Status)
             .build();
         clock.append(&state_dot);
         clock.append(&timer);
@@ -399,8 +404,10 @@ impl RecordingToolbar {
         let row = gtk::Box::builder().spacing(8).hexpand(true).build();
         row.append(&mode_button);
         row.append(&gtk::Separator::new(gtk::Orientation::Vertical));
-        row.append(&system.button);
-        row.append(&mic.button);
+        let sources = gtk::Box::builder().spacing(4).build();
+        sources.append(&system.button);
+        sources.append(&mic.button);
+        row.append(&sources);
         row.append(&gtk::Box::builder().hexpand(true).build());
         row.append(&clock);
         row.append(&pause);
@@ -481,13 +488,14 @@ impl RecordingToolbar {
         &self.row
     }
 
-    /// Label yang disembunyikan bila jendela harus diperkecil agar muat di layar kecil.
-    pub(crate) fn compact_hidden_widgets(&self) -> Vec<gtk::Widget> {
-        vec![
-            self.system.labels.clone().upcast(),
-            self.mic.labels.clone().upcast(),
-            self.state_label.clone().upcast(),
-        ]
+    /// Nama mode di tombol mode: disembunyikan pada jendela sempit (tombol menjadi ikon dan panah).
+    pub(crate) fn mode_name(&self) -> &gtk::Label {
+        &self.mode_name
+    }
+
+    /// Tombol mode (lebar minimumnya dilepas saat namanya disembunyikan).
+    pub(crate) fn mode_button(&self) -> &gtk::MenuButton {
+        &self.mode_button
     }
 
     /// Terapkan status rekaman, kapabilitas, dan mode aktif.
@@ -569,7 +577,16 @@ impl RecordingToolbar {
             } else {
                 "idle"
             });
-        self.clock.set_tooltip_text(m.primary_reason.as_deref());
+        let status = match m.primary_reason.as_deref() {
+            Some(why) => format!("{}. {why}", m.status_label),
+            None => m.status_label.to_owned(),
+        };
+        self.clock.set_tooltip_text(Some(&status));
+        self.clock
+            .update_property(&[gtk::accessible::Property::Label(&format!(
+                "Status rekaman: {}",
+                m.status_label
+            ))]);
         if m.ui_state == UiState::Preparing {
             self.timer.set_label("--:--:--");
         } else if !m.show_timer {

@@ -152,23 +152,18 @@ const MODES: [(&str, &str, &str); 4] = [
     (
         "screen",
         "Layar",
-        "Seluruh layar. Layarnya dipilih di dialog sistem setiap kali merekam.",
+        "Seluruh layar, dipilih di dialog sistem.",
     ),
-    (
-        "region",
-        "Wilayah",
-        "Pilih layar, lalu tarik kotak di atas gambarnya setiap kali merekam.",
-    ),
+    ("region", "Wilayah", "Kotak yang ditarik di atas layar."),
     (
         "window",
         "Jendela",
-        "Satu jendela aplikasi, dipilih di dialog sistem setiap kali merekam.",
+        "Satu jendela, dipilih di dialog sistem.",
     ),
     (
         "mouse",
         "Sekitar Tetikus",
-        "Area tetap yang bergeser saat tetikus mendekati tepinya dan tidak pernah keluar dari layar. Ukuran area \
-         menjadi ukuran video.",
+        "Area tetap yang mengikuti tetikus.",
     ),
 ];
 
@@ -392,7 +387,7 @@ fn follow_rows(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let preset = choice_row(
         ctx,
         "Ukuran area",
-        Some("Preset mengisi lebar dan tinggi. Ukuran lain bisa diketik di bawah."),
+        Some("Atau ketik lebar dan tinggi di bawah."),
         |_, s| Ok(follow_size_choices(s, largest_display(&displays::sizes()))),
         |s| s.follow_preset.clone(),
         |s, v| v.clone_into(&mut s.follow_preset),
