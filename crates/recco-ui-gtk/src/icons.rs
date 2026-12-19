@@ -80,14 +80,20 @@ pub const CHECK: &str = "recco-check-symbolic";
 pub const MOUSE: &str = "recco-arrow-pointer-symbolic";
 /// Pintasan keyboard.
 pub const KEYBOARD: &str = "recco-keyboard-regular-symbolic";
+/// Tautan yang dibuka di peramban.
+pub const EXTERNAL: &str = "recco-arrow-up-right-from-square-symbolic";
+/// Salin ke clipboard.
+pub const COPY: &str = "recco-copy-regular-symbolic";
 
 /// Semua ikon (untuk uji).
 #[cfg(test)]
-const ALL: [&str; 29] = [
+const ALL: [&str; 31] = [
     EXPAND,
     CHECK,
     MOUSE,
     KEYBOARD,
+    EXTERNAL,
+    COPY,
     HOME,
     GENERAL,
     VIDEO,

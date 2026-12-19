@@ -115,12 +115,15 @@ pub struct Ui {
 pub struct Recording {
     /// Mode terakhir: `screen` | `window` | `region` | `mouse` (Sekitar Tetikus).
     pub mode: String,
-    /// Ukuran area Sekitar Tetikus: `640x360` | `854x480` | `1280x720` | `1920x1080` | `custom`.
+    /// Ukuran area Sekitar Tetikus: `640x360` | `800x450` | `1280x720` | `1920x1080` | `custom` (`854x480` dari versi
+    /// lama tetap sah).
     pub follow_preset: String,
     /// Lebar area khusus (piksel, 64..4096; dibulatkan genap saat dipakai).
     pub follow_width: u32,
     /// Tinggi area khusus.
     pub follow_height: u32,
+    /// Ukuran khusus mempertahankan rasio lebar:tinggi saat salah satunya diubah.
+    pub follow_lock_aspect: bool,
     /// Pola nama berkas: `datetime` | `date` | `time` | `custom`.
     pub filename_preset: String,
     /// Awalan nama berkas.
@@ -213,6 +216,7 @@ impl Default for Recording {
             follow_preset: "1280x720".into(),
             follow_width: 1280,
             follow_height: 720,
+            follow_lock_aspect: true,
             filename_preset: "datetime".into(),
             filename_prefix: "Recco".into(),
             filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
@@ -287,7 +291,14 @@ impl Config {
             (
                 "recording.follow_preset",
                 &self.recording.follow_preset,
-                &["640x360", "854x480", "1280x720", "1920x1080", "custom"][..],
+                &[
+                    "640x360",
+                    "800x450",
+                    "854x480",
+                    "1280x720",
+                    "1920x1080",
+                    "custom",
+                ][..],
             ),
             (
                 "recording.filename_preset",

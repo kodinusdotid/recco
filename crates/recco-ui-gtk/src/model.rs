@@ -250,12 +250,14 @@ pub struct Settings {
     pub theme: String,
     /// Mode rekam terakhir: `screen` | `window` | `region` | `mouse`.
     pub mode: String,
-    /// Ukuran area Sekitar Tetikus: `640x360` | `854x480` | `1280x720` | `1920x1080` | `custom`.
+    /// Ukuran area Sekitar Tetikus: `LxT` (preset atau seluruh layar) | `custom`.
     pub follow_preset: String,
     /// Lebar area khusus.
     pub follow_width: u32,
     /// Tinggi area khusus.
     pub follow_height: u32,
+    /// Ukuran khusus mempertahankan rasio saat lebar atau tinggi diubah.
+    pub follow_lock_aspect: bool,
     /// Pola nama berkas (`datetime` | `date` | `time` | `custom`).
     pub filename_preset: String,
     /// Awalan nama berkas.
@@ -321,18 +323,151 @@ impl Settings {
         mode_from_id(&self.mode).unwrap_or(SourceKind::Monitor)
     }
 
-    /// Ukuran area Sekitar Tetikus (genap): preset, atau ukuran khusus yang sudah divalidasi.
+    /// Ukuran area Sekitar Tetikus yang dipilih (genap): `LxT` tersimpan, atau ukuran khusus yang sudah divalidasi.
+    /// Belum dibatasi layar; lihat [`Settings::follow_area`].
     #[must_use]
     pub fn follow_size(&self) -> (u32, u32) {
         if self.follow_preset != "custom"
-            && let Some(p) = recco_core::follow::PRESETS
-                .iter()
-                .find(|p| format!("{}x{}", p.1, p.2) == self.follow_preset)
+            && let Some(size) = parse_size(&self.follow_preset)
         {
-            return (p.1, p.2);
+            return size;
         }
         recco_core::follow::normalize_custom(self.follow_width, self.follow_height)
             .unwrap_or((1280, 720))
+    }
+
+    /// Ukuran area yang benar-benar direkam: ukuran pilihan, diperkecil dengan rasio tetap agar muat di `display`
+    /// (layar terbesar, piksel). `None` = ukuran layar belum diketahui.
+    #[must_use]
+    pub fn follow_area(&self, display: Option<(u32, u32)>) -> (u32, u32) {
+        let size = self.follow_size();
+        display.map_or(size, |d| recco_core::follow::fit_within(size, d))
+    }
+}
+
+/// `LxT` -> (lebar, tinggi) genap dalam batas ukuran khusus.
+fn parse_size(id: &str) -> Option<(u32, u32)> {
+    let (w, h) = id.split_once('x')?;
+    recco_core::follow::normalize_custom(w.parse().ok()?, h.parse().ok()?).ok()
+}
+
+/// Layar dengan luas terbesar (piksel). Area Sekitar Tetikus dibatasi layar ini; layar yang dipilih di dialog sistem
+/// bisa lebih kecil, dan perekam membatasinya lagi ke layar itu.
+#[must_use]
+pub fn largest_display(displays: &[(u32, u32)]) -> Option<(u32, u32)> {
+    displays
+        .iter()
+        .copied()
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .max_by_key(|(w, h)| u64::from(*w) * u64::from(*h))
+}
+
+fn dims(size: (u32, u32)) -> String {
+    format!("{} × {}", size.0, size.1)
+}
+
+/// Ukuran video yang akan direkam untuk mode sekarang, untuk ditampilkan di samping batas resolusi.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputSize {
+    /// Nilai singkat (mis. "1920 × 1080" atau "Mengikuti jendela").
+    pub value: String,
+    /// Dari mana ukuran itu berasal.
+    pub detail: String,
+    /// Batas resolusi tidak berlaku: ukuran ditentukan area rekaman (Sekitar Tetikus).
+    pub scale_locked: bool,
+}
+
+/// Ukuran video menurut mode rekam, layar terhubung (piksel), dan batas resolusi. Sama dengan hitungan pipeline
+/// (`output_size`), jadi angka yang tampil sama dengan berkasnya.
+#[must_use]
+pub fn output_size_summary(s: &Settings, displays: &[(u32, u32)]) -> OutputSize {
+    let cap: Option<u32> = s.scale.parse().ok();
+    let capped = |d: (u32, u32)| recco_platform::media::output_size(d.0, d.1, cap);
+    let cap_note = match cap {
+        Some(h) => format!(" Lebih tinggi dari {h} piksel diperkecil sesuai batas resolusi."),
+        None => String::new(),
+    };
+    match s.source_kind() {
+        SourceKind::FollowMouse => {
+            let chosen = s.follow_size();
+            let area = s.follow_area(largest_display(displays));
+            let detail = if area == chosen {
+                "Sama dengan ukuran area Sekitar Tetikus. Batas resolusi tidak berlaku.".to_owned()
+            } else {
+                format!(
+                    "Area {} diperkecil agar muat di layar. Batas resolusi tidak berlaku.",
+                    dims(chosen)
+                )
+            };
+            OutputSize {
+                value: dims(area),
+                detail,
+                scale_locked: true,
+            }
+        }
+        SourceKind::Window => OutputSize {
+            value: "Mengikuti jendela".to_owned(),
+            detail: format!(
+                "Sama dengan ukuran jendela saat rekaman dimulai.{cap_note} Bila jendela diubah ukurannya, \
+                 dimaksimalkan, atau dipulihkan, isinya disesuaikan ke ukuran itu dengan pinggiran hitam, tidak \
+                 diregangkan atau dipotong."
+            ),
+            scale_locked: false,
+        },
+        SourceKind::Region => OutputSize {
+            value: "Mengikuti wilayah".to_owned(),
+            detail: format!("Sama dengan kotak yang ditarik saat rekaman dimulai.{cap_note}"),
+            scale_locked: false,
+        },
+        SourceKind::Monitor => {
+            let mut sizes: Vec<(u32, u32)> = Vec::new();
+            for d in displays.iter().copied().filter(|d| d.0 > 0 && d.1 > 0) {
+                if !sizes.contains(&d) {
+                    sizes.push(d);
+                }
+            }
+            match sizes.as_slice() {
+                [only] => {
+                    let out = capped(*only);
+                    let detail = if out == recco_platform::media::output_size(only.0, only.1, None)
+                    {
+                        "Sama dengan ukuran layar.".to_owned()
+                    } else {
+                        format!("Layar {} diperkecil sesuai batas resolusi.", dims(*only))
+                    };
+                    OutputSize {
+                        value: dims(out),
+                        detail,
+                        scale_locked: false,
+                    }
+                }
+                [] => OutputSize {
+                    value: "Mengikuti layar".to_owned(),
+                    detail: format!(
+                        "Sama dengan layar yang dipilih saat rekaman dimulai.{cap_note}"
+                    ),
+                    scale_locked: false,
+                },
+                many => OutputSize {
+                    value: "Mengikuti layar".to_owned(),
+                    detail: format!(
+                        "Sama dengan layar yang dipilih saat rekaman dimulai: {}.",
+                        many.iter()
+                            .map(|d| {
+                                let out = capped(*d);
+                                if out == *d {
+                                    dims(*d)
+                                } else {
+                                    format!("{} menjadi {}", dims(*d), dims(out))
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    scale_locked: false,
+                },
+            }
+        }
     }
 }
 
@@ -715,7 +850,7 @@ pub fn encoder_label(inv: Option<&MediaInventory>, id: &str) -> String {
 #[must_use]
 pub fn scale_label(s: &str) -> String {
     if s == "native" {
-        "Sama dengan layar".to_owned()
+        "Tanpa batas".to_owned()
     } else {
         format!("Hingga {s}p")
     }
@@ -1075,34 +1210,138 @@ pub fn next_state(cur: RecordingState, ev: &RecordingEvent) -> Option<RecordingS
     }
 }
 
-/// Pilihan ukuran area Sekitar Tetikus: preset 16:9 lalu "Ukuran khusus".
+/// Pilihan ukuran area Sekitar Tetikus: preset 16:9 yang muat di layar terbesar, seluruh layar, lalu "Ukuran khusus".
+/// Pilihan tersimpan yang tidak lagi muat tetap ditampilkan beserta ukuran yang benar-benar dipakai.
 #[must_use]
-pub fn follow_size_choices() -> Vec<Choice> {
-    let mut v: Vec<Choice> = recco_core::follow::PRESETS
+pub fn follow_size_choices(s: &Settings, display: Option<(u32, u32)>) -> Vec<Choice> {
+    use recco_core::follow::{DEFAULT_SIZE, FollowSize, MAX_SIDE, PRESETS, fit_within};
+    let fits = |w: u32, h: u32| display.is_none_or(|d| w <= d.0 && h <= d.1);
+    let mut v: Vec<Choice> = PRESETS
         .iter()
-        .map(|(label, w, h)| Choice::new(format!("{w}x{h}"), format!("{label} ({w} × {h})")))
+        .filter(|(_, w, h)| fits(*w, *h))
+        .map(|(_, w, h)| {
+            let default = if FollowSize::Fixed(*w, *h) == DEFAULT_SIZE {
+                " (bawaan)"
+            } else {
+                ""
+            };
+            Choice::new(format!("{w}x{h}"), format!("{} × {}{default}", w, h))
+        })
         .collect();
+    if let Some(d) = display {
+        let full = (d.0 & !1, d.1 & !1);
+        let id = format!("{}x{}", full.0, full.1);
+        if full.0 <= MAX_SIDE && full.1 <= MAX_SIDE && !v.iter().any(|c| c.id == id) {
+            v.push(Choice::new(id, format!("{} (seluruh layar)", dims(full))));
+        }
+    }
     v.push(Choice::new("custom", "Ukuran khusus"));
-    v
+    keep_current(v, &s.follow_preset, |id| match parse_size(id) {
+        Some(size) => match display.map(|d| fit_within(size, d)) {
+            Some(fit) if fit != size => {
+                format!("{} (dipakai {})", dims(size), dims(fit))
+            }
+            _ => dims(size),
+        },
+        None => "Ukuran khusus".to_owned(),
+    })
 }
 
-/// Periksa lebar atau tinggi area khusus yang diketik pengguna.
-pub fn check_follow_side(text: &str) -> Result<u32, String> {
+/// Sisi area khusus yang diketik pengguna.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FollowSide {
+    /// Lebar.
+    Width,
+    /// Tinggi.
+    Height,
+}
+
+impl FollowSide {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Width => "Lebar",
+            Self::Height => "Tinggi",
+        }
+    }
+}
+
+/// Periksa lebar atau tinggi area khusus yang diketik pengguna. `max` = sisi layar terbesar yang sama, bila
+/// diketahui; area tidak boleh lebih besar dari layar.
+pub fn check_follow_side(text: &str, side: FollowSide, max: Option<u32>) -> Result<u32, String> {
+    use recco_core::follow::{MAX_SIDE, MIN_SIDE};
     let v: u32 = text
         .trim()
         .parse()
-        .map_err(|_| "Masukkan angka dalam piksel, misalnya 1280.".to_owned())?;
-    match recco_core::follow::normalize_custom(v, v) {
-        Ok(_) => Ok(v),
-        Err(recco_core::follow::SizeError::TooSmall) => Err(format!(
-            "Terlalu kecil. Paling sedikit {} piksel.",
-            recco_core::follow::MIN_SIDE
-        )),
-        Err(recco_core::follow::SizeError::TooLarge) => Err(format!(
-            "Terlalu besar. Paling banyak {} piksel.",
-            recco_core::follow::MAX_SIDE
-        )),
+        .map_err(|_| "Masukkan bilangan bulat dalam piksel, misalnya 1280.".to_owned())?;
+    if v < MIN_SIDE {
+        return Err(format!(
+            "{} terlalu kecil. Paling sedikit {MIN_SIDE} piksel.",
+            side.name()
+        ));
     }
+    let limit = max.map_or(MAX_SIDE, |m| m.min(MAX_SIDE));
+    if v > limit {
+        return Err(match max {
+            Some(m) if m <= MAX_SIDE => format!(
+                "{} terlalu besar. Layar terbesar hanya {m} piksel.",
+                side.name()
+            ),
+            _ => format!(
+                "{} terlalu besar. Paling banyak {MAX_SIDE} piksel.",
+                side.name()
+            ),
+        });
+    }
+    Ok(v)
+}
+
+/// Terapkan lebar atau tinggi khusus. Dengan rasio terkunci, sisi lain dihitung dari rasio ukuran khusus sekarang dan
+/// juga harus sah; bila tidak, tidak ada yang diubah dan alasannya dikembalikan.
+pub fn set_follow_side(
+    s: &mut Settings,
+    side: FollowSide,
+    text: &str,
+    display: Option<(u32, u32)>,
+) -> Result<(), String> {
+    let (max_this, max_other) = match side {
+        FollowSide::Width => (display.map(|d| d.0), display.map(|d| d.1)),
+        FollowSide::Height => (display.map(|d| d.1), display.map(|d| d.0)),
+    };
+    let v = check_follow_side(text, side, max_this)?;
+    let (this, other) = match side {
+        FollowSide::Width => (s.follow_width, s.follow_height),
+        FollowSide::Height => (s.follow_height, s.follow_width),
+    };
+    let other = if s.follow_lock_aspect && this > 0 {
+        let o = recco_core::follow::keep_ratio(v, (this, other));
+        let other_side = match side {
+            FollowSide::Width => FollowSide::Height,
+            FollowSide::Height => FollowSide::Width,
+        };
+        check_follow_side(&o.to_string(), other_side, max_other).map_err(|why| {
+            format!(
+                "Dengan rasio terkunci, {} menjadi {o} piksel. {why} Matikan kunci rasio atau pilih ukuran lain.",
+                other_side.name().to_lowercase()
+            )
+        })?
+    } else {
+        other
+    };
+    match side {
+        FollowSide::Width => (s.follow_width, s.follow_height) = (v, other),
+        FollowSide::Height => (s.follow_height, s.follow_width) = (v, other),
+    }
+    Ok(())
+}
+
+/// Rasio ukuran khusus yang disederhanakan, mis. "16:9".
+#[must_use]
+pub fn ratio_label(w: u32, h: u32) -> String {
+    fn gcd(a: u32, b: u32) -> u32 {
+        if b == 0 { a } else { gcd(b, a % b) }
+    }
+    let g = gcd(w, h).max(1);
+    format!("{}:{}", w / g, h / g)
 }
 
 /// Ukuran berkas yang mudah dibaca.
@@ -1484,6 +1723,117 @@ mod tests {
     }
 
     #[test]
+    fn follow_presets_adapt_to_the_display() {
+        let mut s = settings();
+        let small: Vec<(String, String)> = follow_size_choices(&s, Some((1366, 768)))
+            .into_iter()
+            .map(|c| (c.id, c.label))
+            .collect();
+        let ids: Vec<&str> = small.iter().map(|c| c.0.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["640x360", "800x450", "1280x720", "1366x768", "custom"]
+        );
+        assert_eq!(small[2].1, "1280 × 720 (bawaan)");
+        assert_eq!(small[3].1, "1366 × 768 (seluruh layar)");
+
+        // Pilihan tersimpan yang lebih besar dari layar tetap terlihat dengan ukuran yang dipakai.
+        s.follow_preset = "1920x1080".into();
+        let c = follow_size_choices(&s, Some((1366, 768)));
+        let last = c.last().unwrap();
+        assert_eq!(last.id, "1920x1080");
+        assert_eq!(last.label, "1920 × 1080 (dipakai 1364 × 768)");
+        assert_eq!(s.follow_area(Some((1366, 768))), (1364, 768));
+        assert_eq!(s.follow_area(None), (1920, 1080));
+
+        // Seluruh layar yang terlalu besar untuk encoder tidak ditawarkan.
+        let ids: Vec<String> = follow_size_choices(&settings(), Some((5120, 2880)))
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
+        assert!(!ids.contains(&"5120x2880".to_owned()));
+        // Ukuran layar penuh tersimpan dibaca sebagai ukuran biasa.
+        s.follow_preset = "1366x768".into();
+        assert_eq!(s.follow_size(), (1366, 768));
+    }
+
+    #[test]
+    fn custom_follow_size_is_bounded_by_the_display_and_keeps_its_ratio() {
+        let d = Some((1920, 1080));
+        let mut s = settings();
+        s.follow_preset = "custom".into();
+        assert_eq!(
+            check_follow_side("1920", FollowSide::Width, Some(1920)),
+            Ok(1920)
+        );
+        let e = check_follow_side("1921", FollowSide::Width, Some(1920)).unwrap_err();
+        assert!(e.contains("1920"), "{e}");
+        assert!(check_follow_side("1081", FollowSide::Height, Some(1080)).is_err());
+
+        // Rasio terkunci (bawaan): 1280x720 -> lebar 960 => tinggi 540.
+        set_follow_side(&mut s, FollowSide::Width, "960", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (960, 540));
+        set_follow_side(&mut s, FollowSide::Height, "1080", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (1920, 1080));
+        // Sisi lain melebihi layar: ditolak utuh, tidak ada yang berubah.
+        s.follow_width = 1000;
+        s.follow_height = 1000;
+        let e = set_follow_side(&mut s, FollowSide::Width, "1500", d).unwrap_err();
+        assert!(e.contains("tinggi menjadi 1500"), "{e}");
+        assert_eq!((s.follow_width, s.follow_height), (1000, 1000));
+        // Tanpa kunci hanya satu sisi yang berubah.
+        s.follow_lock_aspect = false;
+        set_follow_side(&mut s, FollowSide::Width, "1500", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (1500, 1000));
+        assert!(set_follow_side(&mut s, FollowSide::Height, "0", d).is_err());
+        assert_eq!(ratio_label(1280, 720), "16:9");
+        assert_eq!(ratio_label(1000, 1000), "1:1");
+    }
+
+    #[test]
+    fn output_size_follows_the_capture_source() {
+        let mut s = settings();
+        let one = [(1920, 1080)];
+        // Layar penuh: ukuran layar, batas resolusi diterapkan.
+        let o = output_size_summary(&s, &one);
+        assert_eq!((o.value.as_str(), o.scale_locked), ("1920 × 1080", false));
+        s.scale = "720".into();
+        let o = output_size_summary(&s, &one);
+        assert_eq!(o.value, "1280 × 720");
+        assert!(o.detail.contains("1920 × 1080"));
+        // Beberapa layar: layar dipilih di dialog sistem, semua ukuran disebutkan.
+        s.scale = "native".into();
+        let o = output_size_summary(&s, &[(1920, 1080), (2560, 1440), (1920, 1080)]);
+        assert_eq!(o.value, "Mengikuti layar");
+        assert!(
+            o.detail.contains("1920 × 1080, 2560 × 1440"),
+            "{}",
+            o.detail
+        );
+        // Jendela dan wilayah: ditentukan saat rekaman dimulai.
+        s.mode = "window".into();
+        let o = output_size_summary(&s, &one);
+        assert_eq!(o.value, "Mengikuti jendela");
+        assert!(o.detail.contains("tidak") && o.detail.contains("diregangkan"));
+        s.mode = "region".into();
+        assert_eq!(output_size_summary(&s, &one).value, "Mengikuti wilayah");
+        // Sekitar Tetikus: ukuran area, batas resolusi terkunci.
+        s.mode = "mouse".into();
+        s.scale = "480".into();
+        let o = output_size_summary(&s, &one);
+        assert_eq!((o.value.as_str(), o.scale_locked), ("1280 × 720", true));
+        s.follow_preset = "1920x1080".into();
+        let o = output_size_summary(&s, &[(1366, 768)]);
+        assert_eq!(o.value, "1364 × 768");
+        assert!(o.detail.contains("diperkecil"));
+        assert_eq!(
+            largest_display(&[(1920, 1080), (2560, 1440), (0, 0)]),
+            Some((2560, 1440))
+        );
+        assert_eq!(largest_display(&[]), None);
+    }
+
+    #[test]
     fn follow_size_uses_the_preset_or_a_validated_custom_size() {
         let mut s = settings();
         s.follow_preset = "854x480".into();
@@ -1498,12 +1848,24 @@ mod tests {
             (1280, 720),
             "ukuran tidak sah kembali ke bawaan"
         );
-        assert_eq!(follow_size_choices().len(), 5);
-        assert_eq!(follow_size_choices()[2].id, "1280x720");
-        assert!(check_follow_side("abc").is_err());
-        assert!(check_follow_side("32").is_err());
-        assert!(check_follow_side("5000").is_err());
-        assert_eq!(check_follow_side(" 800 "), Ok(800));
+        let mut legacy = settings();
+        legacy.follow_preset = "1920x1080".into();
+        let ids: Vec<String> = follow_size_choices(&legacy, Some((1920, 1080)))
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(
+            ids,
+            ["640x360", "800x450", "1280x720", "1920x1080", "custom"],
+            "layar 1080p: semua preset, tanpa pilihan seluruh layar ganda"
+        );
+        assert!(check_follow_side("abc", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("-5", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("0", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("32", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("5000", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("1.5", FollowSide::Width, None).is_err());
+        assert_eq!(check_follow_side(" 800 ", FollowSide::Width, None), Ok(800));
         assert_eq!(mode_from_id("mouse"), Some(SourceKind::FollowMouse));
     }
 
@@ -1625,7 +1987,7 @@ mod tests {
         );
         assert_eq!(container_label("mkv"), "MKV");
         assert_eq!(scale_label("1080"), "Hingga 1080p");
-        assert_eq!(scale_label("native"), "Sama dengan layar");
+        assert_eq!(scale_label("native"), "Tanpa batas");
         assert_eq!(container_label("auto"), "Otomatis");
         let mut s = settings();
         assert_eq!(filename_preview(&s, "mp4"), "Recco_2026-12-19_17-30-00.mp4");
@@ -1650,6 +2012,7 @@ pub(crate) mod tests_support {
             follow_preset: "1280x720".into(),
             follow_width: 1280,
             follow_height: 720,
+            follow_lock_aspect: true,
             output_dir: String::new(),
             fps: 30,
             encoder: "auto".into(),

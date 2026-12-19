@@ -547,6 +547,23 @@ pub enum RecordingEvent {
     },
 }
 
+/// Ukuran video untuk sumber `w` × `h`: dibulatkan ke bawah menjadi genap (syarat encoder 4:2:0), dan diperkecil
+/// dengan rasio tetap bila lebih tinggi dari `max_h`. Tidak pernah diperbesar. Dipakai pipeline dan tampilan UI agar
+/// ukuran yang ditampilkan sama dengan ukuran berkas.
+#[must_use]
+pub fn output_size(w: u32, h: u32, max_h: Option<u32>) -> (u32, u32) {
+    let (mut tw, mut th) = (u64::from(w.max(2)), u64::from(h.max(2)));
+    if let Some(m) = max_h.map(u64::from)
+        && th > m
+        && m >= 2
+    {
+        tw = (tw * m + th / 2) / th;
+        th = m;
+    }
+    let even = |v: u64| u32::try_from(v.max(2) & !1).unwrap_or(u32::MAX - 1);
+    (even(tw), even(th))
+}
+
 /// Kendali sesi yang sedang berjalan. Semua metode tidak memblokir; hasil dilaporkan lewat kejadian.
 pub trait RecordingControl {
     /// Hentikan dan finalisasi (idempoten).

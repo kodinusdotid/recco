@@ -192,6 +192,14 @@ pub(crate) fn crop_values(w: u32, h: u32, r: CropRect) -> Option<(u32, u32, u32,
     (v != (0, 0, 0, 0)).then_some(v)
 }
 
+/// Apakah buffer berisi gambar yang dapat direkam. Jendela yang diminimalkan (atau sedang dipetakan ulang) dapat
+/// mengirim frame dengan `VideoCropMeta` 0 × 0 atau caps sangat kecil; frame seperti itu dibuang sehingga rekaman
+/// menahan frame terakhir yang sah (videorate mengisi celahnya, waktu audio tidak berubah) dan tidak pernah membuat
+/// buffer berukuran nol. Rekaman lanjut sendiri saat jendela dipulihkan dan frame sah datang lagi.
+pub(crate) fn usable_frame(w: u32, h: u32, meta: Option<CropRect>) -> bool {
+    w >= 2 && h >= 2 && meta.is_none_or(|m| m.2 >= 2 && m.3 >= 2)
+}
+
 /// Terapkan crop pada `videocrop`: wilayah pilihan pengguna bila ada; selain itu `VideoCropMeta` dari sumber
 /// (PipeWire/Mutter menandai bagian buffer yang berisi jendela). Meta dibuang setelah diterapkan agar tidak dipakai
 /// dua kali. Elemen di hilir pipeline ini tidak menghormati meta tersebut (diuji), jadi tanpa ini area di luar
@@ -209,7 +217,17 @@ fn install_crop(pad: &gst::Pad, vcrop: &gst::Element, region: Option<CropRect>) 
                     && let (Ok(w), Ok(h)) = (st.get::<i32>("width"), st.get::<i32>("height"))
                     && let Ok(mut g) = size.lock()
                 {
-                    *g = (u32::try_from(w).unwrap_or(0), u32::try_from(h).unwrap_or(0));
+                    let v = (u32::try_from(w).unwrap_or(0), u32::try_from(h).unwrap_or(0));
+                    *g = v;
+                    if !usable_frame(v.0, v.1, None) {
+                        // Caps tanpa gambar tidak diteruskan: hilir tetap memakai format terakhir yang sah.
+                        tracing::info!(
+                            w = v.0,
+                            h = v.1,
+                            "format sumber tanpa gambar dilewati (jendela diminimalkan?)"
+                        );
+                        return gst::PadProbeReturn::Drop;
+                    }
                 }
                 return gst::PadProbeReturn::Ok;
             }
@@ -217,10 +235,14 @@ fn install_crop(pad: &gst::Pad, vcrop: &gst::Element, region: Option<CropRect>) 
                 return gst::PadProbeReturn::Ok;
             };
             let (w, h) = size.lock().map_or((0, 0), |g| *g);
-            if w < 2 || h < 2 {
+            let meta = buf.meta::<gst_video::VideoCropMeta>().map(|m| m.rect());
+            if !usable_frame(w, h, meta) {
+                if w != 0 || h != 0 {
+                    return gst::PadProbeReturn::Drop;
+                }
+                // Caps belum diketahui: biarkan elemen hilir yang menolak bila memang tidak sah.
                 return gst::PadProbeReturn::Ok;
             }
-            let meta = buf.meta::<gst_video::VideoCropMeta>().map(|m| m.rect());
             let want = match (region, meta) {
                 (Some(r), _) => crop_values(w, h, r),
                 (None, Some(m)) => crop_values(w, h, m),
@@ -259,18 +281,18 @@ fn install_crop(pad: &gst::Pad, vcrop: &gst::Element, region: Option<CropRect>) 
     );
 }
 
+/// Ukuran keluaran Sekitar Tetikus: ukuran pilihan, genap, diperkecil agar muat di layar yang dipilih bila ukurannya
+/// diketahui dari portal.
+pub(crate) fn follow_out(size: (u32, u32), stream: Option<(u32, u32)>) -> (u32, u32) {
+    match stream {
+        Some(d) if d.0 >= 2 && d.1 >= 2 => recco_core::follow::fit_within(size, d),
+        _ => (size.0.max(2) & !1, size.1.max(2) & !1),
+    }
+}
+
 /// Ukuran keluaran: skala turun ke `max_h` (rasio dijaga) lalu dibulatkan ke genap (syarat 4:2:0).
 pub(crate) fn target_size(w: u32, h: u32, max_h: Option<u32>) -> (u32, u32) {
-    let (mut tw, mut th) = (u64::from(w.max(2)), u64::from(h.max(2)));
-    if let Some(m) = max_h.map(u64::from)
-        && th > m
-        && m >= 2
-    {
-        tw = (tw * m + th / 2) / th;
-        th = m;
-    }
-    let even = |v: u64| u32::try_from(v.max(2) & !1).unwrap_or(u32::MAX - 1);
-    (even(tw), even(th))
+    recco_platform::media::output_size(w, h, max_h)
 }
 
 fn el(factory: &str, name: Option<&str>) -> Result<gst::Element, String> {
@@ -1032,14 +1054,20 @@ async fn record(
                 path: chosen.node_id.to_string(),
             };
             if kind == SourceKind::FollowMouse {
-                let even = |v: u32| v.max(2) & !1;
+                let stream_size = chosen
+                    .size
+                    .and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?)));
+                // Area tidak pernah lebih besar dari layar yang dipilih (bisa lebih kecil dari layar terbesar yang
+                // dipakai UI): diperkecil dengan rasio tetap, bukan diisi pinggiran hitam.
+                let out = follow_out(req.follow_size, stream_size);
+                if out != req.follow_size {
+                    tracing::info!(chosen = ?req.follow_size, ?stream_size, ?out, "area Sekitar Tetikus diperkecil agar muat di layar");
+                }
                 follow_cfg = Some(FollowConfig {
                     last_frame: Arc::clone(&shared.follow_last),
                     target: FollowTarget::Node(chosen.node_id),
-                    stream_size: chosen
-                        .size
-                        .and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?))),
-                    out: (even(req.follow_size.0), even(req.follow_size.1)),
+                    stream_size,
+                    out,
                     fps: req.fps.clamp(1, 240),
                     draw_cursor: req.cursor,
                 });
@@ -1437,6 +1465,26 @@ mod tests {
         assert_eq!(g.recorded(10 * s), 6 * s);
         g.resume(11 * s);
         assert_eq!(g.decide(10 * s), Some(4 * s), "resume ganda diabaikan");
+    }
+
+    #[test]
+    fn empty_window_frames_are_skipped() {
+        assert!(usable_frame(1280, 720, None));
+        assert!(usable_frame(1280, 720, Some((10, 10, 640, 480))));
+        // Jendela diminimalkan: crop meta kosong atau caps tanpa gambar.
+        assert!(!usable_frame(1280, 720, Some((0, 0, 0, 0))));
+        assert!(!usable_frame(1280, 720, Some((0, 0, 640, 0))));
+        assert!(!usable_frame(0, 0, None));
+        assert!(!usable_frame(1, 720, None));
+    }
+
+    #[test]
+    fn follow_area_never_exceeds_the_chosen_monitor() {
+        assert_eq!(follow_out((1280, 720), Some((1920, 1080))), (1280, 720));
+        assert_eq!(follow_out((1920, 1080), Some((1366, 768))), (1364, 768));
+        assert_eq!(follow_out((1920, 1080), Some((1280, 1024))), (1280, 720));
+        assert_eq!(follow_out((1001, 601), None), (1000, 600));
+        assert_eq!(follow_out((1280, 720), Some((0, 0))), (1280, 720));
     }
 
     #[test]

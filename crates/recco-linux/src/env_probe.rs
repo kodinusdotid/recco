@@ -10,13 +10,56 @@ pub(crate) fn parse_os_release(text: &str) -> Option<String> {
     })
 }
 
+/// Nama prosesor (`model name`) dari isi `/proc/cpuinfo`, beserta jumlah thread.
+pub(crate) fn parse_cpuinfo(text: &str) -> Option<String> {
+    let model = text.lines().find_map(|l| {
+        let (k, v) = l.split_once(':')?;
+        (k.trim() == "model name").then(|| v.trim().to_string())
+    })?;
+    let threads = text
+        .lines()
+        .filter(|l| {
+            l.split_once(':')
+                .is_some_and(|(k, _)| k.trim() == "processor")
+        })
+        .count();
+    Some(if threads > 0 {
+        format!("{model} ({threads} thread)")
+    } else {
+        model
+    })
+}
+
 /// Kumpulkan laporan dari lingkungan proses.
 pub(crate) fn collect(version: &str) -> DiagnosticsReport {
-    collect_with(
+    let mut r = collect_with(
         version,
         |k| std::env::var(k).ok(),
         std::fs::read_to_string("/etc/os-release").ok(),
-    )
+    );
+    hardware(
+        &mut r,
+        std::fs::read_to_string("/proc/sys/kernel/osrelease").ok(),
+        std::fs::read_to_string("/proc/cpuinfo").ok(),
+    );
+    r
+}
+
+/// Kernel, arsitektur, dan prosesor: membantu membaca masalah encoder perangkat keras. Tidak ada data pribadi.
+pub(crate) fn hardware(r: &mut DiagnosticsReport, kernel: Option<String>, cpuinfo: Option<String>) {
+    match kernel.as_deref().map(str::trim) {
+        Some(k) if !k.is_empty() => r.value("Sistem", "Kernel", k),
+        _ => r.unavailable(
+            "Sistem",
+            "Kernel",
+            "/proc/sys/kernel/osrelease tidak terbaca",
+        ),
+    }
+    r.value("Sistem", "Arsitektur", std::env::consts::ARCH);
+    match cpuinfo.as_deref().and_then(parse_cpuinfo) {
+        Some(c) => r.value("Sistem", "Prosesor", c),
+        None => r.unavailable("Sistem", "Prosesor", "/proc/cpuinfo tidak terbaca"),
+    }
 }
 
 pub(crate) fn collect_with(
@@ -84,6 +127,24 @@ mod tests {
                 && text.contains("OS: Ubuntu 26.10")
                 && text.contains("Recco: 0.1.0")
         );
+    }
+
+    #[test]
+    fn hardware_is_read_from_proc() {
+        let cpu = "processor\t: 0\nmodel name\t: AMD Ryzen 7 7840U\nprocessor\t: 1\nmodel name\t: AMD Ryzen 7 7840U\n";
+        assert_eq!(
+            parse_cpuinfo(cpu).as_deref(),
+            Some("AMD Ryzen 7 7840U (2 thread)")
+        );
+        assert_eq!(parse_cpuinfo("flags: x\n"), None);
+        let mut r = DiagnosticsReport::new();
+        hardware(&mut r, Some("7.3.0-15-generic\n".into()), Some(cpu.into()));
+        let t = r.to_text();
+        assert!(t.contains("Kernel: 7.3.0-15-generic\n"), "{t}");
+        assert!(t.contains("Prosesor: AMD Ryzen 7 7840U (2 thread)"));
+        let mut r = DiagnosticsReport::new();
+        hardware(&mut r, None, None);
+        assert!(r.to_text().contains("Kernel: tidak tersedia"));
     }
 
     #[test]

@@ -115,13 +115,15 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     let about = {
         let init = Rc::clone(init);
         gio::ActionEntry::builder("about")
-            .activate(move |app: &adw::Application, _, _| window::show_about(app, &init))
+            .activate(move |app: &adw::Application, _, _| crate::dialogs::show_legal(app, &init))
             .build()
     };
     let diagnostics = {
         let init = Rc::clone(init);
         gio::ActionEntry::builder("diagnostics")
-            .activate(move |app: &adw::Application, _, _| window::show_diagnostics(app, &init))
+            .activate(move |app: &adw::Application, _, _| {
+                crate::dialogs::show_diagnostics(app, &window::diagnostics_report(&init));
+            })
             .build()
     };
     app.add_action_entries([quit, about, diagnostics]);

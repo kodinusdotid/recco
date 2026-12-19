@@ -2,6 +2,8 @@
 
 mod app;
 mod availability;
+mod dialogs;
+mod displays;
 mod icons;
 mod model;
 mod pages;

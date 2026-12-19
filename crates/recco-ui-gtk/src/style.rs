@@ -189,6 +189,31 @@ button.recco-rec.recco-hero { padding: 8px 28px; min-height: 44px; font-size: 1.
 .recco-thumb.placeholder image { opacity: 0.6; }
 
 .recco-brand-name { font-size: 2em; font-weight: 800; letter-spacing: 0.02em; }
+
+/* Nilai turunan yang perlu terlihat (ukuran video): satu-satunya teks aksen di halaman pengaturan. */
+.recco-value-strong { font-weight: 700; color: var(--accent-color); }
+
+/* Dialog Kredit dan lisensi, Informasi sistem: kartu sama dengan halaman pengaturan. */
+.recco-dialog-body { padding: 16px 12px 24px 12px; }
+.recco-dialog-identity { padding: 4px 4px 0 4px; }
+.recco-dialog-brand { font-size: 1.6em; font-weight: 800; letter-spacing: 0.02em; }
+.recco-dialog-actions {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--headerbar-shade-color);
+  background-color: var(--headerbar-bg-color);
+}
+button.recco-copy { padding: 6px 16px; min-height: 36px; border-radius: 8px; font-weight: 700; }
+.recco-license-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.85em;
+  font-weight: 600;
+  background-color: alpha(currentColor, 0.08);
+}
+.recco-text-block { padding: 12px 16px; line-height: 1.4; }
+.recco-diag-row { padding: 10px 16px; }
+.recco-diag-key { font-size: 0.9em; }
+.recco-diag-value.warn { color: var(--recco-warn); }
 "#;
 
 /// Palet navy untuk mode gelap.

@@ -13,7 +13,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::RecordingState;
 use recco_core::naming::{self, LocalStamp};
-use recco_platform::media::{Container, RecordingEvent, RecordingRequest};
+use recco_platform::media::{Container, RecordingEvent, RecordingRequest, SourceKind};
 
 use crate::model::{format_size, next_state};
 use crate::window::{Ctx, Levels};
@@ -252,11 +252,17 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
             ));
         }
     }
+    let source = ctx.mode.get();
     Ok(RecordingRequest {
-        source: ctx.mode.get(),
+        source,
         cursor: s.cursor,
         fps: s.fps,
-        max_height: s.scale.parse().ok(),
+        // Sekitar Tetikus: ukuran area adalah ukuran video, batas resolusi tidak berlaku.
+        max_height: if source == SourceKind::FollowMouse {
+            None
+        } else {
+            s.scale.parse().ok()
+        },
         video_bitrate_kbps: s.video_bitrate_kbps,
         audio_bitrate_kbps: s.audio_bitrate_kbps,
         selection,
@@ -268,7 +274,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
         region: None,
         countdown_s: s.countdown_s,
         separate_audio: s.separate_tracks,
-        follow_size: s.follow_size(),
+        follow_size: s.follow_area(crate::model::largest_display(&crate::displays::sizes())),
     })
 }
 

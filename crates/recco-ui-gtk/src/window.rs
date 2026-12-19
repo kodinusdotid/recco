@@ -505,6 +505,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         toasts.add_toast(adw::Toast::builder().title(msg.as_str()).timeout(8).build());
     }
     ctx.probe_media();
+    crate::displays::watch(&ctx);
     session::scan_library(&ctx);
 }
 
@@ -659,24 +660,32 @@ fn full_report(init: &UiInit) -> DiagnosticsReport {
 pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventory>) {
     let Some(inv) = inv else {
         r.not_checked(
-            "Media",
+            "Tangkap layar dan audio",
             "Encoder dan perangkat",
             "pemeriksaan belum selesai",
         );
         return;
     };
-    r.value("Media", "Runtime", inv.runtime.clone());
+    const CAPTURE: &str = "Tangkap layar dan audio";
+    const ENCODERS: &str = "Encoder dan format";
+    const DEVICES: &str = "Perangkat audio";
+    r.value(CAPTURE, "Runtime", inv.runtime.clone());
     let res = |x: &Result<(), String>| match x {
         Ok(()) => "tersedia".to_owned(),
         Err(e) => format!("tidak tersedia: {e}"),
     };
     r.value(
-        "Media",
+        CAPTURE,
         "Tangkap layar (portal + PipeWire)",
         res(&inv.screen_capture),
     );
     r.value(
-        "Media",
+        CAPTURE,
+        "Sekitar Tetikus (posisi kursor)",
+        res(&inv.follow_mouse),
+    );
+    r.value(
+        CAPTURE,
         "Tangkap audio (PulseAudio/PipeWire)",
         res(&inv.audio_capture),
     );
@@ -688,7 +697,7 @@ pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventor
         }
     };
     r.value(
-        "Media",
+        ENCODERS,
         "Encoder video (lolos uji encode)",
         list(
             inv.video_encoders
@@ -698,96 +707,35 @@ pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventor
         ),
     );
     r.value(
-        "Media",
+        ENCODERS,
         "Encoder audio",
         list(inv.audio_encoders.iter().map(|e| e.id.clone()).collect()),
     );
     r.value(
-        "Media",
+        ENCODERS,
         "Kontainer",
         list(inv.containers.iter().map(|c| c.id().to_owned()).collect()),
     );
     r.value(
-        "Perangkat",
+        DEVICES,
         "Mikrofon",
         list(inv.microphones.iter().map(|d| d.name.clone()).collect()),
     );
     r.value(
-        "Perangkat",
+        DEVICES,
         "Keluaran audio",
         list(inv.system_sources.iter().map(|d| d.name.clone()).collect()),
     );
     for n in &inv.notes {
-        r.value("Media", "Catatan", n.clone());
+        r.value("Catatan", "Catatan", n.clone());
     }
 }
 
-pub(crate) fn show_diagnostics(app: &adw::Application, init: &Rc<UiInit>) {
+/// Laporan lengkap untuk dialog Informasi sistem: lingkungan, toolkit, dan hasil probe media terakhir.
+pub(crate) fn diagnostics_report(init: &UiInit) -> DiagnosticsReport {
     let mut report = full_report(init);
     LAST_INVENTORY.with(|l| media_report(&mut report, l.borrow().as_deref()));
-    let text = report.to_text();
-    let view = gtk::TextView::builder()
-        .editable(false)
-        .cursor_visible(false)
-        .monospace(true)
-        .wrap_mode(gtk::WrapMode::WordChar)
-        .top_margin(12)
-        .bottom_margin(12)
-        .left_margin(12)
-        .right_margin(12)
-        .build();
-    view.buffer().set_text(&text);
-    let scroll = gtk::ScrolledWindow::builder()
-        .child(&view)
-        .vexpand(true)
-        .build();
-
-    let copy = gtk::Button::builder()
-        .label("Salin")
-        .tooltip_text("Salin laporan ke clipboard")
-        .build();
-    {
-        let text = text.clone();
-        copy.connect_clicked(move |b| {
-            b.display().clipboard().set_text(&text);
-            tracing::info!("laporan diagnostik disalin ke clipboard");
-        });
-    }
-    let header = adw::HeaderBar::new();
-    header.pack_start(&copy);
-    let toolbar = adw::ToolbarView::new();
-    toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(&scroll));
-
-    let dialog = adw::Dialog::builder()
-        .title("Informasi sistem")
-        .content_width(520)
-        .content_height(480)
-        .child(&toolbar)
-        .build();
-    dialog.present(app.active_window().as_ref());
-}
-
-pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
-    let dialog = adw::AboutDialog::builder()
-        .application_name("Recco")
-        .application_icon(icons::APP)
-        .developer_name("Kodinus Group (PT Kodingin Digital Nusantara)")
-        .version(init.version.as_str())
-        .copyright("© 2026 Kodinus Group (PT Kodingin Digital Nusantara)")
-        .license_type(gtk::License::MitX11)
-        .comments("Perekam layar untuk desktop GNOME di Ubuntu.")
-        .build();
-    dialog.add_legal_section(
-        "Ikon antarmuka: Font Awesome Free 7.3.1",
-        Some("© Fonticons, Inc. (https://fontawesome.com)"),
-        gtk::License::Custom,
-        Some(
-            "Ikon dilisensikan di bawah Creative Commons Attribution 4.0 International (CC BY 4.0): \
-             https://creativecommons.org/licenses/by/4.0/.",
-        ),
-    );
-    dialog.present(app.active_window().as_ref());
+    report
 }
 
 #[cfg(test)]

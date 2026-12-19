@@ -13,10 +13,11 @@ pub enum FollowSize {
     Fullscreen,
 }
 
-/// Preset (label, lebar, tinggi). Semua 16:9 dengan sisi genap (854 × 480 = 480p lebar).
+/// Preset (label, lebar, tinggi). Semua 16:9 dengan sisi genap. `854x480` dari versi lama tetap dibaca dari
+/// konfigurasi sebagai ukuran `LxT` biasa, hanya tidak lagi ditawarkan.
 pub const PRESETS: &[(&str, u32, u32)] = &[
     ("360p", 640, 360),
-    ("480p", 854, 480),
+    ("450p", 800, 450),
     ("HD 720p", 1280, 720),
     ("Full HD 1080p", 1920, 1080),
 ];
@@ -47,6 +48,33 @@ pub fn normalize_custom(w: u32, h: u32) -> Result<(u32, u32), SizeError> {
         return Err(SizeError::TooLarge);
     }
     Ok((w & !1, h & !1))
+}
+
+/// Perkecil `size` dengan rasio tetap sampai muat di `display`, lalu bulatkan ke bawah menjadi genap. Ukuran yang sudah
+/// muat hanya dibulatkan. Dipakai agar area Sekitar Tetikus tidak pernah lebih besar dari layar: area itu sendiri yang
+/// diperkecil, bukan diisi pinggiran hitam.
+#[must_use]
+pub fn fit_within(size: (u32, u32), display: (u32, u32)) -> (u32, u32) {
+    let even = |v: u64| u32::try_from(v.max(2) & !1).unwrap_or(u32::MAX - 1);
+    let (w, h) = (u64::from(size.0.max(2)), u64::from(size.1.max(2)));
+    let (dw, dh) = (u64::from(display.0.max(2)), u64::from(display.1.max(2)));
+    if w <= dw && h <= dh {
+        return (even(w), even(h));
+    }
+    // Faktor terkecil dari kedua sumbu; dihitung dengan perkalian silang agar tidak ada pembulatan ke atas.
+    if w * dh >= h * dw {
+        (even(dw), even(h * dw / w))
+    } else {
+        (even(w * dh / h), even(dh))
+    }
+}
+
+/// Sisi lain untuk sisi `side` yang diubah dengan rasio `ratio` (`(sisi yang diubah, sisi lain)`) terkunci, dibulatkan
+/// ke bilangan terdekat.
+#[must_use]
+pub fn keep_ratio(side: u32, ratio: (u32, u32)) -> u32 {
+    let (a, b) = (u64::from(ratio.0.max(1)), u64::from(ratio.1));
+    u32::try_from((u64::from(side) * b + a / 2) / a).unwrap_or(u32::MAX)
 }
 
 /// Persegi panjang dalam piksel frame.
@@ -256,7 +284,44 @@ mod tests {
     #[test]
     fn brief_presets_are_offered() {
         let sizes: Vec<_> = PRESETS.iter().map(|p| (p.1, p.2)).collect();
-        assert_eq!(sizes, [(640, 360), (854, 480), (1280, 720), (1920, 1080)]);
+        assert_eq!(sizes, [(640, 360), (800, 450), (1280, 720), (1920, 1080)]);
+    }
+
+    #[test]
+    fn fit_within_keeps_the_ratio_and_never_exceeds_the_display() {
+        assert_eq!(fit_within((1280, 720), (1920, 1080)), (1280, 720));
+        assert_eq!(fit_within((1920, 1080), (1366, 768)), (1364, 768));
+        // Layar 5:4: lebar yang membatasi.
+        assert_eq!(fit_within((1920, 1080), (1280, 1024)), (1280, 720));
+        // Area tinggi di layar lebar: tinggi yang membatasi.
+        assert_eq!(fit_within((1000, 2000), (1920, 1080)), (540, 1080));
+        assert_eq!(fit_within((1001, 601), (1920, 1080)), (1000, 600));
+        for display in [
+            (800, 600),
+            (1366, 768),
+            (2560, 1440),
+            (3840, 2160),
+            (1080, 1920),
+        ] {
+            for (w, h) in [(64, 64), (4096, 4096), (4096, 64), (64, 4096), (1921, 1081)] {
+                let (fw, fh) = fit_within((w, h), display);
+                assert!(fw <= display.0 && fh <= display.1, "{w}x{h} di {display:?}");
+                assert_eq!((fw % 2, fh % 2), (0, 0));
+                assert!(fw >= 2 && fh >= 2);
+            }
+        }
+    }
+
+    #[test]
+    fn keep_ratio_rounds_to_the_nearest_pixel() {
+        assert_eq!(keep_ratio(1920, (1280, 720)), 1080);
+        assert_eq!(keep_ratio(1000, (16, 9)), 563);
+        assert_eq!(keep_ratio(720, (720, 1280)), 1280);
+        assert_eq!(
+            keep_ratio(500, (0, 9)),
+            4500,
+            "rasio nol tidak membagi dengan nol"
+        );
     }
 
     #[test]

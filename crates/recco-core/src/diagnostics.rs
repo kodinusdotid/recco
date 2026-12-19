@@ -13,6 +13,18 @@ pub enum Status {
     Unavailable(String),
 }
 
+impl Status {
+    /// Teks nilai seperti di laporan yang disalin.
+    #[must_use]
+    pub fn text(&self) -> String {
+        match self {
+            Self::Value(v) => v.clone(),
+            Self::NotChecked(when) => format!("belum diperiksa ({when})"),
+            Self::Unavailable(why) => format!("tidak tersedia: {why}"),
+        }
+    }
+}
+
 /// Satu baris diagnostik.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -70,22 +82,29 @@ impl DiagnosticsReport {
         &self.entries
     }
 
-    /// Render teks polos yang dapat disalin.
+    /// Entri per kelompok, dalam urutan kelompok pertama kali muncul. Entri kelompok yang sama yang ditambahkan
+    /// terpisah (mis. data perangkat keras setelah sesi) digabung ke kelompoknya.
+    #[must_use]
+    pub fn groups(&self) -> Vec<(&'static str, Vec<&Entry>)> {
+        let mut out: Vec<(&'static str, Vec<&Entry>)> = Vec::new();
+        for e in &self.entries {
+            match out.iter_mut().find(|(g, _)| *g == e.group) {
+                Some((_, list)) => list.push(e),
+                None => out.push((e.group, vec![e])),
+            }
+        }
+        out
+    }
+
+    /// Render teks polos yang dapat disalin: seluruh laporan, sama dengan yang tampil di dialog.
     #[must_use]
     pub fn to_text(&self) -> String {
         let mut out = String::from("Recco: laporan lingkungan\n");
-        let mut group = "";
-        for e in &self.entries {
-            if e.group != group {
-                group = e.group;
-                let _ = write!(out, "\n[{group}]\n");
+        for (group, entries) in self.groups() {
+            let _ = write!(out, "\n[{group}]\n");
+            for e in entries {
+                let _ = writeln!(out, "{}: {}", e.key, e.status.text());
             }
-            let v = match &e.status {
-                Status::Value(v) => v.clone(),
-                Status::NotChecked(when) => format!("belum diperiksa ({when})"),
-                Status::Unavailable(why) => format!("tidak tersedia: {why}"),
-            };
-            let _ = writeln!(out, "{}: {v}", e.key);
         }
         out
     }
@@ -108,5 +127,25 @@ mod tests {
         assert!(t.contains("PipeWire: belum diperiksa (Slice 2)"));
         assert!(t.contains("Portal: tidak tersedia: tidak ada bus"));
         assert_eq!(t.matches("[Media]").count(), 1);
+    }
+
+    #[test]
+    fn split_groups_are_merged_in_first_seen_order() {
+        let mut r = DiagnosticsReport::new();
+        r.value("Sistem", "OS", "Ubuntu 26.10");
+        r.value("Sesi", "Tipe", "wayland");
+        r.value("Sistem", "Kernel", "7.3.0");
+        let g: Vec<(&str, Vec<&str>)> = r
+            .groups()
+            .into_iter()
+            .map(|(g, e)| (g, e.iter().map(|e| e.key).collect()))
+            .collect();
+        assert_eq!(
+            g,
+            [("Sistem", vec!["OS", "Kernel"]), ("Sesi", vec!["Tipe"])]
+        );
+        let t = r.to_text();
+        assert_eq!(t.matches("[Sistem]").count(), 1);
+        assert!(t.contains("[Sistem]\nOS: Ubuntu 26.10\nKernel: 7.3.0\n"));
     }
 }

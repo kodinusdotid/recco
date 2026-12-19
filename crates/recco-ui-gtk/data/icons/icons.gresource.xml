@@ -31,6 +31,8 @@
     <file alias="scalable/actions/recco-arrow-pointer-symbolic.svg">recco-arrow-pointer-symbolic.svg</file>
     <file alias="scalable/actions/recco-check-symbolic.svg">recco-check-symbolic.svg</file>
     <file alias="scalable/actions/recco-keyboard-regular-symbolic.svg">recco-keyboard-regular-symbolic.svg</file>
+    <file alias="scalable/actions/recco-arrow-up-right-from-square-symbolic.svg">recco-arrow-up-right-from-square-symbolic.svg</file>
+    <file alias="scalable/actions/recco-copy-regular-symbolic.svg">recco-copy-regular-symbolic.svg</file>
     <file alias="scalable/apps/id.kodinus.recco.svg">../../../../data/linux/icons/hicolor/scalable/apps/id.kodinus.recco.svg</file>
   </gresource>
 </gresources>

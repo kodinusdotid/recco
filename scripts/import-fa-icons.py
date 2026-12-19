@@ -47,6 +47,8 @@ ICONS = [
     ("solid", "arrow-pointer"),
     ("solid", "check"),
     ("regular", "keyboard"),
+    ("solid", "arrow-up-right-from-square"),
+    ("regular", "copy"),
 ]
 
 VIEWBOX = re.compile(r'viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"')

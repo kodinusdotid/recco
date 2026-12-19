@@ -6,14 +6,17 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use super::{choice_row, group, live_capability_row, notice_label, switch_row};
+use super::{LOCKED, choice_row, group, live_capability_row, notice_label, switch_row};
+use crate::displays;
 use crate::icons;
 use crate::model::{
-    Capability, Choice, Settings, audio_bitrate_choices, audio_encoder_choices, check_follow_side,
-    container_choices, device_choices, follow_size_choices, fps_choices, scale_choices,
-    video_encoder_choices, video_quality_choices,
+    Capability, Choice, FollowSide, Settings, audio_bitrate_choices, audio_encoder_choices,
+    container_choices, device_choices, follow_size_choices, fps_choices, largest_display,
+    output_size_summary, ratio_label, scale_choices, set_follow_side, video_encoder_choices,
+    video_quality_choices,
 };
 use crate::window::Ctx;
+use recco_core::UiState;
 
 const PROBING: &str = "Memeriksa format dan perangkat…";
 /// Label pilihan perangkat bawaan.
@@ -96,11 +99,20 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             }
         },
     ));
+    result.add(&output_size_row(ctx));
     result.add(&choice_row(
         ctx,
-        "Resolusi",
-        Some("Rekaman diperkecil bila layar lebih besar, tidak pernah diperbesar."),
-        |_, s| Ok(scale_choices(s)),
+        "Batas resolusi",
+        Some(
+            "Video yang lebih tinggi dari batas ini diperkecil dengan rasio tetap. Tidak pernah diperbesar.",
+        ),
+        |_, s| {
+            if output_size_summary(s, &[]).scale_locked {
+                Err("Tidak berlaku untuk Sekitar Tetikus: ukuran video sama dengan ukuran area.".to_owned())
+            } else {
+                Ok(scale_choices(s))
+            }
+        },
         |s| s.scale.clone(),
         |s, v| v.clone_into(&mut s.scale),
     ));
@@ -153,13 +165,89 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ]
 }
 
+/// Ukuran video menurut area rekaman yang dipilih (baca-saja). Ditulis ulang setiap kali mode, batas resolusi, ukuran
+/// area, atau monitor berubah.
+fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title("Ukuran video")
+        .use_markup(false)
+        .build();
+    let value = gtk::Label::builder()
+        .css_classes(["recco-value", "recco-value-strong"])
+        .xalign(1.0)
+        .valign(gtk::Align::Center)
+        .selectable(true)
+        .build();
+    row.add_suffix(&value);
+    let r = row.clone();
+    ctx.on_settings(move |s| {
+        let o = output_size_summary(s, &displays::sizes());
+        value.set_label(&o.value);
+        r.set_subtitle(&o.detail);
+    });
+    row
+}
+
+/// Lebar atau tinggi area khusus. Dengan rasio terkunci, sisi lainnya ikut berubah; nilai yang ditolak tidak mengubah
+/// apa pun dan alasannya tampil di bawah judul.
+fn follow_side_row(ctx: &Rc<Ctx>, side: FollowSide) -> adw::EntryRow {
+    let title = match side {
+        FollowSide::Width => "Lebar (piksel)",
+        FollowSide::Height => "Tinggi (piksel)",
+    };
+    let row = adw::EntryRow::builder()
+        .title(title)
+        .show_apply_button(true)
+        .input_purpose(gtk::InputPurpose::Digits)
+        .build();
+    {
+        let row = row.clone();
+        ctx.on_settings(move |s| {
+            let v = match side {
+                FollowSide::Width => s.follow_width,
+                FollowSide::Height => s.follow_height,
+            }
+            .to_string();
+            if row.text() != v {
+                row.set_text(&v);
+            }
+            row.remove_css_class("error");
+        });
+    }
+    {
+        let row = row.clone();
+        ctx.on_state(move |m| {
+            let idle = m.ui_state == UiState::Idle;
+            row.set_sensitive(idle);
+            row.set_tooltip_text((!idle).then_some(LOCKED));
+        });
+    }
+    let c = Rc::downgrade(ctx);
+    row.connect_apply(move |r| {
+        let Some(c) = c.upgrade() else { return };
+        let mut s = c.settings();
+        let display = largest_display(&displays::sizes());
+        match set_follow_side(&mut s, side, &r.text(), display) {
+            Ok(()) => {
+                r.remove_css_class("error");
+                c.update_settings(|cur| *cur = s);
+            }
+            Err(why) => {
+                r.add_css_class("error");
+                c.toast(&why);
+            }
+        }
+    });
+    row
+}
+
 /// Pengaturan Sekitar Tetikus: status, ukuran area (preset atau khusus).
 fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     let g = group(
         "Sekitar Tetikus",
         Some(
             "Ukuran area menjadi ukuran video. Area bergeser saat tetikus mendekati tepinya dan tidak pernah \
-             keluar dari layar yang dipilih.",
+             keluar dari layar yang dipilih, juga di sistem dengan beberapa layar.",
         ),
     );
     g.add(&live_capability_row(
@@ -171,38 +259,64 @@ fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     g.add(&choice_row(
         ctx,
         "Ukuran area",
-        Some("Bila layar lebih kecil, seluruh layar direkam dengan pinggiran hitam."),
-        |_, _| Ok(follow_size_choices()),
+        Some("Hanya ukuran yang muat di layar terbesar yang ditawarkan."),
+        |_, s| Ok(follow_size_choices(s, largest_display(&displays::sizes()))),
         |s| s.follow_preset.clone(),
         |s, v| v.clone_into(&mut s.follow_preset),
     ));
-    for (title, get, set) in [
-        (
-            "Lebar (piksel)",
-            (|s: &Settings| s.follow_width.to_string()) as fn(&Settings) -> String,
-            (|s: &mut Settings, v: u32| s.follow_width = v) as fn(&mut Settings, u32),
-        ),
-        (
-            "Tinggi (piksel)",
-            |s: &Settings| s.follow_height.to_string(),
-            |s: &mut Settings, v: u32| s.follow_height = v,
-        ),
-    ] {
-        let row = super::output::text_row(
-            ctx,
-            title,
-            get,
-            |t| check_follow_side(t).map(|_| ()),
-            move |s, t| {
-                if let Ok(v) = check_follow_side(t) {
-                    set(s, v);
-                }
-            },
-        );
-        let r = row.clone();
-        ctx.on_settings(move |s| r.set_visible(s.follow_preset == "custom"));
-        g.add(&row);
+    let width = follow_side_row(ctx, FollowSide::Width);
+    let height = follow_side_row(ctx, FollowSide::Height);
+    let lock = switch_row(
+        ctx,
+        "Kunci rasio",
+        "Tinggi ikut berubah saat lebar diubah, dan sebaliknya.",
+        |_| Capability::Available,
+        |s| s.follow_lock_aspect,
+        |s, v| s.follow_lock_aspect = v,
+    );
+    let effective = adw::ActionRow::builder()
+        .title("Ukuran yang direkam")
+        .use_markup(false)
+        .build();
+    let effective_value = gtk::Label::builder()
+        .css_classes(["recco-value", "recco-value-strong"])
+        .valign(gtk::Align::Center)
+        .selectable(true)
+        .build();
+    effective.add_suffix(&effective_value);
+    {
+        let (width, height, lock) = (width.clone(), height.clone(), lock.clone());
+        let effective = effective.clone();
+        ctx.on_settings(move |s| {
+            let custom = s.follow_preset == "custom";
+            for w in [width.upcast_ref::<gtk::Widget>(), height.upcast_ref(), lock.upcast_ref()] {
+                w.set_visible(custom);
+            }
+            if custom {
+                lock.set_subtitle(&format!(
+                    "Tinggi ikut berubah saat lebar diubah, dan sebaliknya. Rasio sekarang {}.",
+                    ratio_label(s.follow_width, s.follow_height)
+                ));
+            }
+            let display = largest_display(&displays::sizes());
+            let area = s.follow_area(display);
+            effective_value.set_label(&format!("{} × {}", area.0, area.1));
+            let chosen = s.follow_size();
+            effective.set_subtitle(&match display {
+                Some(d) if area != chosen => format!(
+                    "Diperkecil dari {} × {} agar muat di layar {} × {}. Rasio tetap.",
+                    chosen.0, chosen.1, d.0, d.1
+                ),
+                Some(_) => "Juga ukuran video dan screenshot selama merekam. Area tidak pernah keluar dari layar."
+                    .to_owned(),
+                None => "Juga ukuran video dan screenshot selama merekam.".to_owned(),
+            });
+        });
     }
+    g.add(&width);
+    g.add(&height);
+    g.add(&lock);
+    g.add(&effective);
     g
 }
 

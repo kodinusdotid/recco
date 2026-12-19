@@ -100,6 +100,24 @@ fn record_with_resize(
     second: (i32, i32),
     max_h: Option<u32>,
 ) -> std::path::PathBuf {
+    record_with_sizes(encoder, tag, &[first, second], 1500, max_h)
+}
+
+/// Rekaman uji di modul ini berjalan satu per satu: sumbernya live, jadi encode paralel di mesin yang sibuk membuang
+/// frame dan membuat jumlah frame tidak dapat diperiksa.
+static SERIAL: Mutex<()> = Mutex::new(());
+
+/// Rekam sumber yang ukurannya berganti sesuai `sizes`, masing-masing selama `step_ms`.
+fn record_with_sizes(
+    encoder: &str,
+    tag: &str,
+    sizes: &[(i32, i32)],
+    step_ms: u64,
+    max_h: Option<u32>,
+) -> std::path::PathBuf {
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     gst::init().unwrap();
     let dir = std::env::temp_dir().join(format!(
         "recco-resize-{tag}-{encoder}-{}",
@@ -137,15 +155,17 @@ fn record_with_resize(
         separate_audio: false,
         follow_size: (1280, 720),
     };
-    let (src, caps) = resizable_source(first.0, first.1);
+    let (src, caps) = resizable_source(sizes[0].0, sizes[0].1);
     let gate = Arc::new(Mutex::new(PauseGate::default()));
     let built = build(&req, &src, &[], None, &gate).unwrap();
     let p = built.pipeline;
     p.use_clock(Some(&gst::SystemClock::obtain()));
     p.set_state(gst::State::Playing).unwrap();
-    std::thread::sleep(Duration::from_millis(1500));
-    caps.set_property("caps", raw(second.0, second.1));
-    std::thread::sleep(Duration::from_millis(1500));
+    std::thread::sleep(Duration::from_millis(step_ms));
+    for (w, h) in &sizes[1..] {
+        caps.set_property("caps", raw(*w, *h));
+        std::thread::sleep(Duration::from_millis(step_ms));
+    }
     p.send_event(gst::event::Eos::new());
     let bus = p.bus().unwrap();
     let msg = bus.timed_pop_filtered(
@@ -181,6 +201,46 @@ fn window_resize_keeps_initial_size_and_letterboxes_without_stretch() {
             px(&last, 640, 4, 240) > 200,
             "{enc}: tidak ada bar samping: lebar penuh dipakai (tidak terpotong)"
         );
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    }
+}
+
+#[test]
+fn maximize_restore_and_repeated_resizes_keep_one_undistorted_canvas() {
+    // Normal 320x180 -> dimaksimalkan 640x360 -> dipulihkan -> diubah ke persegi -> dimaksimalkan lagi ->
+    // dipulihkan -> diperkecil ke 3:2. Berkas tetap satu ukuran, frame terus mengalir, frame terakhir tidak
+    // diregangkan: 300x200 (3:2) di kanvas 16:9 320x180 = 270x180 di tengah dengan pita hitam 25 px kiri-kanan.
+    let sizes = [
+        (320, 180),
+        (640, 360),
+        (320, 180),
+        (250, 250),
+        (640, 360),
+        (320, 180),
+        (300, 200),
+    ];
+    for enc in encoders() {
+        let f = record_with_sizes(&enc, "maxrestore", &sizes, 500, None);
+        let (dims, last, n) = decode(&f);
+        assert_eq!(
+            dims,
+            [(320, 180)],
+            "{enc}: satu ukuran untuk seluruh rekaman"
+        );
+        // 7 x 0,5 s pada 30 fps = 105 frame; ruang untuk jitter start/stop.
+        assert!(n >= 85, "{enc}: frame hilang saat ukuran berganti ({n})");
+        for (x, y) in [(6, 90), (313, 90)] {
+            assert!(
+                px(&last, 320, x, y) < 40,
+                "{enc}: pita samping ({x},{y}) hitam"
+            );
+        }
+        for (x, y) in [(160, 3), (160, 176), (32, 90), (287, 90), (160, 90)] {
+            assert!(
+                px(&last, 320, x, y) > 200,
+                "{enc}: ({x},{y}) harus isi: tidak terpotong, tidak diregangkan"
+            );
+        }
         let _ = std::fs::remove_dir_all(f.parent().unwrap());
     }
 }

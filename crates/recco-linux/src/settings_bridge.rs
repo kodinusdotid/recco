@@ -32,6 +32,7 @@ pub fn to_settings(c: &Config) -> Settings {
         follow_preset: c.recording.follow_preset.clone(),
         follow_width: c.recording.follow_width,
         follow_height: c.recording.follow_height,
+        follow_lock_aspect: c.recording.follow_lock_aspect,
         filename_preset: c.recording.filename_preset.clone(),
         filename_prefix: c.recording.filename_prefix.clone(),
         filename_template: c.recording.filename_template.clone(),
@@ -69,6 +70,7 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.recording.follow_preset.clone_from(&s.follow_preset);
     c.recording.follow_width = s.follow_width;
     c.recording.follow_height = s.follow_height;
+    c.recording.follow_lock_aspect = s.follow_lock_aspect;
     c.recording.filename_preset.clone_from(&s.filename_preset);
     c.recording.filename_prefix.clone_from(&s.filename_prefix);
     c.recording
@@ -123,6 +125,7 @@ mod tests {
         c.recording.mode = "region".into();
         c.recording.follow_preset = "custom".into();
         c.recording.follow_width = 900;
+        c.recording.follow_lock_aspect = false;
         c.recording.filename_preset = "custom".into();
         c.recording.filename_template = "{prefix} {DD}".into();
         c.recording.global_shortcuts = true;
