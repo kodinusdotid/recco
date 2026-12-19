@@ -1,0 +1,5 @@
+{
+  // rust-analyzer builds in target/rust-analyzer, so its checks never hold the lock on target/ used by `make`
+  // and never invalidate make's GTK/GStreamer builds when the editor's environment differs from the shell's.
+  "rust-analyzer.cargo.targetDir": true
+}

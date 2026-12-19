@@ -2,18 +2,20 @@
 //! terdeteksi); kombinasi yang tidak dapat dipenuhi tidak ditawarkan. Pilihan encoder ada di "Pengaturan lanjutan"
 //! yang tertutup secara bawaan: Otomatis sudah memilih yang berfungsi di komputer ini.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::{gio, glib};
 
 use super::{LOCKED, choice_row, group, live_capability_row, notice_label, switch_row};
 use crate::displays;
 use crate::icons;
 use crate::model::{
     Capability, Choice, FollowSide, Settings, audio_bitrate_choices, audio_encoder_choices,
-    container_choices, device_choices, follow_size_choices, fps_choices, largest_display,
-    output_size_summary, ratio_label, scale_choices, set_follow_side, video_encoder_choices,
-    video_quality_choices,
+    container_choices, device_choices, follow_area_note, follow_fields, follow_size_choices,
+    fps_choices, largest_display, output_size_summary, preview_follow_side, ratio_label,
+    scale_choices, set_follow_side, video_encoder_choices, video_quality_choices,
 };
 use crate::window::Ctx;
 use recco_core::UiState;
@@ -157,11 +159,13 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s, v| s.cursor = v,
     ));
 
+    let follow = follow_group(ctx);
+    place_follow_group(ctx, &follow, &area);
     vec![
         result.upcast(),
         format_notice(ctx),
         area.upcast(),
-        follow_group(ctx).upcast(),
+        follow.upcast(),
     ]
 }
 
@@ -179,39 +183,54 @@ fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
         .selectable(true)
         .build();
     row.add_suffix(&value);
+    // Sekitar Tetikus: ukuran video = ukuran area, jadi baris ini membuka pengaturan ukuran area.
+    let go = gtk::Image::from_icon_name(icons::NEXT);
+    row.add_suffix(&go);
+    row.set_action_name(Some("win.follow-settings"));
     let r = row.clone();
     ctx.on_settings(move |s| {
         let o = output_size_summary(s, &displays::sizes());
         value.set_label(&o.value);
-        r.set_subtitle(&o.detail);
+        let mouse = s.mode == "mouse";
+        go.set_visible(mouse);
+        r.set_activatable(mouse);
+        if mouse {
+            r.set_action_name(Some("win.follow-settings"));
+            r.set_subtitle(&format!("{} Pilih untuk mengubah ukuran area.", o.detail));
+        } else {
+            r.set_action_name(None);
+            r.set_subtitle(&o.detail);
+        }
     });
     row
 }
 
-/// Lebar atau tinggi area khusus. Dengan rasio terkunci, sisi lainnya ikut berubah; nilai yang ditolak tidak mengubah
-/// apa pun dan alasannya tampil di bawah judul.
+/// Lebar atau tinggi area. Menampilkan ukuran yang dipakai (preset atau khusus); angka yang sedang diketik dibiarkan
+/// saat pengaturan lain berubah, dan hasilnya tampil di baris petunjuk sebelum diterapkan.
 fn follow_side_row(ctx: &Rc<Ctx>, side: FollowSide) -> adw::EntryRow {
     let title = match side {
-        FollowSide::Width => "Lebar (piksel)",
-        FollowSide::Height => "Tinggi (piksel)",
+        FollowSide::Width => "Lebar (px)",
+        FollowSide::Height => "Tinggi (px)",
     };
     let row = adw::EntryRow::builder()
         .title(title)
         .show_apply_button(true)
         .input_purpose(gtk::InputPurpose::Digits)
         .build();
+    let shown: Rc<Cell<Option<u32>>> = Rc::default();
     {
         let row = row.clone();
         ctx.on_settings(move |s| {
+            let (w, h) = follow_fields(s);
             let v = match side {
-                FollowSide::Width => s.follow_width,
-                FollowSide::Height => s.follow_height,
+                FollowSide::Width => w,
+                FollowSide::Height => h,
+            };
+            // Hanya ditimpa bila nilai tersimpan berubah, agar angka yang belum diterapkan tidak hilang.
+            if shown.get() != Some(v) {
+                shown.set(Some(v));
+                row.set_text(&v.to_string());
             }
-            .to_string();
-            if row.text() != v {
-                row.set_text(&v);
-            }
-            row.remove_css_class("error");
         });
     }
     {
@@ -222,32 +241,75 @@ fn follow_side_row(ctx: &Rc<Ctx>, side: FollowSide) -> adw::EntryRow {
             row.set_tooltip_text((!idle).then_some(LOCKED));
         });
     }
-    let c = Rc::downgrade(ctx);
-    row.connect_apply(move |r| {
-        let Some(c) = c.upgrade() else { return };
-        let mut s = c.settings();
-        let display = largest_display(&displays::sizes());
-        match set_follow_side(&mut s, side, &r.text(), display) {
-            Ok(()) => {
-                r.remove_css_class("error");
-                c.update_settings(|cur| *cur = s);
-            }
-            Err(why) => {
-                r.add_css_class("error");
-                c.toast(&why);
-            }
-        }
-    });
     row
 }
 
-/// Pengaturan Sekitar Tetikus: status, ukuran area (preset atau khusus).
+/// Angka yang diketik tetapi belum diterapkan: sisi, teks, dan hasilnya. `None` = kolom sama dengan yang tersimpan.
+fn follow_draft(
+    s: &Settings,
+    side: FollowSide,
+    row: &adw::EntryRow,
+) -> Option<Result<(u32, u32), String>> {
+    let (w, h) = follow_fields(s);
+    let stored = match side {
+        FollowSide::Width => w,
+        FollowSide::Height => h,
+    };
+    let text = row.text();
+    if text.trim() == stored.to_string() {
+        return None;
+    }
+    Some(preview_follow_side(
+        s,
+        side,
+        &text,
+        largest_display(&displays::sizes()),
+    ))
+}
+
+/// Perbarui baris petunjuk dan gaya galat kedua kolom dari angka yang sedang diketik.
+fn refresh_follow_hint(s: &Settings, rows: &[(FollowSide, adw::EntryRow)], hint: &adw::ActionRow) {
+    let mut message = None;
+    for (side, row) in rows {
+        match follow_draft(s, *side, row) {
+            Some(Err(why)) => {
+                row.add_css_class("error");
+                message.get_or_insert(("Ukuran ini tidak dapat dipakai", why, true));
+            }
+            Some(Ok(area)) => {
+                row.remove_css_class("error");
+                message.get_or_insert((
+                    "Belum diterapkan",
+                    format!("Tekan Enter untuk merekam {} × {} piksel.", area.0, area.1),
+                    false,
+                ));
+            }
+            None => row.remove_css_class("error"),
+        }
+    }
+    match message {
+        Some((title, subtitle, error)) => {
+            hint.set_title(title);
+            hint.set_subtitle(&subtitle);
+            if error {
+                hint.add_css_class("error");
+            } else {
+                hint.remove_css_class("error");
+            }
+            hint.set_visible(true);
+        }
+        None => hint.set_visible(false),
+    }
+}
+
+/// Pengaturan Sekitar Tetikus: status, ukuran area (preset sebagai pintasan, lebar dan tinggi bebas).
 fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     let g = group(
         "Sekitar Tetikus",
         Some(
-            "Ukuran area menjadi ukuran video. Area bergeser saat tetikus mendekati tepinya dan tidak pernah \
-             keluar dari layar yang dipilih, juga di sistem dengan beberapa layar.",
+            "Ukuran area menjadi ukuran video, dan juga dapat dipilih dari daftar mode di bilah atas. Area \
+             bergeser saat tetikus mendekati tepinya dan tidak pernah keluar dari layar yang dipilih, juga di \
+             sistem dengan beberapa layar.",
         ),
     );
     g.add(&live_capability_row(
@@ -259,13 +321,48 @@ fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     g.add(&choice_row(
         ctx,
         "Ukuran area",
-        Some("Hanya ukuran yang muat di layar terbesar yang ditawarkan."),
+        Some("Preset mengisi lebar dan tinggi. Ukuran lain bisa diketik di bawah."),
         |_, s| Ok(follow_size_choices(s, largest_display(&displays::sizes()))),
         |s| s.follow_preset.clone(),
         |s, v| v.clone_into(&mut s.follow_preset),
     ));
     let width = follow_side_row(ctx, FollowSide::Width);
     let height = follow_side_row(ctx, FollowSide::Height);
+    let hint = adw::ActionRow::builder()
+        .use_markup(false)
+        .visible(false)
+        .css_classes(["recco-size-hint"])
+        .build();
+    hint.add_prefix(
+        &gtk::Image::builder()
+            .icon_name(icons::INFO)
+            .valign(gtk::Align::Center)
+            .build(),
+    );
+    let rows = Rc::new([
+        (FollowSide::Width, width.clone()),
+        (FollowSide::Height, height.clone()),
+    ]);
+    for (side, row) in rows.iter() {
+        let side = *side;
+        {
+            let (c, rows, hint) = (Rc::downgrade(ctx), Rc::clone(&rows), hint.clone());
+            row.connect_changed(move |_| {
+                let Some(c) = c.upgrade() else { return };
+                refresh_follow_hint(&c.settings(), &rows[..], &hint);
+            });
+        }
+        let (c, rows, hint) = (Rc::downgrade(ctx), Rc::clone(&rows), hint.clone());
+        row.connect_apply(move |r| {
+            let Some(c) = c.upgrade() else { return };
+            let mut s = c.settings();
+            if set_follow_side(&mut s, side, &r.text(), largest_display(&displays::sizes())).is_ok()
+            {
+                c.update_settings(|cur| *cur = s);
+            }
+            refresh_follow_hint(&c.settings(), &rows[..], &hint);
+        });
+    }
     let lock = switch_row(
         ctx,
         "Kunci rasio",
@@ -285,39 +382,75 @@ fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         .build();
     effective.add_suffix(&effective_value);
     {
-        let (width, height, lock) = (width.clone(), height.clone(), lock.clone());
-        let effective = effective.clone();
+        let (lock, effective, hint, rows) = (
+            lock.clone(),
+            effective.clone(),
+            hint.clone(),
+            Rc::clone(&rows),
+        );
         ctx.on_settings(move |s| {
-            let custom = s.follow_preset == "custom";
-            for w in [width.upcast_ref::<gtk::Widget>(), height.upcast_ref(), lock.upcast_ref()] {
-                w.set_visible(custom);
-            }
-            if custom {
-                lock.set_subtitle(&format!(
-                    "Tinggi ikut berubah saat lebar diubah, dan sebaliknya. Rasio sekarang {}.",
-                    ratio_label(s.follow_width, s.follow_height)
-                ));
-            }
-            let display = largest_display(&displays::sizes());
-            let area = s.follow_area(display);
-            effective_value.set_label(&format!("{} × {}", area.0, area.1));
-            let chosen = s.follow_size();
-            effective.set_subtitle(&match display {
-                Some(d) if area != chosen => format!(
-                    "Diperkecil dari {} × {} agar muat di layar {} × {}. Rasio tetap.",
-                    chosen.0, chosen.1, d.0, d.1
-                ),
-                Some(_) => "Juga ukuran video dan screenshot selama merekam. Area tidak pernah keluar dari layar."
-                    .to_owned(),
-                None => "Juga ukuran video dan screenshot selama merekam.".to_owned(),
+            let (w, h) = follow_fields(s);
+            lock.set_subtitle(&format!(
+                "Tinggi ikut berubah saat lebar diubah, dan sebaliknya. Rasio sekarang {}.",
+                ratio_label(w, h)
+            ));
+            let sizes = displays::sizes();
+            let area = s.follow_area(largest_display(&sizes));
+            effective_value.set_label(&format!("{} × {} px", area.0, area.1));
+            effective.set_subtitle(&follow_area_note(s, &sizes));
+            refresh_follow_hint(s, &rows[..], &hint);
+        });
+    }
+    // Dari bilah atas ("Semua pengaturan ukuran") dan baris Ukuran video: buka halaman ini lalu fokus ke Lebar, yang
+    // juga menggulir halaman ke grup ini.
+    let open = gio::SimpleAction::new("follow-settings", None);
+    {
+        let (window, width) = (ctx.window.clone(), width.clone());
+        open.connect_activate(move |_, _| {
+            ActionGroupExt::activate_action(&window, "navigate", Some(&"video".to_variant()));
+            let width = width.clone();
+            glib::idle_add_local_once(move || {
+                width.grab_focus();
             });
         });
     }
+    ctx.window.add_action(&open);
     g.add(&width);
     g.add(&height);
+    g.add(&hint);
     g.add(&lock);
     g.add(&effective);
     g
+}
+
+/// Grup Sekitar Tetikus tepat di bawah judul halaman saat mode itu aktif, selain itu setelah grup Area rekaman.
+fn place_follow_group(ctx: &Rc<Ctx>, follow: &adw::PreferencesGroup, area: &adw::PreferencesGroup) {
+    let place = {
+        let (follow, area) = (follow.clone(), area.clone());
+        move |mouse: bool| {
+            let Some(body) = follow.parent().and_downcast::<gtk::Box>() else {
+                return;
+            };
+            if mouse {
+                body.reorder_child_after(&follow, body.first_child().as_ref());
+            } else {
+                body.reorder_child_after(&follow, Some(&area));
+            }
+        }
+    };
+    let place = Rc::new(place);
+    let mouse = Rc::new(Cell::new(ctx.settings().mode == "mouse"));
+    {
+        let (place, mouse) = (Rc::clone(&place), Rc::clone(&mouse));
+        follow.connect_notify_local(Some("parent"), move |_, _| place(mouse.get()));
+    }
+    ctx.on_settings(move |s| {
+        let now = s.mode == "mouse";
+        if now != mouse.get() {
+            mouse.set(now);
+            place(now);
+        }
+    });
 }
 
 fn level_bar() -> gtk::LevelBar {

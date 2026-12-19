@@ -109,16 +109,19 @@ pub struct Ui {
     pub theme: String,
 }
 
+/// Sisi area Sekitar Tetikus yang sah; sama dengan `recco_core::follow::{MIN_SIDE, MAX_SIDE}`.
+const FOLLOW_SIDES: std::ops::RangeInclusive<u32> = 64..=8192;
+
 /// Pengaturan perekaman (skema 3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Recording {
     /// Mode terakhir: `screen` | `window` | `region` | `mouse` (Sekitar Tetikus).
     pub mode: String,
-    /// Ukuran area Sekitar Tetikus: `640x360` | `800x450` | `1280x720` | `1920x1080` | `custom` (`854x480` dari versi
-    /// lama tetap sah).
+    /// Ukuran area Sekitar Tetikus: `custom` (pakai `follow_width` × `follow_height`) atau preset `LxT`, mis.
+    /// `1280x720` atau ukuran seluruh layar `2560x1440`. Sisi dalam batas yang sama dengan ukuran khusus.
     pub follow_preset: String,
-    /// Lebar area khusus (piksel, 64..4096; dibulatkan genap saat dipakai).
+    /// Lebar area khusus (piksel, 64..8192; dibulatkan genap saat dipakai). Tetap tersimpan saat preset dipilih.
     pub follow_width: u32,
     /// Tinggi area khusus.
     pub follow_height: u32,
@@ -216,7 +219,7 @@ impl Default for Recording {
             follow_preset: "1280x720".into(),
             follow_width: 1280,
             follow_height: 720,
-            follow_lock_aspect: true,
+            follow_lock_aspect: false,
             filename_preset: "datetime".into(),
             filename_prefix: "Recco".into(),
             filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
@@ -289,18 +292,6 @@ impl Config {
                 &["screen", "window", "region", "mouse"][..],
             ),
             (
-                "recording.follow_preset",
-                &self.recording.follow_preset,
-                &[
-                    "640x360",
-                    "800x450",
-                    "854x480",
-                    "1280x720",
-                    "1920x1080",
-                    "custom",
-                ][..],
-            ),
-            (
                 "recording.filename_preset",
                 &self.recording.filename_preset,
                 &["datetime", "date", "time", "custom"][..],
@@ -310,12 +301,22 @@ impl Config {
                 p.push(format!("{k} tidak dikenal: {v}"));
             }
         }
+        let preset = &self.recording.follow_preset;
+        let preset_ok = preset == "custom"
+            || preset.split_once('x').is_some_and(|(w, h)| {
+                [w, h]
+                    .iter()
+                    .all(|v| v.parse().is_ok_and(|v: u32| FOLLOW_SIDES.contains(&v)))
+            });
+        if !preset_ok {
+            p.push(format!("recording.follow_preset tidak dikenal: {preset}"));
+        }
         for (k, v) in [
             ("recording.follow_width", self.recording.follow_width),
             ("recording.follow_height", self.recording.follow_height),
         ] {
-            if !(64..=4096).contains(&v) {
-                p.push(format!("{k} di luar 64..4096: {v}"));
+            if !FOLLOW_SIDES.contains(&v) {
+                p.push(format!("{k} di luar 64..8192: {v}"));
             }
         }
         if self.recording.filename_prefix.chars().count() > 64 {
@@ -763,8 +764,34 @@ mod tests {
         c.recording.mode = "ikuti".into();
         c.recording.filename_preset = "x".into();
         c.recording.filename_prefix = "a".repeat(65);
-        c.recording.follow_preset = "800x600".into();
+        c.recording.follow_preset = "800x".into();
         c.recording.follow_width = 32;
         assert_eq!(c.problems().len(), 6, "{:?}", c.problems());
+    }
+
+    #[test]
+    fn any_follow_size_within_bounds_is_valid() {
+        let mut c = Config::default();
+        assert!(!c.recording.follow_lock_aspect, "rasio bebas secara bawaan");
+        for preset in [
+            "custom",
+            "1280x720",
+            "854x480",
+            "2560x1440",
+            "1366x768",
+            "5120x2880",
+        ] {
+            c.recording.follow_preset = preset.into();
+            assert!(c.problems().is_empty(), "{preset}: {:?}", c.problems());
+        }
+        for (w, h) in [(500, 300), (1732, 974), (64, 64), (8192, 4320)] {
+            c.recording.follow_width = w;
+            c.recording.follow_height = h;
+            assert!(c.problems().is_empty(), "{w}x{h}: {:?}", c.problems());
+        }
+        for preset in ["32x32", "9000x100", "axb", "1280"] {
+            c.recording.follow_preset = preset.into();
+            assert_eq!(c.problems().len(), 1, "{preset}");
+        }
     }
 }

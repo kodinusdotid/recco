@@ -1,0 +1,67 @@
+# Catatan perubahan
+
+Semua perubahan penting pada Recco dicatat di sini. Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/),
+dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
+
+## [0.1.0] - belum dirilis
+
+Rilis pertama. Disusun dari riwayat git sampai 2026-12-19.
+
+### Ditambahkan
+
+#### Perekaman
+- Rekam layar, jendela, atau wilayah lewat portal XDG ScreenCast dan PipeWire. Layar atau jendelanya dipilih di
+  dialog sistem setiap kali merekam.
+- Mode Sekitar Tetikus: area berukuran tetap yang mengikuti penunjuk di satu monitor, dengan gambar kursor bila
+  ditampilkan. Screenshot selama mode ini menyimpan area yang sedang direkam.
+- Ukuran area Sekitar Tetikus bebas: preset (640 × 360, 800 × 450, 1280 × 720, 1920 × 1080, seluruh layar) hanya
+  pintasan, lebar dan tinggi bisa diketik sendiri sampai sebesar layar, dengan kunci rasio yang mati secara bawaan.
+- Ukuran area dapat dipilih langsung dari daftar mode di bilah atas, termasuk dialog Ukuran khusus dengan pratinjau
+  ukuran yang akan direkam dan pesan kesalahan di tempat.
+- Format MP4 (H.264 + AAC), MOV, MKV, dan WebM (VP9 + Opus). Otomatis mencoba MP4, lalu WebM, lalu MKV, dan
+  menyebutkan paket yang perlu dipasang bila MP4 tidak tersedia.
+- Audio sistem dan mikrofon, digabung atau sebagai dua trek terpisah ("Suara sistem" dan "Mikrofon").
+- Jeda dan lanjutkan dalam satu berkas, hitung mundur sebelum merekam, waktu rekaman HH:MM:SS, dan meter level audio
+  selama merekam.
+- Rekaman yang terputus dipulihkan; rekaman MP4 dipulihkan sebagai MP4.
+
+#### Antarmuka
+- Panel kontrol dengan bilah rekam, navigasi samping (Beranda, Umum, Video, Audio, Perekaman, Keluaran, Tentang),
+  dan halaman pengaturan berbahasa sehari-hari. Pilihan encoder ada di Pengaturan lanjutan.
+- Tampilan oranye dan navy dengan tema sistem, gelap, atau terang.
+- Beranda menampilkan rekaman terbaru dengan thumbnail, durasi, resolusi, ukuran, dan tanggal.
+- Pintasan keyboard yang dapat diubah (F12, Shift+F12, Ctrl+Shift+S), deteksi bentrok, dan pintasan di luar jendela
+  lewat portal GlobalShortcuts.
+- Pola nama berkas (tanggal dan waktu, tanggal, waktu, atau templat sendiri) dengan awalan; berkas lama tidak pernah
+  ditimpa. Folder video dan screenshot diatur di Keluaran.
+- Ukuran video yang tampil sama dengan ukuran berkas yang ditulis, sesuai monitor yang terhubung.
+- Dialog Informasi sistem dan Kredit. Pesan kesalahan menjelaskan apa yang terjadi dan apa yang perlu dilakukan,
+  dengan detail teknis yang dapat disalin.
+- Ikon aplikasi Recco dan ikon antarmuka Font Awesome Free. Nama "Recco" tampil di dialog berbagi layar dan
+  indikator GNOME.
+
+#### Rilis
+- `make build:release`: binary rilis, paket `recco_<versi>_amd64.deb`, checksum SHA-256, dan `build-info.txt` di
+  `dist/release/`. Depends paket dihitung dari pustaka yang benar-benar ditautkan.
+- GitHub Actions membangun dan memeriksa setiap pull request, mengunggah artefak pada run manual, dan melampirkan
+  `.deb` serta checksum ke GitHub Release untuk tag `v*`.
+
+### Diubah
+- Ukuran khusus Sekitar Tetikus tidak lagi dibatasi 4096 piksel; batasnya layar yang dipilih. Area yang lebih besar
+  dari layar diperkecil dengan rasio tetap dan alasannya ditampilkan.
+- Grup Sekitar Tetikus pindah ke atas halaman Video saat mode itu aktif, dan baris Ukuran video membuka pengaturannya.
+
+### Diperbaiki
+- Pilihan ukuran "seluruh layar" untuk Sekitar Tetikus tidak dapat disimpan.
+- Angka yang sedang diketik di kolom lebar atau tinggi hilang saat kolom lainnya diterapkan.
+- Mode area yang tidak tersedia tetap dapat dipilih karena GTK mengaktifkan ulang tombolnya.
+- Ukuran keluaran hanya mengikuti frame pertama, sehingga x264 menolak ukuran ganjil.
+- Teks lisensi di dialog Tentang.
+
+### Pengembangan
+- `scripts/dev-env.sh` tidak lagi memasang header clang cadangan bila sistem sudah punya `libclang-common-N-dev`
+  (penyebab galat bindgen `unknown type name 'intmax_t'`), dan aman dimuat berulang kali.
+- rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
+- Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
+
+[0.1.0]: https://github.com/kodinusdotid/recco/commits/main

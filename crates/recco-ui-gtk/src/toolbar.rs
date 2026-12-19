@@ -9,8 +9,8 @@ use recco_platform::media::SourceKind;
 
 use crate::icons;
 use crate::model::{
-    AudioIndicator, AudioKind, Capabilities, PrimaryAction, Settings, Tone, ToolbarModel,
-    audio_indicator, format_elapsed, mode_label,
+    AudioIndicator, AudioKind, Capabilities, Choice, PrimaryAction, Settings, Tone, ToolbarModel,
+    audio_indicator, follow_size_choices, format_elapsed, largest_display, mode_label,
 };
 
 /// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
@@ -193,6 +193,88 @@ fn mode_item(icon: &str, title: &str, subtitle: &str) -> (gtk::Button, gtk::Imag
     (b, check, sub)
 }
 
+/// Bagian ukuran area di daftar mode: judul dengan ukuran yang direkam, pilihan ukuran, lalu "Ukuran khusus…" dan
+/// tautan ke pengaturan lengkap. Pilihan diisi `RecordingToolbar::apply_follow`.
+fn size_section(popover: &gtk::Popover) -> (gtk::Box, gtk::Label, gtk::Box) {
+    let section = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(2)
+        .visible(false)
+        .build();
+    section.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    let heading = gtk::Label::builder()
+        .label("Ukuran area")
+        .xalign(0.0)
+        .hexpand(true)
+        .css_classes(["heading"])
+        .build();
+    let value = gtk::Label::builder()
+        .css_classes(["recco-value", "recco-value-strong"])
+        .build();
+    let head = gtk::Box::builder()
+        .spacing(12)
+        .css_classes(["recco-size-head"])
+        .build();
+    head.append(&heading);
+    head.append(&value);
+    section.append(&head);
+    let list = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(2)
+        .build();
+    list.update_property(&[gtk::accessible::Property::Label(
+        "Ukuran area Sekitar Tetikus",
+    )]);
+    section.append(&list);
+    for (label, action) in [
+        ("Ukuran khusus…", "win.follow-custom"),
+        ("Semua pengaturan ukuran", "win.follow-settings"),
+    ] {
+        let b = gtk::Button::builder()
+            .child(&gtk::Label::builder().label(label).xalign(0.0).build())
+            .css_classes(["flat", "recco-mode-item"])
+            .action_name(action)
+            .build();
+        let p = popover.clone();
+        b.connect_clicked(move |_| p.popdown());
+        section.append(&b);
+    }
+    (section, value, list)
+}
+
+/// Satu pilihan ukuran: label dan tanda centang bila aktif.
+fn size_item(choice: &Choice, active: bool, popover: &gtk::Popover) -> gtk::Button {
+    let content = gtk::Box::builder().spacing(12).build();
+    content.append(
+        &gtk::Label::builder()
+            .label(&choice.label)
+            .xalign(0.0)
+            .hexpand(true)
+            .build(),
+    );
+    content.append(
+        &gtk::Image::builder()
+            .icon_name(icons::CHECK)
+            .css_classes(["recco-mode-check"])
+            .opacity(if active { 1.0 } else { 0.0 })
+            .build(),
+    );
+    let b = gtk::Button::builder()
+        .child(&content)
+        .css_classes(["flat", "recco-mode-item"])
+        .action_name("win.follow-size")
+        .action_target(&choice.id.to_variant())
+        .build();
+    let state = if active { "dipilih" } else { "tidak dipilih" };
+    b.update_property(&[gtk::accessible::Property::Label(&format!(
+        "Ukuran area {}, {state}",
+        choice.label
+    ))]);
+    let p = popover.clone();
+    b.connect_clicked(move |_| p.popdown());
+    b
+}
+
 /// Widget bilah rekam beserta referensi yang diperbarui saat status berubah.
 pub(crate) struct RecordingToolbar {
     root: gtk::Box,
@@ -201,6 +283,13 @@ pub(crate) struct RecordingToolbar {
     mode_icon: gtk::Image,
     mode_name: gtk::Label,
     mode_items: Vec<(&'static str, gtk::Button, gtk::Image, gtk::Label)>,
+    popover: gtk::Popover,
+    /// Ukuran area Sekitar Tetikus di daftar mode; tampil hanya saat mode itu aktif.
+    size_section: gtk::Box,
+    size_value: gtk::Label,
+    size_list: gtk::Box,
+    /// Pilihan yang sedang ditampilkan (id, label, aktif), agar daftar hanya dibangun ulang bila berubah.
+    size_shown: RefCell<Vec<(String, String, bool)>>,
     system: Chip,
     mic: Chip,
     clock: gtk::Box,
@@ -234,6 +323,8 @@ impl RecordingToolbar {
             list.append(&b);
             mode_items.push((id, b, check, sub));
         }
+        let (size_section, size_value, size_list) = size_section(&popover);
+        list.append(&size_section);
 
         let mode_icon = gtk::Image::from_icon_name(icons::SCREEN);
         let mode_name = gtk::Label::builder()
@@ -328,6 +419,11 @@ impl RecordingToolbar {
             mode_icon,
             mode_name,
             mode_items,
+            popover,
+            size_section,
+            size_value,
+            size_list,
+            size_shown: RefCell::default(),
             system,
             mic,
             clock,
@@ -341,6 +437,39 @@ impl RecordingToolbar {
             rec_label,
             hints: RefCell::default(),
         }
+    }
+
+    /// Ukuran area Sekitar Tetikus di daftar mode: pilihan yang sama dengan halaman Video, ukuran yang direkam di
+    /// layar terbesar, dan centang pada pilihan aktif. Tersembunyi untuk mode lain.
+    pub(crate) fn apply_follow(&self, s: &Settings, displays: &[(u32, u32)]) {
+        let follow = s.mode == "mouse";
+        self.size_section.set_visible(follow);
+        if !follow {
+            return;
+        }
+        let display = largest_display(displays);
+        let area = s.follow_area(display);
+        self.size_value
+            .set_label(&format!("{} × {} px", area.0, area.1));
+        let choices = follow_size_choices(s, display);
+        let shown: Vec<(String, String, bool)> = choices
+            .iter()
+            .map(|c| (c.id.clone(), c.label.clone(), c.id == s.follow_preset))
+            .collect();
+        if *self.size_shown.borrow() == shown {
+            return;
+        }
+        while let Some(child) = self.size_list.first_child() {
+            self.size_list.remove(&child);
+        }
+        for (c, (_, _, active)) in choices.iter().zip(&shown) {
+            // "Khusus" tanpa ukuran tersimpan yang sah tidak berguna di sini; "Ukuran khusus…" membuka dialognya.
+            if c.id == "custom" && !c.label.contains('×') {
+                continue;
+            }
+            self.size_list.append(&size_item(c, *active, &self.popover));
+        }
+        *self.size_shown.borrow_mut() = shown;
     }
 
     pub(crate) fn widget(&self) -> &gtk::Box {

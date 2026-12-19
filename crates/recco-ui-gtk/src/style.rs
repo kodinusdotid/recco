@@ -48,6 +48,7 @@ menubutton.recco-mode > button {
 }
 .recco-mode-item { padding: 8px 12px; border-radius: 6px; }
 .recco-mode-item .recco-mode-check { color: var(--accent-color); }
+.recco-size-head { padding: 8px 12px 4px; }
 
 /* Sumber audio: ikon, nama, dan meter level nyata. */
 .recco-chip {
@@ -172,6 +173,9 @@ button.recco-rec.recco-hero { padding: 8px 28px; min-height: 44px; font-size: 1.
   background-color: alpha(var(--accent-bg-color), 0.10);
 }
 .recco-notice image { color: var(--accent-color); }
+.recco-size-hint image { color: var(--accent-color); }
+.recco-size-hint.error image,
+.recco-size-hint.error .subtitle { color: var(--error-color); }
 
 .recco-readiness {
   padding: 16px;

@@ -1,0 +1,131 @@
+# Build rilis Recco: pemeriksaan (make verify), binary rilis, paket .deb, dan checksum SHA-256.
+#
+# - pull request: build dan periksa saja, tanpa artefak.
+# - workflow_dispatch: artefak di halaman run (bagian Artifacts).
+# - tag v*: artefak, lalu .deb dan checksum dilampirkan ke GitHub Release untuk tag itu.
+#
+# Dibangun di kontainer Ubuntu 26.10 (target rilis): crate memakai GTK 4.16 dan libadwaita 1.6, dan Depends di .deb
+# dihitung dpkg-shlibdeps dari pustaka distribusi tempat paket akan dipasang.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build dan paket (amd64)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.10
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      CARGO_TERM_COLOR: always
+      CARGO_FLAGS: --locked
+    steps:
+      # Header clang dari libclang-dev (libclang-common-N-dev) untuk bindgen; tanpa .dev-sysroot,
+      # scripts/dev-env.sh tidak mengubah apa pun dan BINDGEN_EXTRA_CLANG_ARGS tetap kosong.
+      # Plugin GStreamer dipakai uji encode bawaan (make test).
+      - name: Pasang paket sistem
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config ca-certificates curl git file python3 dpkg-dev desktop-file-utils \
+            libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev libclang-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly \
+            gstreamer1.0-libav gstreamer1.0-pipewire
+
+      - uses: actions/checkout@v4
+
+      - name: Tandai repo aman untuk git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tag sama dengan versi Cargo
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(cargo pkgid -p recco-linux | sed 's/.*[#@]//')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME tidak sama dengan versi Cargo $version"
+            exit 1
+          fi
+
+      - name: Periksa (fmt, check, clippy, uji, batas crate)
+        run: make verify
+
+      - name: Build rilis dan paket .deb
+        run: make build:release
+
+      - name: Tampilkan paket
+        run: |
+          dpkg-deb --info dist/release/recco_*_amd64.deb
+          dpkg-deb --contents dist/release/recco_*_amd64.deb
+          cat dist/release/build-info.txt
+
+      - name: Unggah .deb
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-linux-amd64-deb
+          path: dist/release/recco_*_amd64.deb
+          if-no-files-found: error
+
+      - name: Unggah binary
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-linux-amd64-binary
+          path: |
+            dist/release/recco
+            dist/release/build-info.txt
+          if-no-files-found: error
+
+      - name: Unggah checksum
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-linux-amd64-checksums
+          path: |
+            dist/release/SHA256SUMS
+            dist/release/recco_*_amd64.deb.sha256
+          if-no-files-found: error
+
+  release:
+    name: Lampirkan ke GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: recco-linux-amd64-*
+          merge-multiple: true
+          path: dist
+
+      - name: Periksa checksum sebelum diterbitkan
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/recco_*_amd64.deb
+            dist/recco_*_amd64.deb.sha256
+            dist/SHA256SUMS
+          fail_on_unmatched_files: true

@@ -19,16 +19,19 @@ RUN_ARGS      ?=
 # Folder keluaran cargo untuk sebuah profil (profil `dev` memakai target/debug).
 profile_dir = $(if $(filter dev,$(1)),debug,$(1))
 TARGET_DIR  ?= target
+DIST_DIR    ?= dist/release
 ENV         := source scripts/dev-env.sh &&
 
-.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release run run-release \
+.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release run run-release \
         verify boundaries audit deps system-test install-desktop uninstall-desktop sysroot clean
 
 ##@ Development
 help: ## Tampilkan daftar target
-	@awk 'BEGIN {FS = ":.*## "} \
-		/^##@/ {printf "\n%s\n", substr($$0, 5)} \
-		/^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk '/^##@/ {printf "\n%s\n", substr($$0, 5)} \
+		/^[a-zA-Z_][a-zA-Z_\\:-]*:.*## / { \
+			i = index($$0, " ## "); name = substr($$0, 1, i - 1); \
+			gsub(/\\:/, "\001", name); sub(/:.*/, "", name); gsub(/\001/, ":", name); \
+			printf "  %-18s %s\n", name, substr($$0, i + 4)}' $(MAKEFILE_LIST)
 	@echo
 
 check: ## cargo check untuk semua crate dan target
@@ -57,8 +60,12 @@ test-pipewire: ## Uji di PipeWire nyata: audio (sink virtual sementara) dan Seki
 build: ## Build pengembangan (BUILD_PROFILE=dev)
 	$(ENV) $(CARGO) build -p $(PACKAGE) --profile $(BUILD_PROFILE) $(CARGO_FLAGS)
 
-build-release: ## Build rilis yang dioptimalkan
+build-release: ## Build rilis yang dioptimalkan (binary saja)
 	$(ENV) $(CARGO) build -p $(PACKAGE) --release $(CARGO_FLAGS)
+
+build\:release: ## Build rilis + paket .deb, checksum SHA-256, dan pemeriksaan paket di dist/release
+	$(ENV) $(CARGO) build -p $(PACKAGE) --release --locked $(CARGO_FLAGS)
+	bash scripts/package-deb.sh $(TARGET_DIR)/release/$(APP_NAME) $(DIST_DIR)
 
 run: build ## Build lalu jalankan Recco
 	$(ENV) $(TARGET_DIR)/$(call profile_dir,$(BUILD_PROFILE))/$(APP_NAME) $(RUN_ARGS)
@@ -98,8 +105,8 @@ deps: ## Tampilkan dependensi sistem dan alat yang dibutuhkan
 	@echo "Alat opsional: cargo-audit (make audit), python3 (make verify), desktop-file-utils (make install-desktop)"
 
 ##@ Packaging
-# Belum ada paket (AppImage/Flatpak/deb dijadwalkan di Phase 4). Target di bawah hanya integrasi desktop
-# untuk build pengembangan.
+# Paket .deb: `make build:release` (lihat scripts/package-deb.sh). Target di bawah hanya integrasi desktop untuk
+# build pengembangan.
 install-desktop: build ## Pasang id.kodinus.recco.desktop ke ~/.local/share/applications (build dev)
 	bash scripts/install-desktop-entry.sh
 

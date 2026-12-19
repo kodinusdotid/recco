@@ -1485,6 +1485,19 @@ mod tests {
         assert_eq!(follow_out((1920, 1080), Some((1280, 1024))), (1280, 720));
         assert_eq!(follow_out((1001, 601), None), (1000, 600));
         assert_eq!(follow_out((1280, 720), Some((0, 0))), (1280, 720));
+        // Ukuran khusus apa pun yang muat dipakai apa adanya di layar mana pun yang dipilih.
+        for display in [(1920, 1080), (2560, 1440), (3840, 2160)] {
+            for size in [(500, 300), (902, 506), (1732, 974), (1600, 900)] {
+                assert_eq!(
+                    follow_out(size, Some(display)),
+                    size,
+                    "{size:?} di {display:?}"
+                );
+            }
+        }
+        // Layar yang dipilih lebih kecil dari ukuran khusus: diperkecil dengan rasio tetap, tidak dipaskan ke preset.
+        assert_eq!(follow_out((1732, 974), Some((1366, 768))), (1364, 768));
+        assert_eq!(follow_out((1732, 974), Some((1080, 1920))), (1080, 606));
     }
 
     #[test]

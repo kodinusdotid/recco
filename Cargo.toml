@@ -7,7 +7,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
-authors = ["Kodinus Group (PT Kodingin Digital Nusantara)"]
+authors = [
+    "Kodinus Group (PT Kodingin Digital Nusantara) <projects@kodinus.co.id>",
+    "Cak Adi from Kodinus Group <cakadi@kodinus.co.id>",
+]
 publish = false
 
 [workspace.dependencies]

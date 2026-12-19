@@ -283,6 +283,27 @@ fn follow_mouse_on_a_small_monitor_pads_with_black_and_never_stretches() {
 
 #[test]
 #[ignore = "membutuhkan sesi PipeWire; menambah node video uji sementara"]
+fn follow_mouse_records_any_custom_size_and_screenshots_match() {
+    let node = TestNode::new("custom", 1920, 1080, "ball");
+    let dir = tmpdir("custom");
+    // Bukan ukuran preset: lebih kecil, di antara, dan lebih besar dari preset, rasio tidak standar.
+    for size in [(500, 300), (902, 506), (1732, 974), (1920, 1080)] {
+        let req = request(&dir, "mkv", size, 30).unwrap();
+        let (f, shots) = record_shots(
+            &node,
+            req,
+            Duration::from_millis(1000),
+            Duration::from_millis(300),
+        );
+        assert_eq!(shots, vec![size, size], "{size:?}: screenshot");
+        assert_eq!(info(&f).size, size, "{size:?}: video");
+        assert_eq!(last_frame(&f).2, size, "{size:?}: frame");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "membutuhkan sesi PipeWire; menambah node video uji sementara"]
 fn follow_mouse_records_at_60_fps() {
     let node = TestNode::new("60fps", 1920, 1080, "ball");
     let dir = tmpdir("60fps");

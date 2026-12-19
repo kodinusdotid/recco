@@ -370,6 +370,10 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     }
     {
         let t = Rc::clone(&toolbar);
+        ctx.on_settings(move |s| t.apply_follow(s, &crate::displays::sizes()));
+    }
+    {
+        let t = Rc::clone(&toolbar);
         ctx.elapsed.connect(move |d| t.set_elapsed(*d));
     }
     {
@@ -423,6 +427,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
 
     install_actions(&ctx, &nav);
     session::install(&ctx);
+    crate::follow_size::install(&ctx);
 
     // Tema dan pintasan mengikuti pengaturan; pintasan juga mengikuti status portal.
     {

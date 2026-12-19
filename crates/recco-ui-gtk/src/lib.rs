@@ -4,6 +4,7 @@ mod app;
 mod availability;
 mod dialogs;
 mod displays;
+mod follow_size;
 mod icons;
 mod model;
 mod pages;

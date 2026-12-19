@@ -29,6 +29,7 @@ jalankan `source scripts/dev-env.sh` lebih dulu.
 |---|---|
 | `make help` | Daftar semua target |
 | `make build` / `make build-release` | Build pengembangan / rilis (biner `target/debug/recco`, `target/release/recco`) |
+| `make build:release` | Build rilis, paket `.deb`, checksum, dan pemeriksaan paket di `dist/release/` (lihat Rilis di bawah) |
 | `make run` / `make run-release` | Build lalu jalankan Recco |
 | `make verify` | `fmt`, `check`, `clippy -D warnings`, uji otomatis, dan pemeriksaan batas crate |
 | `make test` / `make test-verbose` | Uji otomatis; tidak membuka layar, mikrofon, atau portal |
@@ -39,10 +40,10 @@ jalankan `source scripts/dev-env.sh` lebih dulu.
 | `make clean` | Hapus folder `target` (build berikutnya mulai dari awal) |
 
 Variabel dapat diganti dari baris perintah: `CARGO`, `APP_NAME`, `PACKAGE`, `BUILD_PROFILE` (`dev`/`release`),
-`CARGO_FLAGS`, `RUN_ARGS`, `TARGET_DIR`. Contoh: `make run BUILD_PROFILE=release`.
+`CARGO_FLAGS`, `RUN_ARGS`, `TARGET_DIR`, `DIST_DIR`. Contoh: `make run BUILD_PROFILE=release`.
 
-Belum ada target paket (AppImage, Flatpak, deb): pengemasan dijadwalkan di Phase 4. Cross-compilation belum
-didukung; build hanya diuji untuk host x86_64 Linux.
+Paket `.deb` tersedia lewat `make build:release`; AppImage dan Flatpak belum ada. Cross-compilation belum didukung;
+build hanya diuji untuk host x86_64 Linux (amd64).
 
 ## Format keluaran
 
@@ -82,3 +83,35 @@ Mode ini merekam area berukuran tetap yang mengikuti tetikus di satu monitor (ca
   digerakkan di atas layar diam, compositor tidak mengirim posisi tanpa frame baru (lihat ADR-0003 §8.5).
 - **Pemecahan masalah:** area diam di tengah = belum ada posisi kursor dari sistem; video berpinggiran hitam =
   monitor lebih kecil dari ukuran area (pilih ukuran lebih kecil).
+
+## Rilis dan paket .deb
+
+```sh
+make build:release        # binary rilis, paket .deb, checksum, dan pemeriksaan di dist/release/
+dpkg-deb -I dist/release/recco_*_amd64.deb
+dpkg-deb -c dist/release/recco_*_amd64.deb
+sha256sum -c dist/release/SHA256SUMS
+sudo apt install ./dist/release/recco_*_amd64.deb
+```
+
+Isi `dist/release/`: `recco` (binary rilis, di-strip), `recco_<versi>_amd64.deb`, `recco_<versi>_amd64.deb.sha256`,
+`SHA256SUMS` (paket dan binary), dan `build-info.txt` (versi, commit, rustc, Depends). Versi diambil dari
+`Cargo.toml`. Paket memasang `/usr/bin/recco`, berkas `.desktop`, ikon hicolor, dan `/usr/share/doc/recco/copyright`;
+tidak ada skrip pemasangan dan tidak ada berkas di folder home.
+
+`Depends` pustaka bersama dihitung `dpkg-shlibdeps` dari binary rilis, jadi paket harus dibangun di distribusi
+tujuan (Ubuntu 26.10). Yang tidak terlihat oleh linker ditulis tangan di `scripts/package-deb.sh`:
+
+- Wajib: `gstreamer1.0-pipewire`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, `xdg-desktop-portal`,
+  `xdg-desktop-portal-gnome | xdg-desktop-portal-backend`, `pipewire`.
+- Disarankan (MP4): `gstreamer1.0-plugins-ugly` (x264), `gstreamer1.0-libav` (AAC). Tanpa keduanya Recco merekam
+  WebM/MKV.
+- Opsional: `gstreamer1.0-plugins-bad` (encoder VA-API/NVENC, openh264, x265).
+
+Pemelihara di paket diambil dari `authors` Cargo.toml yang tidak memuat alamat email; isi `DEB_MAINTAINER="Nama
+<email>"` saat build untuk menambahkannya.
+
+GitHub Actions (`.github/workflows/release.yml`) menjalankan `make verify` dan `make build:release` di kontainer
+Ubuntu 26.10. Pull request hanya diperiksa; run manual mengunggah artefak `recco-linux-amd64-deb`,
+`recco-linux-amd64-binary`, dan `recco-linux-amd64-checksums`; tag `v*` (harus sama dengan versi Cargo) juga
+melampirkan `.deb` dan checksum ke GitHub Release.

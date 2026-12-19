@@ -1210,6 +1210,14 @@ pub fn next_state(cur: RecordingState, ev: &RecordingEvent) -> Option<RecordingS
     }
 }
 
+/// "Khusus" beserta ukuran khusus tersimpan, agar terlihat ukuran mana yang kembali saat dipilih.
+fn custom_choice_label(s: &Settings) -> String {
+    match recco_core::follow::normalize_custom(s.follow_width, s.follow_height) {
+        Ok(size) => format!("Khusus, {}", dims(size)),
+        Err(_) => "Khusus".to_owned(),
+    }
+}
+
 /// Pilihan ukuran area Sekitar Tetikus: preset 16:9 yang muat di layar terbesar, seluruh layar, lalu "Ukuran khusus".
 /// Pilihan tersimpan yang tidak lagi muat tetap ditampilkan beserta ukuran yang benar-benar dipakai.
 #[must_use]
@@ -1235,7 +1243,7 @@ pub fn follow_size_choices(s: &Settings, display: Option<(u32, u32)>) -> Vec<Cho
             v.push(Choice::new(id, format!("{} (seluruh layar)", dims(full))));
         }
     }
-    v.push(Choice::new("custom", "Ukuran khusus"));
+    v.push(Choice::new("custom", custom_choice_label(s)));
     keep_current(v, &s.follow_preset, |id| match parse_size(id) {
         Some(size) => match display.map(|d| fit_within(size, d)) {
             Some(fit) if fit != size => {
@@ -1243,7 +1251,7 @@ pub fn follow_size_choices(s: &Settings, display: Option<(u32, u32)>) -> Vec<Cho
             }
             _ => dims(size),
         },
-        None => "Ukuran khusus".to_owned(),
+        None => "Khusus".to_owned(),
     })
 }
 
@@ -1295,8 +1303,20 @@ pub fn check_follow_side(text: &str, side: FollowSide, max: Option<u32>) -> Resu
     Ok(v)
 }
 
-/// Terapkan lebar atau tinggi khusus. Dengan rasio terkunci, sisi lain dihitung dari rasio ukuran khusus sekarang dan
-/// juga harus sah; bila tidak, tidak ada yang diubah dan alasannya dikembalikan.
+/// Lebar dan tinggi yang tampil di kolom isian: ukuran khusus tersimpan bila "Ukuran khusus" dipilih, selain itu ukuran
+/// preset. Mengetik di kolom itu berangkat dari angka yang terlihat.
+#[must_use]
+pub fn follow_fields(s: &Settings) -> (u32, u32) {
+    if s.follow_preset == "custom" {
+        (s.follow_width, s.follow_height)
+    } else {
+        s.follow_size()
+    }
+}
+
+/// Terapkan lebar atau tinggi khusus dan pilih "Ukuran khusus". Sisi lain tetap angka yang terlihat di kolomnya
+/// ([`follow_fields`]); dengan rasio terkunci, sisi lain dihitung dari rasio itu dan juga harus sah. Bila tidak sah,
+/// tidak ada yang diubah dan alasannya dikembalikan.
 pub fn set_follow_side(
     s: &mut Settings,
     side: FollowSide,
@@ -1308,9 +1328,10 @@ pub fn set_follow_side(
         FollowSide::Height => (display.map(|d| d.1), display.map(|d| d.0)),
     };
     let v = check_follow_side(text, side, max_this)?;
+    let (w, h) = follow_fields(s);
     let (this, other) = match side {
-        FollowSide::Width => (s.follow_width, s.follow_height),
-        FollowSide::Height => (s.follow_height, s.follow_width),
+        FollowSide::Width => (w, h),
+        FollowSide::Height => (h, w),
     };
     let other = if s.follow_lock_aspect && this > 0 {
         let o = recco_core::follow::keep_ratio(v, (this, other));
@@ -1331,17 +1352,138 @@ pub fn set_follow_side(
         FollowSide::Width => (s.follow_width, s.follow_height) = (v, other),
         FollowSide::Height => (s.follow_height, s.follow_width) = (v, other),
     }
+    "custom".clone_into(&mut s.follow_preset);
     Ok(())
 }
 
-/// Rasio ukuran khusus yang disederhanakan, mis. "16:9".
+/// Ukuran (lebar, tinggi) dalam piksel.
+pub type Px = (u32, u32);
+
+/// Lebar dan tinggi khusus dari dialog Ukuran khusus: keduanya diperiksa dengan aturan yang sama dengan kolom di halaman
+/// Video ([`check_follow_side`]). Hasilnya ukuran yang dipilih (genap) dan ukuran yang direkam di layar terbesar.
+pub fn check_follow_custom(
+    width: &str,
+    height: &str,
+    display: Option<(u32, u32)>,
+) -> Result<(Px, Px), String> {
+    let (w, h) = check_follow_sides(width, height, display)?;
+    let chosen = recco_core::follow::normalize_custom(w, h)
+        .map_err(|_| "Ukuran di luar batas yang dapat direkam.".to_owned())?;
+    let area = display.map_or(chosen, |d| recco_core::follow::fit_within(chosen, d));
+    Ok((chosen, area))
+}
+
+fn check_follow_sides(
+    width: &str,
+    height: &str,
+    display: Option<(u32, u32)>,
+) -> Result<(u32, u32), String> {
+    Ok((
+        check_follow_side(width, FollowSide::Width, display.map(|d| d.0))?,
+        check_follow_side(height, FollowSide::Height, display.map(|d| d.1))?,
+    ))
+}
+
+/// Terapkan ukuran khusus dari dialog: pilih "Khusus" dengan lebar dan tinggi yang diketik. Bila salah satu tidak sah,
+/// pengaturan tidak diubah sama sekali.
+pub fn apply_follow_custom(
+    s: &mut Settings,
+    width: &str,
+    height: &str,
+    lock_aspect: bool,
+    display: Option<(u32, u32)>,
+) -> Result<(), String> {
+    check_follow_custom(width, height, display)?;
+    (s.follow_width, s.follow_height) = check_follow_sides(width, height, display)?;
+    s.follow_lock_aspect = lock_aspect;
+    "custom".clone_into(&mut s.follow_preset);
+    Ok(())
+}
+
+/// Hasil angka yang sedang diketik, sebelum diterapkan: ukuran area yang akan direkam di `display`, atau alasan
+/// penolakannya. Pengaturan tidak diubah.
+pub fn preview_follow_side(
+    s: &Settings,
+    side: FollowSide,
+    text: &str,
+    display: Option<(u32, u32)>,
+) -> Result<(u32, u32), String> {
+    let mut next = s.clone();
+    set_follow_side(&mut next, side, text, display)?;
+    Ok(next.follow_area(display))
+}
+
+/// Penjelasan ukuran yang benar-benar direkam: pembulatan ke genap, pengecilan agar muat di layar terbesar, dan ukuran
+/// di layar lain yang lebih kecil (layar dipilih di dialog sistem saat rekaman dimulai).
+#[must_use]
+pub fn follow_area_note(s: &Settings, displays: &[(u32, u32)]) -> String {
+    let largest = largest_display(displays);
+    let chosen = s.follow_size();
+    let area = s.follow_area(largest);
+    let mut parts = Vec::new();
+    let typed = (s.follow_width, s.follow_height);
+    if s.follow_preset == "custom" && typed != chosen && typed.0 >= 2 && typed.1 >= 2 {
+        parts.push(format!(
+            "Dibulatkan dari {} ke angka genap karena encoder video membutuhkan sisi genap.",
+            dims(typed)
+        ));
+    }
+    match largest {
+        Some(d) if area != chosen => parts.push(format!(
+            "Diperkecil dari {} agar muat di layar {}. Rasio tetap.",
+            dims(chosen),
+            dims(d)
+        )),
+        _ => {}
+    }
+    let mut others: Vec<String> = Vec::new();
+    for d in displays
+        .iter()
+        .copied()
+        .filter(|d| Some(*d) != largest && d.0 > 0 && d.1 > 0)
+    {
+        let fit = recco_core::follow::fit_within(chosen, d);
+        let line = format!("di layar {} menjadi {}", dims(d), dims(fit));
+        if fit != area && !others.contains(&line) {
+            others.push(line);
+        }
+    }
+    if !others.is_empty() {
+        parts.push(format!(
+            "Bila layar lain dipilih saat mulai merekam, area diperkecil dengan rasio tetap: {}.",
+            others.join(", ")
+        ));
+    }
+    if largest.is_none() {
+        parts.push(
+            "Ukuran layar belum diketahui. Saat merekam, area diperkecil dengan rasio tetap bila lebih besar dari \
+             layar yang dipilih."
+                .to_owned(),
+        );
+    }
+    if parts.is_empty() {
+        "Juga ukuran video dan screenshot selama merekam. Area tidak pernah keluar dari layar."
+            .to_owned()
+    } else {
+        parts.push("Video dan screenshot memakai ukuran yang sama.".to_owned());
+        parts.join(" ")
+    }
+}
+
+/// Rasio ukuran yang disederhanakan, mis. "16:9". Rasio yang tidak sederhana (mis. 1732 × 974 = 866:487) ditulis
+/// sebagai desimal, "1,78:1", agar tetap terbaca.
 #[must_use]
 pub fn ratio_label(w: u32, h: u32) -> String {
     fn gcd(a: u32, b: u32) -> u32 {
         if b == 0 { a } else { gcd(b, a % b) }
     }
     let g = gcd(w, h).max(1);
-    format!("{}:{}", w / g, h / g)
+    let (a, b) = (w / g, h / g);
+    if a <= 32 && b <= 32 {
+        return format!("{a}:{b}");
+    }
+    let r = f64::from(w) / f64::from(h.max(1));
+    format!("{r:.2}:1").replace('.', ",")
 }
 
 /// Ukuran berkas yang mudah dibaca.
@@ -1746,12 +1888,12 @@ mod tests {
         assert_eq!(s.follow_area(Some((1366, 768))), (1364, 768));
         assert_eq!(s.follow_area(None), (1920, 1080));
 
-        // Seluruh layar yang terlalu besar untuk encoder tidak ditawarkan.
+        // Batasnya layar, bukan angka tetap: layar 5K ditawarkan seluruhnya.
         let ids: Vec<String> = follow_size_choices(&settings(), Some((5120, 2880)))
             .into_iter()
             .map(|c| c.id)
             .collect();
-        assert!(!ids.contains(&"5120x2880".to_owned()));
+        assert!(ids.contains(&"5120x2880".to_owned()));
         // Ukuran layar penuh tersimpan dibaca sebagai ukuran biasa.
         s.follow_preset = "1366x768".into();
         assert_eq!(s.follow_size(), (1366, 768));
@@ -1770,7 +1912,8 @@ mod tests {
         assert!(e.contains("1920"), "{e}");
         assert!(check_follow_side("1081", FollowSide::Height, Some(1080)).is_err());
 
-        // Rasio terkunci (bawaan): 1280x720 -> lebar 960 => tinggi 540.
+        // Rasio terkunci: 1280x720 -> lebar 960 => tinggi 540.
+        s.follow_lock_aspect = true;
         set_follow_side(&mut s, FollowSide::Width, "960", d).unwrap();
         assert_eq!((s.follow_width, s.follow_height), (960, 540));
         set_follow_side(&mut s, FollowSide::Height, "1080", d).unwrap();
@@ -1788,6 +1931,215 @@ mod tests {
         assert!(set_follow_side(&mut s, FollowSide::Height, "0", d).is_err());
         assert_eq!(ratio_label(1280, 720), "16:9");
         assert_eq!(ratio_label(1000, 1000), "1:1");
+        assert_eq!(ratio_label(500, 300), "5:3");
+        assert_eq!(ratio_label(1024, 768), "4:3");
+        assert_eq!(ratio_label(1732, 974), "1,78:1");
+        assert_eq!(ratio_label(1366, 768), "1,78:1");
+    }
+
+    fn custom(w: u32, h: u32) -> Settings {
+        let mut s = settings();
+        s.follow_preset = "custom".into();
+        (s.follow_width, s.follow_height) = (w, h);
+        s
+    }
+
+    #[test]
+    fn any_custom_size_inside_the_display_is_used_as_typed() {
+        let d = Some((1920, 1080));
+        // Contoh dari brief, di bawah, di antara, dan di atas preset; rasio tidak standar.
+        for (w, h) in [
+            (500, 300),
+            (900, 500),
+            (1024, 768),
+            (1366, 768),
+            (1600, 900),
+            (1732, 974),
+            (64, 64),
+            (300, 900),
+            (1000, 563),
+            (1900, 1000),
+        ] {
+            let mut s = settings();
+            set_follow_side(&mut s, FollowSide::Width, &w.to_string(), d).unwrap();
+            set_follow_side(&mut s, FollowSide::Height, &h.to_string(), d).unwrap();
+            assert_eq!(s.follow_preset, "custom");
+            assert_eq!(s.follow_size(), (w & !1, h & !1), "{w}x{h}");
+            assert_eq!(
+                s.follow_area(d),
+                (w & !1, h & !1),
+                "{w}x{h}: tidak dipaskan ke preset"
+            );
+        }
+    }
+
+    #[test]
+    fn unlocked_sides_change_independently() {
+        let d = Some((1920, 1080));
+        let mut s = custom(1732, 974);
+        assert!(!s.follow_lock_aspect, "rasio bebas secara bawaan");
+        set_follow_side(&mut s, FollowSide::Width, "500", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (500, 974));
+        set_follow_side(&mut s, FollowSide::Height, "300", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (500, 300));
+        // Nilai ditolak tidak mengubah sisi mana pun.
+        assert!(set_follow_side(&mut s, FollowSide::Width, "12x", d).is_err());
+        assert!(set_follow_side(&mut s, FollowSide::Height, "63", d).is_err());
+        assert_eq!((s.follow_width, s.follow_height), (500, 300));
+    }
+
+    #[test]
+    fn locked_ratio_follows_the_visible_size() {
+        let d = Some((1920, 1080));
+        let mut s = custom(500, 300);
+        s.follow_lock_aspect = true;
+        set_follow_side(&mut s, FollowSide::Width, "1000", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (1000, 600), "5:3 tetap");
+        set_follow_side(&mut s, FollowSide::Height, "900", d).unwrap();
+        assert_eq!((s.follow_width, s.follow_height), (1500, 900));
+        // Dari preset: rasio preset dipakai, lalu jadi ukuran khusus.
+        let mut p = settings();
+        p.follow_lock_aspect = true;
+        set_follow_side(&mut p, FollowSide::Width, "1600", d).unwrap();
+        assert_eq!(
+            (p.follow_preset.as_str(), p.follow_width, p.follow_height),
+            ("custom", 1600, 900)
+        );
+    }
+
+    #[test]
+    fn presets_fill_the_fields_and_custom_size_is_kept() {
+        let d = Some((1920, 1080));
+        let mut s = custom(1732, 974);
+        assert_eq!(follow_fields(&s), (1732, 974));
+        // Memilih preset: kolom menampilkan preset, ukuran khusus tersimpan tidak disentuh.
+        s.follow_preset = "640x360".into();
+        assert_eq!(follow_fields(&s), (640, 360));
+        assert_eq!((s.follow_width, s.follow_height), (1732, 974));
+        let custom_label = follow_size_choices(&s, d)
+            .into_iter()
+            .find(|c| c.id == "custom")
+            .unwrap()
+            .label;
+        assert_eq!(custom_label, "Khusus, 1732 × 974");
+        // Kembali ke ukuran khusus: ukuran lama kembali.
+        s.follow_preset = "custom".into();
+        assert_eq!(s.follow_size(), (1732, 974));
+        // Mengetik saat preset dipilih berangkat dari angka preset yang terlihat.
+        s.follow_preset = "640x360".into();
+        set_follow_side(&mut s, FollowSide::Width, "700", d).unwrap();
+        assert_eq!(
+            (s.follow_preset.as_str(), s.follow_width, s.follow_height),
+            ("custom", 700, 360)
+        );
+    }
+
+    #[test]
+    fn preview_shows_the_result_without_saving() {
+        let d = Some((1920, 1080));
+        let s = custom(1280, 720);
+        assert_eq!(
+            preview_follow_side(&s, FollowSide::Width, "1733", d),
+            Ok((1732, 720))
+        );
+        let e = preview_follow_side(&s, FollowSide::Width, "2000", d).unwrap_err();
+        assert!(e.contains("1920"), "{e}");
+        assert_eq!((s.follow_width, s.follow_height), (1280, 720));
+    }
+
+    #[test]
+    fn display_bounds_follow_the_connected_displays() {
+        for (display, ok, too_wide, too_tall) in [
+            ((1366, 768), (1366, 768), 1367, 769),
+            ((2560, 1440), (2560, 1440), 2561, 1441),
+            ((1080, 1920), (1080, 1920), 1081, 1921),
+            ((5120, 2880), (5120, 2880), 5121, 2881),
+        ] {
+            let d = Some(display);
+            let mut s = custom(640, 360);
+            set_follow_side(&mut s, FollowSide::Width, &ok.0.to_string(), d).unwrap();
+            set_follow_side(&mut s, FollowSide::Height, &ok.1.to_string(), d).unwrap();
+            assert_eq!(s.follow_area(d), ok);
+            assert!(set_follow_side(&mut s, FollowSide::Width, &too_wide.to_string(), d).is_err());
+            assert!(set_follow_side(&mut s, FollowSide::Height, &too_tall.to_string(), d).is_err());
+            assert_eq!(s.follow_size(), ok, "ditolak, bukan diganti preset");
+        }
+    }
+
+    #[test]
+    fn the_note_explains_every_adjustment() {
+        let s = custom(1732, 974);
+        let note = follow_area_note(&s, &[(1920, 1080)]);
+        assert!(note.contains("tidak pernah keluar"), "{note}");
+        // Ganjil: pembulatan dijelaskan.
+        let note = follow_area_note(&custom(1733, 975), &[(1920, 1080)]);
+        assert!(
+            note.contains("1733 × 975") && note.contains("genap"),
+            "{note}"
+        );
+        // Beberapa layar: ukuran di layar yang lebih kecil disebutkan.
+        let note = follow_area_note(&s, &[(2560, 1440), (1366, 768), (1366, 768)]);
+        assert!(note.contains("1366 × 768 menjadi 1364 × 768"), "{note}");
+        assert_eq!(note.matches("1366 × 768 menjadi").count(), 1, "{note}");
+        // Area yang sudah muat di layar kecil tidak disebut.
+        let note = follow_area_note(&custom(500, 300), &[(2560, 1440), (1366, 768)]);
+        assert!(!note.contains("layar lain"), "{note}");
+        // Ukuran tersimpan lebih besar dari layar.
+        let mut big = settings();
+        big.follow_preset = "1920x1080".into();
+        let note = follow_area_note(&big, &[(1366, 768)]);
+        assert!(
+            note.contains("Diperkecil dari 1920 × 1080") && note.contains("1366 × 768"),
+            "{note}"
+        );
+    }
+
+    #[test]
+    fn custom_size_dialog_uses_the_same_rules() {
+        let d = Some((1920, 1080));
+        assert_eq!(
+            check_follow_custom("1733", "975", d),
+            Ok(((1732, 974), (1732, 974)))
+        );
+        assert_eq!(
+            check_follow_custom("500", "300", d),
+            Ok(((500, 300), (500, 300)))
+        );
+        for (w, h) in [
+            ("0", "300"),
+            ("-5", "300"),
+            ("abc", "300"),
+            ("500", ""),
+            ("1921", "300"),
+            ("500", "1081"),
+        ] {
+            assert!(check_follow_custom(w, h, d).is_err(), "{w}x{h}");
+        }
+        // Layar belum diketahui: hanya batas encoder.
+        assert_eq!(
+            check_follow_custom("5000", "3000", None),
+            Ok(((5000, 3000), (5000, 3000)))
+        );
+        let mut s = settings();
+        s.follow_preset = "640x360".into();
+        // Ditolak: tidak ada yang berubah, termasuk preset.
+        assert!(apply_follow_custom(&mut s, "2000", "300", true, d).is_err());
+        assert_eq!(
+            (s.follow_preset.as_str(), s.follow_width, s.follow_height),
+            ("640x360", 1280, 720)
+        );
+        apply_follow_custom(&mut s, "1733", "975", true, d).unwrap();
+        assert_eq!(
+            (s.follow_preset.as_str(), s.follow_width, s.follow_height),
+            ("custom", 1733, 975)
+        );
+        assert!(s.follow_lock_aspect);
+        assert_eq!(s.follow_size(), (1732, 974));
+        // Preset sesudahnya tidak menimpa ukuran khusus.
+        s.follow_preset = "1280x720".into();
+        assert_eq!((s.follow_width, s.follow_height), (1733, 975));
+        let note = follow_area_note(&s, &[]);
+        assert!(note.contains("belum diketahui"), "{note}");
     }
 
     #[test]
@@ -1863,7 +2215,7 @@ mod tests {
         assert!(check_follow_side("-5", FollowSide::Width, None).is_err());
         assert!(check_follow_side("0", FollowSide::Width, None).is_err());
         assert!(check_follow_side("32", FollowSide::Width, None).is_err());
-        assert!(check_follow_side("5000", FollowSide::Width, None).is_err());
+        assert!(check_follow_side("9000", FollowSide::Width, None).is_err());
         assert!(check_follow_side("1.5", FollowSide::Width, None).is_err());
         assert_eq!(check_follow_side(" 800 ", FollowSide::Width, None), Ok(800));
         assert_eq!(mode_from_id("mouse"), Some(SourceKind::FollowMouse));
@@ -2012,7 +2364,7 @@ pub(crate) mod tests_support {
             follow_preset: "1280x720".into(),
             follow_width: 1280,
             follow_height: 720,
-            follow_lock_aspect: true,
+            follow_lock_aspect: false,
             output_dir: String::new(),
             fps: 30,
             encoder: "auto".into(),

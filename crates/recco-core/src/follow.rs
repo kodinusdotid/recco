@@ -27,8 +27,9 @@ pub const DEFAULT_SIZE: FollowSize = FollowSize::Fixed(1280, 720);
 
 /// Sisi terkecil yang diterima untuk ukuran kustom.
 pub const MIN_SIDE: u32 = 64;
-/// Sisi terbesar yang diterima untuk ukuran kustom (batas encoder umum, mis. H.264 level 5.2).
-pub const MAX_SIDE: u32 = 4096;
+/// Sisi terbesar yang diterima untuk ukuran kustom bila ukuran layar belum diketahui: lebar frame maksimum H.264
+/// level 6.2 (8192 × 4320). Bila ukuran layar diketahui, layar itulah batasnya (lihat [`fit_within`]).
+pub const MAX_SIDE: u32 = 8192;
 
 /// Alasan ukuran kustom ditolak.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -380,7 +381,21 @@ mod tests {
     fn custom_sizes_are_validated_and_made_even() {
         assert_eq!(normalize_custom(801, 451), Ok((800, 450)));
         assert_eq!(normalize_custom(63, 400), Err(SizeError::TooSmall));
-        assert_eq!(normalize_custom(5000, 400), Err(SizeError::TooLarge));
+        assert_eq!(normalize_custom(9000, 400), Err(SizeError::TooLarge));
+        // Bukan daftar ukuran yang diizinkan: ukuran apa pun di antara batas diterima apa adanya (genap).
+        for (w, h) in [
+            (500, 300),
+            (900, 500),
+            (1024, 768),
+            (1366, 768),
+            (1600, 900),
+            (1732, 974),
+            (64, 64),
+            (5120, 2880),
+            (8192, 4320),
+        ] {
+            assert_eq!(normalize_custom(w, h), Ok((w, h)));
+        }
     }
 
     #[test]
