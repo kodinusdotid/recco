@@ -1,0 +1,80 @@
+# Recco
+
+Perekam layar untuk desktop Linux, dibuat dengan Rust, GTK 4, dan libadwaita. Target utama: Ubuntu 26.10 dengan
+GNOME di Wayland.
+
+Recco merekam lewat portal berbagi layar sistem (`xdg-desktop-portal`) dan PipeWire, lalu menyandikannya dengan
+GStreamer. Layar atau jendela yang direkam selalu Anda pilih sendiri di dialog GNOME; Recco tidak dapat melihat
+layar tanpa izin itu.
+
+> **Status: dalam pengembangan (0.1.0).** Semua fitur di bawah lulus uji otomatis, tetapi sebagian besar belum
+> diuji manual di layar nyata. Daftar uji manual dan hasilnya ada di
+> [docs/evidence/slice-3/README.md](docs/evidence/slice-3/README.md).
+
+## Fitur
+
+- **Area rekaman:** layar penuh, satu jendela, wilayah yang Anda tandai, dan Sekitar Tetikus (area berukuran
+  tetap yang mengikuti tetikus; belum terverifikasi di GNOME nyata, lihat
+  [ADR-0003](docs/adr/ADR-0003-around-mouse-cursor-source.md)).
+- **Audio:** suara sistem dan mikrofon, masing-masing dapat dinyalakan sendiri, digabung dalam satu trek atau
+  dipisah menjadi dua trek. Mematikan suara sistem di Recco tidak mengganggu audio yang sedang diputar.
+- **Format:** MP4 dan MOV (H.264 + AAC), MKV, WebM (VP9 + Opus). Hanya encoder yang benar-benar berfungsi di
+  komputer Anda yang ditawarkan; encoder perangkat keras dipakai bila terdeteksi.
+- **Selama merekam:** jeda dan lanjutkan, waktu rekam, meter level audio, screenshot.
+- **Pintasan:** F12 mulai/hentikan, Shift+F12 jeda, Ctrl+Shift+S screenshot. Dapat diubah, dan dapat berlaku di
+  luar jendela Recco lewat portal pintasan GNOME.
+- **Nama berkas:** pola tanggal dan waktu atau pola sendiri; berkas lama tidak pernah ditimpa.
+- **Aman bila terputus:** rekaman ditulis ke berkas kerja MKV lebih dulu, jadi rekaman yang terhenti mendadak
+  dapat dipulihkan saat Recco dibuka lagi.
+
+## Memasang dari sumber
+
+Butuh Rust 1.92 atau lebih baru dan paket berikut (daftar lengkap: `make deps`):
+
+```bash
+sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev libclang-dev
+sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good xdg-desktop-portal-gnome
+# opsional, untuk MP4 dan MOV
+sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav
+```
+
+Lalu:
+
+```bash
+git clone https://github.com/kodinusdotid/recco.git
+cd recco
+make run                # build lalu jalankan
+make install-desktop    # opsional: tampilkan Recco di menu aplikasi GNOME
+```
+
+Belum ada paket deb, Flatpak, atau AppImage.
+
+## Pengembangan
+
+| Perintah | Kegunaan |
+|---|---|
+| `make help` | Semua target |
+| `make verify` | Format, check, clippy, uji, dan batas crate |
+| `make test` | Uji otomatis tanpa layar, mikrofon, atau portal |
+| `make test-pipewire` | Uji di PipeWire nyata dengan perangkat virtual sementara |
+| `make build-release` | Build rilis |
+
+Panduan lengkap: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Arsitektur dan keputusan teknis:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) dan [docs/adr/](docs/adr/). Kebutuhan produk: [docs/PRD.md](docs/PRD.md).
+
+## Struktur
+
+| Crate | Isi |
+|---|---|
+| `recco-core` | Logika tanpa GTK: status rekaman, nama berkas, pintasan, area Sekitar Tetikus |
+| `recco-store` | Berkas konfigurasi dan migrasinya |
+| `recco-platform` | Antarmuka platform (perekaman, media, portal) |
+| `recco-platform-linux` | Implementasi Linux: portal, PipeWire, GStreamer |
+| `recco-ui-gtk` | Antarmuka GTK 4 / libadwaita |
+| `recco-linux` | Program `recco` yang menyatukan semuanya |
+
+## Lisensi
+
+Kode Recco: MIT (lihat `Cargo.toml`). Ikon antarmuka: Font Awesome Free, CC BY 4.0
+(lihat [crates/recco-ui-gtk/data/icons/README.md](crates/recco-ui-gtk/data/icons/README.md)).
