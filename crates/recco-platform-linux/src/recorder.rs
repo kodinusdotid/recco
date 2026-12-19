@@ -346,41 +346,55 @@ pub(crate) fn build(
         install_crop(&pad, &vcrop, req.region);
     }
 
-    // Ukuran keluaran ditetapkan sekali, dari frame nyata pertama (setelah crop), bukan dari caps yang diumumkan
-    // lebih dulu: stream jendela dapat mengumumkan buffer yang lebih besar dari jendela. Ditetapkan saat frame
-    // pertama *masuk* `vq`, jadi pasti sebelum frame itu mencapai videoscale (antrean memisahkan thread). Perubahan
-    // berikutnya (jendela diubah ukurannya, resolusi monitor berubah) diskalakan ke ukuran itu dengan bingkai hitam:
-    // tidak diregangkan dan tidak dipotong. (Menahan keluaran `vq` sampai frame pertama tidak dipakai: query
-    // ALLOCATION berseri dari hulu menunggu antrean kosong dan pipeline macet.)
+    // Ukuran keluaran mengikuti setiap pengumuman format (caps) yang masuk `vq` sampai frame pertama lewat, lalu
+    // dikunci. Diperbarui di thread hulu, sebelum caps itu masuk antrean, sehingga saat caps mencapai `vcaps` di
+    // thread hilir ukurannya sudah genap dan dalam batas: encoder tidak pernah menerima ukuran yang tidak valid
+    // (x264 menolak lebar/tinggi ganjil; VP9 menerimanya lalu dikonfigurasi ulang, sehingga masalah ini tersembunyi).
+    // Caps kedua sebelum frame pertama normal: crop dari `VideoCropMeta` baru diketahui dari frame pertama, dan
+    // `videocrop` mengumumkan ukuran ter-crop sebelum frame itu. Setelah dikunci, perubahan ukuran sumber (jendela
+    // diubah ukurannya, resolusi monitor berubah) diskalakan ke ukuran itu dengan bingkai hitam: tidak diregangkan dan
+    // tidak dipotong. (Menahan keluaran `vq` sampai frame pertama tidak dipakai: query ALLOCATION berseri dari hulu
+    // menunggu antrean kosong dan pipeline macet.)
     let max_h = req.max_height;
     if let Some(pad) = vq.static_pad("sink") {
         let vcaps = vcaps.clone();
-        pad.add_probe(gst::PadProbeType::BUFFER, move |pad, _| {
-            if let Some(caps) = pad.current_caps()
-                && let Some(s) = caps.structure(0)
-                && let (Ok(w), Ok(h)) = (s.get::<i32>("width"), s.get::<i32>("height"))
-            {
-                let (tw, th) = target_size(
-                    u32::try_from(w).unwrap_or(2),
-                    u32::try_from(h).unwrap_or(2),
-                    max_h,
-                );
-                let mut caps = base_caps.clone();
-                if let Some(st) = caps.make_mut().structure_mut(0) {
-                    st.set("width", i32::try_from(tw).unwrap_or(2));
-                    st.set("height", i32::try_from(th).unwrap_or(2));
+        // Frame pertama melepas probe: ukuran terkunci.
+        pad.add_probe(
+            gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM,
+            move |_, info| {
+                let caps = match &info.data {
+                    Some(gst::PadProbeData::Buffer(_)) => return gst::PadProbeReturn::Remove,
+                    Some(gst::PadProbeData::Event(ev)) => match ev.view() {
+                        gst::EventView::Caps(c) => c.caps_owned(),
+                        _ => return gst::PadProbeReturn::Ok,
+                    },
+                    _ => return gst::PadProbeReturn::Ok,
+                };
+                if let Some(s) = caps.structure(0)
+                    && let (Ok(w), Ok(h)) = (s.get::<i32>("width"), s.get::<i32>("height"))
+                {
+                    let (tw, th) = target_size(
+                        u32::try_from(w).unwrap_or(2),
+                        u32::try_from(h).unwrap_or(2),
+                        max_h,
+                    );
+                    let mut caps = base_caps.clone();
+                    if let Some(st) = caps.make_mut().structure_mut(0) {
+                        st.set("width", i32::try_from(tw).unwrap_or(2));
+                        st.set("height", i32::try_from(th).unwrap_or(2));
+                    }
+                    tracing::info!(
+                        src_w = w,
+                        src_h = h,
+                        out_w = tw,
+                        out_h = th,
+                        "ukuran keluaran video"
+                    );
+                    vcaps.set_property("caps", &caps);
                 }
-                tracing::info!(
-                    src_w = w,
-                    src_h = h,
-                    out_w = tw,
-                    out_h = th,
-                    "ukuran keluaran video"
-                );
-                vcaps.set_property("caps", &caps);
-            }
-            gst::PadProbeReturn::Remove
-        });
+                gst::PadProbeReturn::Ok
+            },
+        );
     }
     if let Some(pad) = vq.static_pad("sink") {
         install_pause_gate(&pad, Arc::clone(gate));

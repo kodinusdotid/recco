@@ -1241,7 +1241,7 @@ mod tests {
         assert!(c.recording.is_available() && c.pause.is_available());
         assert!(c.system_audio.is_available() && c.microphone.is_available());
         let sel = sel.unwrap();
-        assert_eq!(selection_summary(&sel), "VP9 + Opus → Matroska (MKV)");
+        assert_eq!(selection_summary(&sel), "VP9 + Opus → WebM");
         assert!(sel.notice.is_some(), "fallback Auto harus terlihat");
 
         // Pilihan eksplisit yang tidak mungkin: rekam nonaktif dengan alasan, tidak diganti diam-diam.

@@ -18,7 +18,7 @@ fd portal); sumber audio `pipewiresrc` diuji terhadap PipeWire nyata (bagian B d
 | Dua sumber audio dicampur; level dilaporkan per sumber | `two_audio_sources_are_mixed_and_report_levels` | lulus |
 | Pratinjau ≤ 5 fps, ≤ 480 px, tidak menahan rekaman | `preview_frames_are_delivered_while_recording` | lulus |
 | Salinan berkas kerja di tengah rekaman (= keadaan setelah SIGKILL) dapat dipulihkan | `snapshot_of_working_file_mid_recording_is_recoverable` | lulus |
-| Setiap kontainer yang ditawarkan menghasilkan berkas valid; MP4 tidak ditawarkan tanpa H.264/H.265 | `every_offered_container_…` | lulus (MKV, WebM; MP4 ditolak resolver) |
+| Setiap kontainer yang ditawarkan menghasilkan berkas valid; MP4 tidak ditawarkan tanpa H.264/H.265 | `every_offered_container_…` | lulus (MP4, MKV, WebM setelah plugin H.264/AAC dipasang) |
 | Hitung mundur diumumkan, tidak terekam, dapat dibatalkan tanpa berkas | `countdown_is_announced_not_recorded_and_cancellable` | lulus |
 | STOP sebelum frame pertama tidak meninggalkan berkas kerja | `stop_before_any_frame_leaves_no_file` | lulus |
 | Inventaris hanya memuat encoder yang benar-benar meng-encode | `inventory_only_lists_encoders_that_actually_encode` | lulus |
@@ -41,6 +41,33 @@ Perbaikan: `MediaPlatform::durations` membaca durasi semua berkas sekaligus di p
 `RECCO_MEDIA_PROBE=durations`, jalur lewat stdin dipisah NUL), dengan cadangan di proses bila anak gagal. Sesudah:
 132,1–132,7 MB dengan 5 rekaman, 25/25 tiga kali. Mode anak pada biner nyata mengembalikan durasi kelima rekaman
 (8,9 s, 18,2 s, 14,2 s, 14,8 s, 17,9 s) dan "tidak diketahui" untuk berkas yang tidak ada.
+
+## MP4 (H.264 + AAC)
+
+Pemilik memasang `gstreamer1.0-plugins-ugly` (`x264enc`) dan `gstreamer1.0-libav` (`avenc_aac`) 1.28.7 pada
+2026-12-19. Probe kini menawarkan `x264enc`, `vp9enc`, `vp8enc` / `avenc_aac`, `opusenc`, `vorbisenc` / MP4, MKV,
+WebM; Auto = H.264 + AAC dalam MP4 tanpa pemberitahuan. `h264parse` (plugins-bad) tidak terpasang dan tidak
+diperlukan: `mp4mux` menerima keluaran `x264enc`/`matroskademux` langsung (diuji). Tidak ada encoder H.264 perangkat
+keras (VA) di host ini; hanya `x264enc` perangkat lunak yang diuji.
+
+| Perilaku | Uji (`mp4_tests.rs`) | Hasil terukur |
+|---|---|---|
+| Auto = MP4; berkas `.mp4` adalah MP4 ISO (`video/quicktime, variant=iso`), video H.264 profil **High** (bukan 4:4:4), audio AAC (`mpegversion=4`); seluruh frame dan audio terdekode tanpa galat | `mp4_is_h264_aac_in_iso_mp4_…` | lulus |
+| Keselarasan trek setelah 2 s + jeda 1 s + 2 s: awal dan akhir audio/video berselisih < 0,1 / 0,15 s; durasi tanpa waktu jeda | `audio_and_video_tracks_stay_aligned_…` | MP4: akhir 4,066 / 4,070 s; WebM: 4,066 / 4,029 s; MKV: 4,066 / 4,049 s; semua mulai 0,000–0,001 s |
+| Rekaman MP4 terputus (salinan berkas kerja = keadaan setelah SIGKILL) dikenali dan dipulihkan menjadi MP4 valid tanpa pemberitahuan fallback | `interrupted_mp4_recording_is_recovered_as_mp4` | lulus |
+| MP4 eksplisit tanpa H.264 atau AAC ditolak dengan alasan dan paket yang perlu dipasang; Auto beralih ke **WebM** (bukan MKV) dengan pemberitahuan | `recco-platform` `explicit_mp4_explains_…`, `auto_falls_back_to_webm_…` | lulus |
+
+Keselarasan trek bukan uji sinkronisasi bibir: sumber sintetis tidak punya penanda bersama. Sinkronisasi pada isi
+nyata tetap M3.
+
+Temuan: dengan `x264enc`, uji ukuran ganjil gagal (`width not divisible by 2 (1001x751)`). Encoder menerima caps
+ukuran mentah sebelum ukuran keluaran ditetapkan pada frame pertama; VP9 menerimanya lalu dikonfigurasi ulang
+sehingga masalahnya tersembunyi. Perbaikan: ukuran keluaran mengikuti setiap caps yang masuk antrean video sampai
+frame pertama lewat, lalu dikunci. Uji ukuran jendela kini dijalankan untuk **setiap** encoder yang tersedia
+(x264, VP9, VP8) dan lulus.
+
+Perubahan perilaku atas arahan pemilik: urutan Auto menjadi MP4 → WebM → MKV (PRD §12.7 semula MP4 → MKV). Dengan
+VP9 tersedia, Auto tanpa H.264 menghasilkan WebM.
 
 ## A. Dimensi rekaman jendela (sintetis; portal nyata: M2)
 
@@ -172,8 +199,9 @@ diketahui apakah ukuran itu sama dengan jendela yang direkam dan apakah dibuat s
 - **Wilayah (REC-04):** lihat bagian C; diimplementasikan di atas rekaman monitor, belum diverifikasi pemilik.
 - **Encoder perangkat keras:** tidak ada plugin VA/NVENC di host ini, sehingga tidak ada yang ditawarkan. Jalur
   probe untuk `va*`/`nv*` sudah ada, tetapi belum diverifikasi pada perangkat keras nyata.
-- **H.264/AAC/MP4:** tidak tersedia di host ini (encoder tidak terpasang, tidak dibundel sesuai matriks lisensi).
-  Jalur MP4 (remux `mp4mux`) diuji mekanismenya, tetapi belum dengan H.264 nyata.
+- **H.264/AAC/MP4:** bergantung pada paket sistem (`gstreamer1.0-plugins-ugly`, `gstreamer1.0-libav`), tidak
+  dibundel sesuai matriks lisensi. Diuji dengan `x264enc` + `avenc_aac`; `openh264enc`, `fdkaacenc`, `voaacenc` dan
+  encoder H.264 perangkat keras belum diuji.
 - **Pintasan global (REC-12):** hanya di dalam jendela; portal GlobalShortcuts belum diintegrasikan.
 - **Level audio:** hanya selama merekam; tidak ada pemantauan mikrofon saat diam (privasi).
 - **Webcam overlay:** dievaluasi, tidak diimplementasikan. `v4l2src` + `compositor` tersedia; overlay di pipeline

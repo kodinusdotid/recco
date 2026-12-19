@@ -318,8 +318,10 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
     };
 
     let containers: Vec<Container> = if p.container == AUTO {
-        // MP4 lebih dulu (default produk), lalu MKV (fallback universal), lalu WebM.
-        [Container::Mp4, Container::Mkv, Container::WebM]
+        // MP4 lebih dulu (default produk), lalu WebM (VP9/VP8 + Opus/Vorbis, tanpa paket tambahan), lalu MKV
+        // (menampung kombinasi lain, mis. H.264 tanpa encoder AAC). Urutan WebM sebelum MKV adalah arahan pemilik
+        // produk (2026-12-19; PRD §12.7 semula menyebut MKV).
+        [Container::Mp4, Container::WebM, Container::Mkv]
             .into_iter()
             .filter(|c| inv.containers.contains(c))
             .collect()
@@ -338,11 +340,11 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         return Err("Tidak ada muxer yang tersedia.".into());
     }
 
-    // Untuk tiap encoder video sesuai urutan, cari container + audio pertama yang kompatibel.
+    // Container lebih dulu (urutan format di atas), lalu encoder video dan audio sesuai peringkat.
     let mut first_err = None;
     videos.dedup_by(|a, b| a.id == b.id);
-    for v in &videos {
-        for c in &containers {
+    for c in &containers {
+        for v in &videos {
             for a in &audios {
                 match container_supports(*c, v.codec, a.map(|a| a.codec)) {
                     Ok(()) => {
@@ -361,7 +363,36 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
             }
         }
     }
+    if containers == [Container::Mp4] {
+        return Err(mp4_unavailable(inv, p));
+    }
     Err(first_err.unwrap_or_else(|| "Kombinasi encoder dan container tidak didukung.".into()))
+}
+
+/// Alasan MP4 (dipilih eksplisit) tidak dapat dipakai, dengan langkah yang dapat diambil pengguna.
+fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>) -> String {
+    let h264 = inv
+        .video_encoders
+        .iter()
+        .any(|e| matches!(e.codec, VideoCodec::H264 | VideoCodec::H265));
+    let aac = inv
+        .audio_encoders
+        .iter()
+        .any(|e| e.codec == AudioCodec::Aac);
+    match (h264, aac || !p.audio) {
+        (false, false) => "MP4 belum bisa dipakai karena komputer ini belum punya encoder video H.264 dan \
+             audio AAC. Pilih WebM, atau pasang paket gstreamer1.0-plugins-ugly dan gstreamer1.0-libav."
+            .into(),
+        (false, true) => "MP4 belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih \
+             WebM, atau pasang paket gstreamer1.0-plugins-ugly."
+            .into(),
+        (true, false) => "MP4 dengan suara belum bisa dipakai karena komputer ini belum punya encoder audio AAC. \
+             Pilih WebM, matikan audio, atau pasang paket gstreamer1.0-libav."
+            .into(),
+        (true, true) => "Pilihan encoder saat ini tidak dapat disimpan sebagai MP4. Pilih encoder video \
+             Otomatis atau H.264."
+            .into(),
+    }
 }
 
 fn with_notice(mut s: Selection, p: &Preferences<'_>) -> Selection {
@@ -369,15 +400,9 @@ fn with_notice(mut s: Selection, p: &Preferences<'_>) -> Selection {
         && s.container == Container::Mp4
         && s.audio.as_ref().is_none_or(|a| a.codec == AudioCodec::Aac);
     if p.container == AUTO && p.video_encoder == AUTO && !default_path {
-        let audio = s
-            .audio
-            .as_ref()
-            .map_or(String::new(), |a| format!(" + {}", a.codec.label()));
         s.notice = Some(format!(
-            "MP4 dengan H.264{} tidak tersedia pada sistem ini; Auto memakai {}{} dalam {}.",
-            if p.audio { " + AAC" } else { "" },
-            s.video.codec.label(),
-            audio,
+            "MP4 belum tersedia di komputer ini, jadi rekaman disimpan sebagai {}. Untuk MP4, pasang paket \
+             gstreamer1.0-plugins-ugly dan gstreamer1.0-libav.",
             s.container.label()
         ));
     }
@@ -612,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn auto_falls_back_to_mkv_with_visible_notice_on_this_kind_of_machine() {
+    fn auto_falls_back_to_webm_with_visible_notice_on_this_kind_of_machine() {
         let i = inv(
             vec![
                 v("vp8enc", VideoCodec::Vp8, false),
@@ -626,8 +651,40 @@ mod tests {
         let s = resolve(&i, &auto(true)).unwrap();
         assert_eq!(s.video.id, "vp9enc");
         assert_eq!(s.audio.unwrap().id, "opusenc");
-        assert_eq!(s.container, Container::Mkv);
-        assert!(s.notice.unwrap().contains("tidak tersedia"));
+        assert_eq!(s.container, Container::WebM);
+        let notice = s.notice.unwrap();
+        assert!(
+            notice.contains("WebM") && notice.contains("gstreamer1.0-plugins-ugly"),
+            "{notice}"
+        );
+    }
+
+    #[test]
+    fn explicit_mp4_explains_which_package_is_missing() {
+        let mut p = auto(true);
+        p.container = "mp4";
+        // H.264 ada, AAC tidak.
+        let i = inv(
+            vec![
+                v("x264enc", VideoCodec::H264, false),
+                v("vp9enc", VideoCodec::Vp9, false),
+            ],
+            vec![a("opusenc", AudioCodec::Opus)],
+        );
+        let why = resolve(&i, &p).unwrap_err();
+        assert!(
+            why.contains("AAC") && why.contains("gstreamer1.0-libav"),
+            "{why}"
+        );
+        // Tanpa audio, MP4 H.264 bisa.
+        p.audio = false;
+        assert_eq!(resolve(&i, &p).unwrap().container, Container::Mp4);
+        // Auto dengan VP9 tersedia memilih WebM, bukan H.264 dalam MKV.
+        let s = resolve(&i, &auto(true)).unwrap();
+        assert_eq!(
+            (s.video.codec, s.container),
+            (VideoCodec::Vp9, Container::WebM)
+        );
     }
 
     #[test]
@@ -656,7 +713,8 @@ mod tests {
         );
         let mut p = auto(true);
         p.container = "mp4";
-        assert!(resolve(&i, &p).unwrap_err().contains("MP4"));
+        let why = resolve(&i, &p).unwrap_err();
+        assert!(why.contains("H.264") && why.contains("Pilih WebM"), "{why}");
         let mut p = auto(true);
         p.video_encoder = "x264enc";
         assert!(resolve(&i, &p).unwrap_err().contains("x264enc"));

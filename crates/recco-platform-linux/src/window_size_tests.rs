@@ -80,21 +80,38 @@ fn px(frame: &[u8], w: u32, x: u32, y: u32) -> u8 {
     frame[usize::try_from((y * w + x) * 4).unwrap()]
 }
 
+/// Encoder video yang benar-benar tersedia di host ini (uji ukuran dijalankan untuk masing-masing: x264 menolak
+/// dimensi ganjil, VP9 tidak, jadi satu encoder saja dapat menyembunyikan kesalahan negosiasi).
+fn encoders() -> Vec<String> {
+    gst::init().unwrap();
+    let ids: Vec<String> = crate::discovery::inventory()
+        .video_encoders
+        .into_iter()
+        .map(|e| e.id)
+        .collect();
+    assert!(!ids.is_empty(), "tidak ada encoder video");
+    ids
+}
+
 fn record_with_resize(
+    encoder: &str,
     tag: &str,
     first: (i32, i32),
     second: (i32, i32),
     max_h: Option<u32>,
 ) -> std::path::PathBuf {
     gst::init().unwrap();
-    let dir = std::env::temp_dir().join(format!("recco-resize-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "recco-resize-{tag}-{encoder}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let inv = crate::discovery::inventory();
     let sel = resolve(
         &inv,
         &Preferences {
-            video_encoder: "auto",
+            video_encoder: encoder,
             audio_encoder: "auto",
             container: "mkv",
             audio: false,
@@ -145,48 +162,58 @@ fn record_with_resize(
 #[test]
 fn window_resize_keeps_initial_size_and_letterboxes_without_stretch() {
     // 640x480 (4:3) lalu jendela dilebarkan ke 800x300 (8:3).
-    let f = record_with_resize("wide", (640, 480), (800, 300), None);
-    let (sizes, last, n) = decode(&f);
-    assert_eq!(
-        sizes,
-        [(640, 480)],
-        "dimensi berkas = ukuran jendela awal, tidak berubah"
-    );
-    assert!(n >= 60, "frame setelah resize tetap ada ({n})");
-    // 800x300 -> 640x240 di tengah: bar hitam 120 px atas dan bawah, tanpa bar samping.
-    assert!(px(&last, 640, 320, 20) < 40, "bar atas hitam");
-    assert!(px(&last, 640, 320, 460) < 40, "bar bawah hitam");
-    assert!(px(&last, 640, 320, 240) > 200, "isi di tengah");
-    assert!(
-        px(&last, 640, 4, 240) > 200,
-        "tidak ada bar samping: lebar penuh dipakai (tidak terpotong)"
-    );
-    let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    for enc in encoders() {
+        let f = record_with_resize(&enc, "wide", (640, 480), (800, 300), None);
+        let (sizes, last, n) = decode(&f);
+        assert_eq!(
+            sizes,
+            [(640, 480)],
+            "{enc}: dimensi berkas = ukuran jendela awal, tidak berubah"
+        );
+        assert!(n >= 60, "frame setelah resize tetap ada ({n})");
+        // 800x300 -> 640x240 di tengah: bar hitam 120 px atas dan bawah, tanpa bar samping.
+        assert!(px(&last, 640, 320, 20) < 40, "bar atas hitam");
+        assert!(px(&last, 640, 320, 460) < 40, "bar bawah hitam");
+        assert!(px(&last, 640, 320, 240) > 200, "isi di tengah");
+        assert!(
+            px(&last, 640, 4, 240) > 200,
+            "{enc}: tidak ada bar samping: lebar penuh dipakai (tidak terpotong)"
+        );
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    }
 }
 
 #[test]
 fn window_growing_is_scaled_down_not_cropped() {
     // Jendela membesar dua kali lipat dengan rasio sama: diperkecil utuh, tanpa bar dan tanpa potongan.
-    let f = record_with_resize("grow", (400, 300), (800, 600), None);
-    let (sizes, last, _) = decode(&f);
-    assert_eq!(sizes, [(400, 300)]);
-    for (x, y) in [(2, 2), (397, 2), (2, 297), (397, 297), (200, 150)] {
-        assert!(
-            px(&last, 400, x, y) > 200,
-            "({x},{y}) harus isi, bukan bar/potongan"
-        );
+    for enc in encoders() {
+        let f = record_with_resize(&enc, "grow", (400, 300), (800, 600), None);
+        let (sizes, last, _) = decode(&f);
+        assert_eq!(sizes, [(400, 300)], "{enc}");
+        for (x, y) in [(2, 2), (397, 2), (2, 297), (397, 297), (200, 150)] {
+            assert!(
+                px(&last, 400, x, y) > 200,
+                "{enc}: ({x},{y}) harus isi, bukan bar/potongan"
+            );
+        }
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
     }
-    let _ = std::fs::remove_dir_all(f.parent().unwrap());
 }
 
 #[test]
 fn odd_window_size_is_rounded_to_even_and_scale_limit_applies() {
-    let f = record_with_resize("odd", (1001, 751), (1001, 751), None);
-    assert_eq!(decode(&f).0, [(1000, 750)], "4:2:0 butuh dimensi genap");
-    let _ = std::fs::remove_dir_all(f.parent().unwrap());
-    let f = record_with_resize("limit", (1920, 1080), (1920, 1080), Some(720));
-    assert_eq!(decode(&f).0, [(1280, 720)]);
-    let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    for enc in encoders() {
+        let f = record_with_resize(&enc, "odd", (1001, 751), (1001, 751), None);
+        assert_eq!(
+            decode(&f).0,
+            [(1000, 750)],
+            "{enc}: 4:2:0 butuh dimensi genap"
+        );
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+        let f = record_with_resize(&enc, "limit", (1920, 1080), (1920, 1080), Some(720));
+        assert_eq!(decode(&f).0, [(1280, 720)], "{enc}");
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    }
 }
 
 /// Apakah pipeline menghormati `VideoCropMeta` (dipakai PipeWire/Mutter untuk stream jendela yang buffernya lebih
