@@ -185,7 +185,9 @@ impl Ctx {
                 }
                 Err(_) => {
                     tracing::error!("pemeriksaan media berakhir dengan panic");
-                    ctx.toast("Kemampuan media tidak dapat diperiksa.");
+                    ctx.toast(
+                        "Format dan perangkat tidak dapat diperiksa. Coba Cari ulang perangkat di halaman Audio.",
+                    );
                 }
             }
             ctx.refresh();
@@ -212,7 +214,7 @@ impl Ctx {
     /// Simpan pengaturan di thread pekerja; UI diperbarui hanya bila penyimpanan berhasil.
     pub(crate) fn save_settings(self: &Rc<Self>, new: Settings, ok_msg: &'static str) {
         if self.saving.replace(true) {
-            self.toast("Penyimpanan sebelumnya belum selesai; coba lagi sebentar.");
+            self.toast("Pengaturan sebelumnya masih disimpan. Coba lagi sebentar lagi.");
             // Kembalikan kontrol ke nilai tersimpan.
             self.refresh();
             return;
@@ -233,11 +235,11 @@ impl Ctx {
                 }
                 Ok(Err(e)) => {
                     tracing::warn!(error = %e, "pengaturan gagal disimpan");
-                    ctx.toast(&format!("Pengaturan gagal disimpan: {e}"));
+                    ctx.toast("Pengaturan tidak dapat disimpan. Coba lagi.");
                 }
                 Err(_) => {
                     tracing::error!("thread penyimpanan pengaturan berakhir dengan panic");
-                    ctx.toast("Pengaturan gagal disimpan (kesalahan internal).");
+                    ctx.toast("Pengaturan tidak dapat disimpan. Coba lagi.");
                 }
             }
             // Berhasil: nilai baru; gagal: kontrol kembali ke nilai tersimpan.
@@ -420,7 +422,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         .build();
 
     let menu = gio::Menu::new();
-    menu.append(Some("Diagnostik lingkungan"), Some("app.diagnostics"));
+    menu.append(Some("Informasi sistem"), Some("app.diagnostics"));
     menu.append(Some("Tentang Recco"), Some("app.about"));
     menu.append(Some("Keluar"), Some("app.quit"));
     let menu_btn = gtk::MenuButton::builder()
@@ -586,7 +588,7 @@ fn add_breakpoints(
 }
 
 /// Laporan diagnostik lengkap: data composition root + versi toolkit yang berjalan.
-pub(crate) fn full_report(init: &UiInit) -> DiagnosticsReport {
+fn full_report(init: &UiInit) -> DiagnosticsReport {
     let mut r = init.diagnostics.clone();
     r.value(
         "Toolkit",
@@ -716,7 +718,7 @@ pub(crate) fn show_diagnostics(app: &adw::Application, init: &Rc<UiInit>) {
     toolbar.set_content(Some(&scroll));
 
     let dialog = adw::Dialog::builder()
-        .title("Diagnostik lingkungan")
+        .title("Informasi sistem")
         .content_width(520)
         .content_height(480)
         .child(&toolbar)
@@ -732,7 +734,7 @@ pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
         .version(init.version.as_str())
         .copyright("© 2026 Kodinus Group (PT Kodingin Digital Nusantara)")
         .license_type(gtk::License::MitX11)
-        .comments("Perekam layar untuk Ubuntu (GNOME, Wayland).")
+        .comments("Perekam layar untuk desktop GNOME di Ubuntu.")
         .build();
     dialog.add_legal_section(
         "Ikon: Font Awesome Free 7.3.1",

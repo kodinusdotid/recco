@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use recco_core::{RecordingState, UiState};
 use recco_platform::media::{
-    AudioDevice, Container, MediaInventory, Preferences, RecordingEvent, Selection, resolve,
+    AudioDevice, Container, MediaInventory, Preferences, RecordingEvent, Selection, SourceKind,
+    resolve,
 };
 
 use crate::availability::record_availability;
@@ -78,9 +79,9 @@ impl Default for Capabilities {
     }
 }
 
-const PROBING: &str = "Memeriksa kemampuan media…";
+const PROBING: &str = "Memeriksa format dan perangkat…";
 /// Wilayah dibangun di atas rekaman monitor; tidak tersedia bila rekaman tidak tersedia.
-pub const REGION_UNAVAILABLE: &str = "Perekaman wilayah memerlukan perekaman layar.";
+pub const REGION_UNAVAILABLE: &str = "Rekam wilayah baru tersedia bila rekam layar dapat dipakai.";
 
 /// Preferensi encoder dari pengaturan; `audio` = ada sumber audio yang benar-benar akan direkam.
 #[must_use]
@@ -134,7 +135,7 @@ pub fn derive_capabilities(
     let pause = if recording.is_available() {
         Capability::Available
     } else {
-        Capability::unavailable("Perekaman belum dapat dimulai.")
+        Capability::unavailable("Tersedia setelah rekaman dapat dimulai.")
     };
     let region = if recording.is_available() {
         Capability::Available
@@ -154,19 +155,26 @@ pub fn derive_capabilities(
     )
 }
 
-/// Ringkasan kombinasi, mis. "VP9 + Opus → Matroska (MKV)".
+/// Nama area rekaman untuk mode rekam.
 #[must_use]
-pub fn selection_summary(sel: &Selection) -> String {
-    let audio = sel
-        .audio
-        .as_ref()
-        .map_or(String::new(), |a| format!(" + {}", a.codec.label()));
-    format!(
-        "{}{} → {}",
-        sel.video.codec.label(),
-        audio,
-        sel.container.label()
-    )
+pub fn mode_label(mode: SourceKind) -> &'static str {
+    match mode {
+        SourceKind::Monitor => "Layar penuh",
+        SourceKind::Window => "Jendela",
+        SourceKind::Region => "Wilayah layar",
+    }
+}
+
+/// Ringkasan rekaman yang akan dibuat dalam bahasa pengguna, mis. "Layar penuh · MP4 · 30 fps". Format hanya
+/// disebut bila dapat dipenuhi.
+#[must_use]
+pub fn recording_summary(mode: SourceKind, sel: Option<&Selection>, s: &Settings) -> String {
+    let mut parts = vec![mode_label(mode).to_owned()];
+    if let Some(sel) = sel {
+        parts.push(sel.container.label().to_owned());
+    }
+    parts.push(format!("{} fps", s.fps));
+    parts.join(" · ")
 }
 
 /// Nilai konfigurasi yang ditampilkan UI. Dipetakan dari/ke `Config` oleh composition root (UI tidak bergantung pada store).
@@ -274,18 +282,18 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
         S::Error => (
             PrimaryAction::Record,
             false,
-            Some("Rekaman terakhir gagal; tinjau pesan kesalahan terlebih dahulu.".to_owned()),
+            Some("Tutup pesan kesalahan rekaman terakhir untuk merekam lagi.".to_owned()),
         ),
         S::Countdown => (PrimaryAction::Stop, state.can_transition_to(S::Idle), None),
         S::Selecting | S::Starting => (
             PrimaryAction::Stop,
             false,
-            Some("Rekaman sedang disiapkan.".to_owned()),
+            Some("Menyiapkan rekaman…".to_owned()),
         ),
         S::Finalizing => (
             PrimaryAction::Stop,
             false,
-            Some("Berkas rekaman sedang diselesaikan.".to_owned()),
+            Some("Menyimpan rekaman…".to_owned()),
         ),
         S::Recording | S::Paused | S::Interrupted => (
             PrimaryAction::Stop,
@@ -298,7 +306,7 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
         let reason = if let Some(r) = caps.pause.reason() {
             Some(r.to_owned())
         } else if state == S::Interrupted {
-            Some("Rekaman terputus sementara; tunggu sampai pulih.".to_owned())
+            Some("Rekaman terputus sementara. Tunggu sampai tersambung lagi.".to_owned())
         } else {
             None
         };
@@ -310,7 +318,7 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
     });
 
     let sources_reason = if state != S::Idle {
-        Some("Sumber tidak dapat diubah selama sesi berjalan.".to_owned())
+        Some("Area rekaman tidak dapat diubah selama merekam.".to_owned())
     } else {
         caps.recording.reason().map(str::to_owned)
     };
@@ -389,10 +397,7 @@ pub fn audio_indicator(kind: AudioKind, enabled: bool, cap: &Capability) -> Audi
         (_, Capability::Unavailable(reason)) => AudioIndicator {
             icon: if enabled { on_icon } else { off_icon },
             state_label: "Belum tersedia",
-            detail: format!(
-                "{reason} Preferensi tersimpan: {}.",
-                if enabled { "aktif" } else { "nonaktif" }
-            ),
+            detail: reason.clone(),
             tone: Tone::Unavailable,
         },
         (true, Capability::Available) => AudioIndicator {
@@ -500,18 +505,18 @@ impl Section {
     #[must_use]
     pub fn description(self) -> &'static str {
         match self {
-            Self::Home => "Ringkasan kesiapan merekam dan sumber yang akan dipakai.",
-            Self::General => "Lokasi penyimpanan dan perilaku aplikasi.",
-            Self::Video => "Resolusi, laju frame, encoder, dan kualitas video.",
-            Self::Audio => "Sumber audio yang ikut direkam.",
-            Self::Recording => "Perilaku sesi perekaman.",
-            Self::Output => "Tempat dan bentuk berkas hasil rekaman.",
-            Self::About => "Versi, lingkungan runtime, dan lisensi.",
+            Self::Home => "Mulai merekam dan buka rekaman terbaru.",
+            Self::General => "Folder penyimpanan dan perilaku aplikasi.",
+            Self::Video => "Format, kualitas, dan area rekaman.",
+            Self::Audio => "Suara yang ikut direkam.",
+            Self::Recording => "Jeda, hitung mundur, dan pintasan keyboard.",
+            Self::Output => "Tempat dan nama berkas rekaman serta screenshot.",
+            Self::About => "Versi dan lisensi Recco.",
         }
     }
 }
 
-/// Label tampilan kontainer.
+/// Label tampilan format berkas.
 #[must_use]
 pub fn container_label(c: &str) -> String {
     match c {
@@ -522,7 +527,21 @@ pub fn container_label(c: &str) -> String {
     }
 }
 
-/// Label tampilan encoder video/audio dari ID. Encoder perangkat keras hanya muncul bila terdeteksi (inventaris).
+/// Nama pustaka encoder, untuk membedakan dua encoder dengan codec dan jenis yang sama (mis. x264 dan OpenH264).
+fn encoder_vendor(id: &str) -> Option<&'static str> {
+    match id {
+        "x264enc" => Some("x264"),
+        "openh264enc" => Some("OpenH264"),
+        "x265enc" => Some("x265"),
+        _ if id.starts_with("va") => Some("VA-API"),
+        _ if id.starts_with("nv") => Some("NVIDIA"),
+        _ if id.starts_with("qsv") => Some("Intel"),
+        _ => None,
+    }
+}
+
+/// Label tampilan encoder video/audio dari ID, mis. "H.264, prosesor (x264)". Encoder kartu grafis hanya muncul bila
+/// terdeteksi dan lolos uji encode (inventaris).
 #[must_use]
 pub fn encoder_label(inv: Option<&MediaInventory>, id: &str) -> String {
     if id == "auto" {
@@ -533,25 +552,28 @@ pub fn encoder_label(inv: Option<&MediaInventory>, id: &str) -> String {
     };
     if let Some(e) = inv.video_encoders.iter().find(|e| e.id == id) {
         let kind = if e.hardware {
-            "perangkat keras"
+            "kartu grafis"
         } else {
-            "perangkat lunak"
+            "prosesor"
         };
-        return format!("{} · {kind} ({id})", e.codec.label());
+        return match encoder_vendor(id) {
+            Some(v) => format!("{}, {kind} ({v})", e.codec.label()),
+            None => format!("{}, {kind}", e.codec.label()),
+        };
     }
     if let Some(e) = inv.audio_encoders.iter().find(|e| e.id == id) {
-        return format!("{} ({id})", e.codec.label());
+        return e.codec.label().to_owned();
     }
-    format!("{id} (tidak terpasang)")
+    format!("Tidak tersedia di komputer ini ({id})")
 }
 
-/// Label tampilan skala.
+/// Label tampilan batas resolusi.
 #[must_use]
 pub fn scale_label(s: &str) -> String {
     if s == "native" {
-        "Asli (sesuai sumber)".to_owned()
+        "Sama dengan layar".to_owned()
     } else {
-        format!("Maksimum {s}p")
+        format!("Hingga {s}p")
     }
 }
 
@@ -592,10 +614,31 @@ fn keep_current(
     v
 }
 
+/// Hasil pilihan Otomatis untuk satu pengaturan, dengan pengaturan lain tetap.
+fn auto_resolution(
+    inv: &MediaInventory,
+    s: &Settings,
+    audio: bool,
+    patch: impl FnOnce(&mut Preferences<'_>),
+) -> Option<Selection> {
+    let mut prefs = preferences(s, audio);
+    patch(&mut prefs);
+    resolve(inv, &prefs).ok()
+}
+
+/// "Otomatis (X)" bila hasilnya diketahui.
+fn auto_label(resolved: Option<&str>) -> String {
+    resolved.map_or_else(|| "Otomatis".to_owned(), |r| format!("Otomatis ({r})"))
+}
+
 /// Encoder video yang benar-benar lolos probe, plus Otomatis.
 #[must_use]
-pub fn video_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> {
-    let mut v = vec![Choice::new("auto", "Otomatis")];
+pub fn video_encoder_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec<Choice> {
+    let auto = auto_resolution(inv, s, audio, |p| p.video_encoder = "auto");
+    let mut v = vec![Choice::new(
+        "auto",
+        auto_label(auto.as_ref().map(|a| a.video.codec.label())),
+    )];
     v.extend(
         inv.video_encoders
             .iter()
@@ -607,7 +650,15 @@ pub fn video_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> 
 /// Encoder audio yang lolos probe, plus Otomatis.
 #[must_use]
 pub fn audio_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> {
-    let mut v = vec![Choice::new("auto", "Otomatis")];
+    let auto = auto_resolution(inv, s, true, |p| p.audio_encoder = "auto");
+    let mut v = vec![Choice::new(
+        "auto",
+        auto_label(
+            auto.as_ref()
+                .and_then(|a| a.audio.as_ref())
+                .map(|a| a.codec.label()),
+        ),
+    )];
     v.extend(
         inv.audio_encoders
             .iter()
@@ -616,11 +667,16 @@ pub fn audio_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> 
     keep_current(v, &s.audio_encoder, |id| encoder_label(Some(inv), id))
 }
 
-/// Kontainer yang dapat dipenuhi dengan encoder yang dipilih (kombinasi tidak valid tidak ditawarkan).
+/// Format berkas yang dapat dipenuhi dengan encoder yang dipilih (kombinasi tidak valid tidak ditawarkan).
 #[must_use]
 pub fn container_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec<Choice> {
-    let mut v = vec![Choice::new("auto", "Otomatis")];
-    for c in &inv.containers {
+    let auto = auto_resolution(inv, s, audio, |p| p.container = "auto");
+    let mut v = vec![Choice::new(
+        "auto",
+        auto_label(auto.as_ref().map(|a| a.container.label())),
+    )];
+    let ordered = [Container::Mp4, Container::WebM, Container::Mkv];
+    for c in ordered.iter().filter(|c| inv.containers.contains(c)) {
         let prefs = Preferences {
             container: c.id(),
             ..preferences(s, audio)
@@ -630,7 +686,7 @@ pub fn container_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec
         }
     }
     keep_current(v, &s.container, |id| {
-        format!("{} (tidak dapat dipakai)", container_label(id))
+        format!("{} (tidak tersedia)", container_label(id))
     })
 }
 
@@ -644,7 +700,7 @@ pub fn scale_choices(s: &Settings) -> Vec<Choice> {
     keep_current(v, &s.scale, scale_label)
 }
 
-/// Laju frame.
+/// Frame per detik.
 #[must_use]
 pub fn fps_choices(s: &Settings) -> Vec<Choice> {
     let v = [15, 24, 30, 60]
@@ -654,37 +710,27 @@ pub fn fps_choices(s: &Settings) -> Vec<Choice> {
     keep_current(v, &s.fps.to_string(), |f| format!("{f} fps"))
 }
 
-/// Kualitas video sebagai bitrate.
+/// Kualitas video. Disimpan sebagai bitrate; bawaan konfigurasi (8 Mbps) adalah "Seimbang".
 #[must_use]
 pub fn video_quality_choices(s: &Settings) -> Vec<Choice> {
-    let v = [
-        (2500, "Rendah"),
-        (5000, "Sedang"),
-        (8000, "Tinggi"),
-        (16000, "Sangat tinggi"),
-    ]
-    .into_iter()
-    .map(|(k, l)| {
-        Choice::new(
-            k.to_string(),
-            format!("{l} · {} Mbps", f64::from(k) / 1000.0),
-        )
-    })
-    .collect();
+    let v = [(4000, "Hemat ruang"), (8000, "Seimbang"), (16000, "Tinggi")]
+        .into_iter()
+        .map(|(k, l)| Choice::new(k.to_string(), l))
+        .collect();
     keep_current(v, &s.video_bitrate_kbps.to_string(), |k| {
-        format!("Kustom · {k} kbps")
+        format!("Kustom ({k} kbps)")
     })
 }
 
-/// Bitrate audio.
+/// Kualitas audio. Disimpan sebagai bitrate; bawaan konfigurasi (160 kbps) adalah "Seimbang".
 #[must_use]
 pub fn audio_bitrate_choices(s: &Settings) -> Vec<Choice> {
-    let v = [96, 128, 160, 192, 256]
+    let v = [(96, "Hemat ruang"), (160, "Seimbang"), (256, "Tinggi")]
         .into_iter()
-        .map(|k| Choice::new(k.to_string(), format!("{k} kbps")))
+        .map(|(k, l)| Choice::new(k.to_string(), l))
         .collect();
     keep_current(v, &s.audio_bitrate_kbps.to_string(), |k| {
-        format!("{k} kbps")
+        format!("Kustom ({k} kbps)")
     })
 }
 
@@ -694,7 +740,7 @@ pub fn audio_bitrate_choices(s: &Settings) -> Vec<Choice> {
 pub fn device_choices(devices: &[AudioDevice], current: &str, default_label: &str) -> Vec<Choice> {
     let mut v = vec![Choice::new("default", default_label)];
     v.extend(devices.iter().map(|d| Choice::new(&d.id, &d.name)));
-    keep_current(v, current, |id| format!("{id} (tidak terhubung)"))
+    keep_current(v, current, |id| format!("{id} (tidak tersambung)"))
 }
 
 /// Apakah perangkat tersimpan tersedia sekarang.
@@ -1073,24 +1119,40 @@ mod tests {
         let inv = vp9_machine();
         let s = settings();
         let ids = |v: Vec<Choice>| v.into_iter().map(|c| c.id).collect::<Vec<_>>();
-        assert_eq!(ids(video_encoder_choices(&inv, &s)), ["auto", "vp9enc"]);
-        // MP4 tidak dapat dipenuhi dengan VP9 + Opus: tidak ditawarkan.
+        assert_eq!(
+            ids(video_encoder_choices(&inv, &s, true)),
+            ["auto", "vp9enc"]
+        );
+        // MP4 tidak dapat dipenuhi dengan VP9 + Opus: tidak ditawarkan. Urutan = urutan Otomatis.
         assert_eq!(
             ids(container_choices(&inv, &s, true)),
-            ["auto", "mkv", "webm"]
+            ["auto", "webm", "mkv"]
+        );
+        assert_eq!(
+            ids(video_quality_choices(&s)),
+            ["4000", "8000", "16000"],
+            "bawaan 8000 = Seimbang"
+        );
+        assert_eq!(video_quality_choices(&s)[1].label, "Seimbang");
+        assert_eq!(audio_bitrate_choices(&s)[1].label, "Seimbang");
+        let mut custom = s.clone();
+        custom.video_bitrate_kbps = 5000;
+        assert_eq!(
+            video_quality_choices(&custom).last().unwrap().label,
+            "Kustom (5000 kbps)"
         );
         let mut s2 = s.clone();
         s2.container = "mp4".into();
         let c = container_choices(&inv, &s2, true);
         assert_eq!(c.last().unwrap().id, "mp4");
-        assert!(c.last().unwrap().label.contains("tidak dapat dipakai"));
+        assert!(c.last().unwrap().label.contains("tidak tersedia"));
         s2.encoder = "x264enc".into();
         assert!(
-            video_encoder_choices(&inv, &s2)
+            video_encoder_choices(&inv, &s2, true)
                 .last()
                 .unwrap()
                 .label
-                .contains("tidak terpasang")
+                .contains("Tidak tersedia")
         );
         let d = device_choices(&inv.microphones, "usb-lama", "Default");
         assert_eq!(ids(d.clone()), ["default", "mic", "usb-lama"]);
@@ -1107,6 +1169,7 @@ mod tests {
         use recco_platform::media::RecordingResult;
         let fail = |cancelled| RecordingEvent::Failed {
             message: String::new(),
+            detail: None,
             partial: None,
             cancelled,
         };
@@ -1241,8 +1304,36 @@ mod tests {
         assert!(c.recording.is_available() && c.pause.is_available());
         assert!(c.system_audio.is_available() && c.microphone.is_available());
         let sel = sel.unwrap();
-        assert_eq!(selection_summary(&sel), "VP9 + Opus → WebM");
+        assert_eq!(
+            recording_summary(SourceKind::Monitor, Some(&sel), &settings()),
+            "Layar penuh · WebM · 30 fps"
+        );
+        assert_eq!(
+            recording_summary(SourceKind::Window, None, &settings()),
+            "Jendela · 30 fps",
+            "format tidak disebut bila tidak dapat dipenuhi"
+        );
         assert!(sel.notice.is_some(), "fallback Auto harus terlihat");
+        // Pilihan Otomatis menyebut hasilnya; tidak ada nama elemen GStreamer di label.
+        let s = settings();
+        let c = container_choices(&inv, &s, true);
+        assert_eq!(c[0].label, "Otomatis (WebM)");
+        assert_eq!(
+            video_encoder_choices(&inv, &s, true)[0].label,
+            "Otomatis (VP9)"
+        );
+        assert_eq!(audio_encoder_choices(&inv, &s)[0].label, "Otomatis (Opus)");
+        for ch in c
+            .iter()
+            .chain(&video_encoder_choices(&inv, &s, true))
+            .chain(&audio_encoder_choices(&inv, &s))
+        {
+            assert!(
+                !ch.label.contains("enc") && !ch.label.contains('→'),
+                "{}",
+                ch.label
+            );
+        }
 
         // Pilihan eksplisit yang tidak mungkin: rekam nonaktif dengan alasan, tidak diganti diam-diam.
         let mut s = settings();
@@ -1297,16 +1388,34 @@ mod tests {
     fn labels() {
         assert_eq!(encoder_label(None, "auto"), "Otomatis");
         let inv = vp9_machine();
+        assert_eq!(encoder_label(Some(&inv), "vp9enc"), "VP9, prosesor");
+        assert_eq!(encoder_label(Some(&inv), "opusenc"), "Opus");
+        let mut hw = vp9_machine();
+        hw.video_encoders.push(recco_platform::media::VideoEncoder {
+            id: "vah264enc".into(),
+            codec: recco_platform::media::VideoCodec::H264,
+            hardware: true,
+        });
+        hw.video_encoders.push(recco_platform::media::VideoEncoder {
+            id: "x264enc".into(),
+            codec: recco_platform::media::VideoCodec::H264,
+            hardware: false,
+        });
         assert_eq!(
-            encoder_label(Some(&inv), "vp9enc"),
-            "VP9 · perangkat lunak (vp9enc)"
+            encoder_label(Some(&hw), "vah264enc"),
+            "H.264, kartu grafis (VA-API)"
+        );
+        assert_eq!(
+            encoder_label(Some(&hw), "x264enc"),
+            "H.264, prosesor (x264)"
         );
         assert_eq!(
             encoder_label(Some(&inv), "vah264enc"),
-            "vah264enc (tidak terpasang)"
+            "Tidak tersedia di komputer ini (vah264enc)"
         );
-        assert_eq!(container_label("mkv"), "Matroska (MKV)");
-        assert_eq!(scale_label("1080"), "Maksimum 1080p");
+        assert_eq!(container_label("mkv"), "MKV");
+        assert_eq!(scale_label("1080"), "Hingga 1080p");
+        assert_eq!(scale_label("native"), "Sama dengan layar");
         assert_eq!(container_label("auto"), "Otomatis");
         assert!(
             filename_example("mp4").starts_with("Recco_")

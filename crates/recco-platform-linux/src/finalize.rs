@@ -82,10 +82,15 @@ pub(crate) fn inspect(path: &Path) -> Result<MediaInfo, String> {
     let d = gst_pbutils::Discoverer::new(gst::ClockTime::from_seconds(10))
         .map_err(|e| e.to_string())?;
     let info = d.discover_uri(&uri).map_err(|e| e.to_string())?;
+    let video = info.video_streams();
     Ok(MediaInfo {
         duration: info.duration().map(|d| Duration::from_nanos(d.nseconds())),
-        has_video: !info.video_streams().is_empty(),
+        has_video: !video.is_empty(),
         has_audio: !info.audio_streams().is_empty(),
+        dimensions: video
+            .first()
+            .map(|v| (v.width(), v.height()))
+            .filter(|&(w, h)| w > 0 && h > 0),
     })
 }
 
@@ -167,10 +172,14 @@ pub(crate) fn finalize(
             Ok(RecordingResult {
                 path: mkv,
                 duration: info.duration,
-                notice: Some(format!(
-                    "Berkas tidak dapat disusun sebagai {} ({e}); rekaman disimpan sebagai MKV.",
-                    c.label()
-                )),
+                notice: {
+                    tracing::warn!(error = %e, container = c.id(), "remux gagal; disimpan sebagai MKV");
+                    Some(format!(
+                        "Rekaman tidak dapat disimpan sebagai {}, jadi disimpan sebagai MKV. Berkas MKV dapat \
+                         diputar di sebagian besar pemutar video.",
+                        c.label()
+                    ))
+                },
             })
         }
         Err(e) => Err(e),

@@ -766,14 +766,38 @@ enum End {
     Stop,
     SourceClosed,
     StreamEnded,
-    Error(String),
+    /// `what` = penyebab dalam bahasa pengguna (dipakai di tengah kalimat), `detail` = galat teknis.
+    Error {
+        what: String,
+        detail: String,
+    },
 }
+
+/// Pesan bila komponen perekam tidak dapat dijalankan (elemen hilang, negosiasi gagal, dsb.).
+const START_FAILED: &str = "Rekaman tidak dapat dimulai karena komponen perekam di komputer ini tidak dapat dijalankan \
+     dengan pengaturan sekarang. Coba format video lain di halaman Video. Bila tetap gagal, lampirkan Informasi \
+     sistem (Ctrl+D) saat melaporkan masalah.";
+const AUDIO_FAILED: &str = "Rekaman tidak dapat dimulai karena mikrofon atau audio sistem tidak dapat dibuka. Periksa \
+     perangkat di halaman Audio, atau matikan audio lalu coba lagi.";
 
 fn failed(message: impl Into<String>, partial: Option<PathBuf>, cancelled: bool) -> RecordingEvent {
     RecordingEvent::Failed {
         message: message.into(),
+        detail: None,
         partial,
         cancelled,
+    }
+}
+
+/// Kegagalan dengan detail teknis untuk tampilan diagnostik; detail juga dicatat di log.
+fn failed_with(message: impl Into<String>, detail: impl Into<String>) -> RecordingEvent {
+    let detail = detail.into();
+    tracing::warn!(%detail, "rekaman gagal");
+    RecordingEvent::Failed {
+        message: message.into(),
+        detail: Some(detail),
+        partial: None,
+        cancelled: false,
     }
 }
 
@@ -800,13 +824,16 @@ async fn run(
     send(tx, RecordingEvent::Finalizing).await;
     let working = req.working_path.clone();
     let notice = match &end {
-        End::Error(e) => Some(format!(
-            "Rekaman dihentikan karena kesalahan: {e}. Bagian yang sudah terekam disimpan."
+        End::Error { what, .. } => Some(format!(
+            "Rekaman berhenti lebih awal karena {what}. Bagian yang sudah terekam disimpan."
         )),
-        End::SourceClosed => {
-            Some("Berbagi layar dihentikan dari sistem; rekaman disimpan.".to_owned())
-        }
-        End::StreamEnded => Some("Sumber layar berakhir; rekaman disimpan.".to_owned()),
+        End::SourceClosed => Some(
+            "Berbagi layar dihentikan dari sistem. Rekaman sampai titik itu disimpan.".to_owned(),
+        ),
+        End::StreamEnded => Some(
+            "Layar atau jendela yang direkam tidak lagi tersedia. Rekaman sampai titik itu disimpan."
+                .to_owned(),
+        ),
         End::Stop => None,
     };
     match finalize::finalize(&working, req.selection.container, &req.final_path) {
@@ -817,11 +844,12 @@ async fn run(
             };
             RecordingEvent::Finished(r)
         }
-        Err(e) => failed(
-            format!("Berkas rekaman tidak dapat diselesaikan: {e}"),
-            working.exists().then_some(working),
-            false,
-        ),
+        Err(e) => RecordingEvent::Failed {
+            message: "Rekaman tidak dapat disimpan sebagai berkas akhir.".to_owned(),
+            detail: Some(e),
+            partial: working.exists().then_some(working),
+            cancelled: false,
+        },
     }
 }
 
@@ -842,7 +870,7 @@ async fn record(
             send(tx, RecordingEvent::AwaitingSelection).await;
             let (proxy, session) = portal::create_session()
                 .await
-                .map_err(|e| failed(capture_message(&e), None, false))?;
+                .map_err(|e| capture_failed(&e))?;
             let session = &*res.session.insert(session);
             portal_closed = session.receive_closed().await.ok();
             let types = match kind {
@@ -860,14 +888,11 @@ async fn record(
             let Some(chosen) = chosen else {
                 return Err(failed("Perekaman dibatalkan.", None, true));
             };
-            let chosen = chosen.map_err(|e| {
-                let cancelled = e == CaptureError::Cancelled;
-                failed(capture_message(&e), None, cancelled)
-            })?;
+            let chosen = chosen.map_err(|e| capture_failed(&e))?;
             tracing::info!(node = chosen.node_id, size = ?chosen.size, ?kind, "sumber rekaman dipilih lewat portal");
             let fd = portal::open_remote(&proxy, session)
                 .await
-                .map_err(|e| failed(capture_message(&e), None, false))?;
+                .map_err(|e| capture_failed(&e))?;
             let spec = SrcSpec::PipeWire {
                 fd: fd.as_raw_fd(),
                 path: chosen.node_id.to_string(),
@@ -879,7 +904,12 @@ async fn record(
 
     // Wilayah: tangkap satu frame monitor, minta pengguna memilih wilayah, crop di pipeline.
     if req.source == SourceKind::Region && req.region.is_none() {
-        let frame = spec.grab_frame().map_err(|e| failed(e, None, false))?;
+        let frame = spec.grab_frame().map_err(|e| {
+            failed_with(
+                "Gambar layar untuk memilih wilayah tidak dapat diambil. Coba lagi, atau rekam layar penuh.",
+                e,
+            )
+        })?;
         tracing::info!(
             w = frame.width,
             h = frame.height,
@@ -899,7 +929,7 @@ async fn record(
         tracing::info!(?region, "wilayah dipilih");
         req.region = Some(region);
     }
-    let video_src = spec.make().map_err(|e| failed(e, None, false))?;
+    let video_src = spec.make().map_err(|e| failed_with(START_FAILED, e))?;
     // Hitung mundur sebelum pipeline dibangun: tidak ada yang direkam dan Stop membatalkan tanpa berkas.
     for remaining in (1..=req.countdown_s).rev() {
         send(tx, RecordingEvent::Countdown(remaining)).await;
@@ -928,35 +958,33 @@ async fn record(
     for (role, input) in audio {
         audio_els.push((
             *role,
-            audio_source(*role, input).map_err(|e| failed(e, None, false))?,
+            audio_source(*role, input).map_err(|e| failed_with(AUDIO_FAILED, e))?,
         ));
     }
     if let Some(dir) = req.working_path.parent()
         && let Err(e) = std::fs::create_dir_all(dir)
     {
-        return Err(failed(
-            format!("Folder keluaran tidak dapat dibuat: {e}"),
-            None,
-            false,
+        return Err(failed_with(
+            "Folder penyimpanan tidak dapat dibuat. Pilih folder lain di halaman Keluaran.",
+            format!("{}: {e}", dir.display()),
         ));
     }
     let preview = req.preview.then(|| tx.clone());
     let built = build(req, &video_src, &audio_els, preview, &shared.gate)
-        .map_err(|e| failed(e, None, false))?;
+        .map_err(|e| failed_with(START_FAILED, e))?;
     let pipeline = built.pipeline.clone();
     let bus = pipeline
         .bus()
-        .ok_or_else(|| failed("pipeline tanpa bus", None, false))?;
+        .ok_or_else(|| failed_with(START_FAILED, "pipeline tanpa bus"))?;
     if let Ok(mut g) = shared.pipeline.lock() {
         *g = Some(pipeline.clone());
     }
     if let Err(e) = pipeline.set_state(gst::State::Playing) {
         let _ = pipeline.set_state(gst::State::Null);
         let _ = std::fs::remove_file(&req.working_path);
-        return Err(failed(
-            format!("Pipeline tidak dapat dimulai: {e}"),
-            None,
-            false,
+        return Err(failed_with(
+            START_FAILED,
+            format!("pipeline tidak dapat dimulai: {e}"),
         ));
     }
     tracing::info!(path = %req.working_path.display(), encoder = %req.selection.video.id, "rekaman dimulai");
@@ -1025,18 +1053,21 @@ async fn record(
                         .map(|s| s.path_string().to_string())
                         .unwrap_or_default();
                     let what = if src.contains("asrc_mic") {
-                        "mikrofon terputus atau tidak dapat dibuka"
+                        "mikrofon terputus"
                     } else if src.contains("asrc_system") {
-                        "sumber audio sistem terputus atau tidak dapat dibuka"
+                        "audio sistem terputus"
                     } else if src.contains("vsrc") {
-                        "sumber layar berhenti"
+                        "layar berhenti dibagikan"
                     } else if src.contains("filesink") {
-                        "berkas tidak dapat ditulis (disk penuh atau izin)"
+                        "berkas tidak dapat ditulis, mungkin karena disk penuh"
                     } else {
-                        "pipeline media gagal"
+                        "terjadi kesalahan pada perekam"
                     };
                     tracing::error!(source = %src, error = %e.error(), debug = ?e.debug(), "galat rekaman");
-                    break End::Error(format!("{what} ({})", e.error()));
+                    break End::Error {
+                        what: what.to_owned(),
+                        detail: format!("{src}: {}", e.error()),
+                    };
                 }
                 gst::MessageView::Element(_) => forward_levels(&msg, tx),
                 _ => {}
@@ -1047,17 +1078,20 @@ async fn record(
                     && built.video_frames.load(Ordering::Relaxed) == 0
                     && started.elapsed() > FIRST_FRAME_TIMEOUT
                 {
-                    break End::Error(format!(
-                        "tidak ada frame dari sumber layar dalam {} detik",
-                        FIRST_FRAME_TIMEOUT.as_secs()
-                    ));
+                    break End::Error {
+                        what: format!(
+                            "layar tidak mengirim gambar selama {} detik",
+                            FIRST_FRAME_TIMEOUT.as_secs()
+                        ),
+                        detail: "tidak ada buffer video sejak pipeline berjalan".to_owned(),
+                    };
                 }
             }
         }
     };
 
     match &end {
-        End::Error(_) => {}
+        End::Error { .. } => {}
         _ => {
             // EOS menutup cluster terakhir dan indeks MKV; bila tidak selesai tepat waktu, berkas tetap dapat
             // dipulihkan oleh remux pada finalisasi.
@@ -1080,22 +1114,38 @@ async fn record(
     let _ = pipeline.set_state(gst::State::Null);
     if built.video_frames.load(Ordering::Relaxed) == 0 {
         let _ = std::fs::remove_file(&req.working_path);
-        let msg = match end {
-            End::Error(e) => format!("Rekaman gagal: {e}."),
-            _ => "Rekaman berhenti sebelum ada frame yang terekam.".to_owned(),
-        };
-        return Err(failed(msg, None, false));
+        return Err(match end {
+            End::Error { what, detail } => failed_with(
+                format!(
+                    "Rekaman gagal karena {what}, dan belum ada yang terekam. Coba lagi. Bila terus terjadi, \
+                     lampirkan Informasi sistem (Ctrl+D) saat melaporkan masalah."
+                ),
+                detail,
+            ),
+            _ => failed(
+                "Rekaman berhenti sebelum ada gambar yang terekam. Coba lagi.",
+                None,
+                false,
+            ),
+        });
     }
     Ok(end)
 }
 
-fn capture_message(e: &CaptureError) -> String {
+/// Kegagalan dari portal berbagi layar, dalam bahasa pengguna.
+fn capture_failed(e: &CaptureError) -> RecordingEvent {
     match e {
-        CaptureError::Cancelled => "Pemilihan layar dibatalkan.".to_owned(),
-        CaptureError::Portal(_) => {
-            format!("Izin tangkap layar ditolak atau portal tidak tersedia: {e}.")
-        }
-        other => other.to_string(),
+        CaptureError::Cancelled => failed("Pemilihan layar dibatalkan.", None, true),
+        CaptureError::Portal(_) => failed_with(
+            "Recco tidak mendapat izin merekam layar: dialog berbagi layar ditolak atau tidak dapat dibuka. \
+             Tekan REC lagi lalu pilih layar atau jendela di dialog sistem.",
+            e.to_string(),
+        ),
+        CaptureError::NoStream => failed_with(
+            "Tidak ada layar atau jendela yang dipilih. Tekan REC lagi lalu pilih sumbernya.",
+            e.to_string(),
+        ),
+        other => failed_with(START_FAILED, other.to_string()),
     }
 }
 

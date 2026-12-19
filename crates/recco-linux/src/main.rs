@@ -57,8 +57,8 @@ fn main() -> ExitCode {
         LoadOutcome::Recovered { backup, reason } => {
             tracing::warn!(backup = %backup.display(), ?reason, "konfigurasi tidak valid; default dipakai, berkas lama dicadangkan");
             Some(match reason {
-                RecoveryReason::NewerSchema(_) => "Konfigurasi berasal dari versi Recco yang lebih baru; pengaturan default dipakai dan berkas lama dicadangkan.".to_string(),
-                _ => "Konfigurasi rusak; pengaturan default dipakai dan berkas lama dicadangkan.".to_string(),
+                RecoveryReason::NewerSchema(_) => "Pengaturan dibuat oleh versi Recco yang lebih baru, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan.".to_string(),
+                _ => "Pengaturan Recco tidak dapat dibaca, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan.".to_string(),
             })
         }
     };

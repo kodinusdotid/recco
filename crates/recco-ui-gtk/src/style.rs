@@ -119,6 +119,13 @@ button.recco-rec.recco-hero { padding: 10px 28px; min-height: 44px; font-size: 1
 }
 .recco-readiness-title { font-size: 1.15em; font-weight: 700; }
 
+/* Gambar mini rekaman: sudut sama dengan kartu kecil; latar samar agar ikon pengganti punya bentuk yang sama. */
+.recco-thumb {
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+}
+.recco-thumb.placeholder image { opacity: 0.6; }
+
 .recco-brand-name { font-size: 2em; font-weight: 800; letter-spacing: 0.02em; }
 .recco-brand-mark {
   min-width: 64px;

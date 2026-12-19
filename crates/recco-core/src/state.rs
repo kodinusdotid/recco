@@ -132,8 +132,8 @@ impl UiState {
             Self::Preparing => "Menyiapkan",
             Self::Recording => "Merekam",
             Self::Paused => "Dijeda",
-            Self::Finalizing => "Menyelesaikan",
-            Self::Error => "Kesalahan",
+            Self::Finalizing => "Menyimpan",
+            Self::Error => "Gagal",
         }
     }
 }

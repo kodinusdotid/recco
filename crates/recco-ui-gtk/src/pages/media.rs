@@ -1,5 +1,6 @@
 //! Video, Audio, Perekaman. Pilihan dibangun dari inventaris nyata (encoder yang lolos uji encode, perangkat yang
-//! terdeteksi); kombinasi yang tidak dapat dipenuhi tidak ditawarkan.
+//! terdeteksi); kombinasi yang tidak dapat dipenuhi tidak ditawarkan. Pilihan encoder ada di "Pengaturan lanjutan"
+//! yang tertutup secara bawaan: Otomatis sudah memilih yang berfungsi di komputer ini.
 
 use std::rc::Rc;
 
@@ -9,12 +10,13 @@ use super::{choice_row, group, live_capability_row, notice_label, switch_row, va
 use crate::icons;
 use crate::model::{
     Choice, Settings, audio_bitrate_choices, audio_encoder_choices, container_choices,
-    device_choices, fps_choices, scale_choices, selection_summary, video_encoder_choices,
-    video_quality_choices,
+    device_choices, fps_choices, scale_choices, video_encoder_choices, video_quality_choices,
 };
 use crate::window::Ctx;
 
-const PROBING: &str = "Memeriksa kemampuan media…";
+const PROBING: &str = "Memeriksa format dan perangkat…";
+/// Label pilihan perangkat bawaan.
+const SYSTEM_DEFAULT: &str = "Bawaan sistem";
 
 fn audio_wanted(ctx: &Ctx, s: &Settings) -> bool {
     let caps = ctx.caps();
@@ -22,111 +24,45 @@ fn audio_wanted(ctx: &Ctx, s: &Settings) -> bool {
         || (s.mic && caps.microphone.is_available())
 }
 
-/// Ringkasan kombinasi yang akan dipakai, beserta pemberitahuan fallback Otomatis.
-fn selection_rows(ctx: &Rc<Ctx>) -> (adw::ActionRow, gtk::Widget) {
-    let row = adw::ActionRow::builder()
-        .title("Kombinasi yang dipakai")
-        .use_markup(false)
-        .css_classes(["property"])
-        .build();
+/// Pemberitahuan di bawah pilihan format: mengapa Otomatis tidak memakai MP4, atau mengapa pilihan sekarang tidak
+/// dapat dipakai. Tersembunyi bila tidak ada yang perlu diketahui.
+fn format_notice(ctx: &Rc<Ctx>) -> gtk::Widget {
     let (box_, label) = notice_label("");
     box_.set_visible(false);
     let c = Rc::downgrade(ctx);
-    let row2 = row.clone();
     let b2 = box_.clone();
     ctx.on_settings(move |_| {
         let Some(c) = c.upgrade() else { return };
-        match &*c.selection() {
-            Ok(sel) => {
-                row2.set_subtitle(&selection_summary(sel));
-                label.set_label(sel.notice.as_deref().unwrap_or_default());
-                b2.set_visible(sel.notice.is_some());
-            }
-            Err(e) => {
-                row2.set_subtitle(e);
-                b2.set_visible(false);
-            }
-        }
+        let text = match &*c.selection() {
+            Ok(sel) => sel.notice.clone(),
+            Err(e) if c.inventory().is_some() => Some(e.clone()),
+            Err(_) => None,
+        };
+        label.set_label(text.as_deref().unwrap_or_default());
+        b2.set_visible(text.is_some());
     });
-    (row, box_.upcast())
+    box_.upcast()
+}
+
+/// Baris yang tertutup secara bawaan, berisi pengaturan yang biasanya tidak perlu diubah.
+fn advanced(rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
+    let e = adw::ExpanderRow::builder()
+        .title("Pengaturan lanjutan")
+        .subtitle("Biasanya tidak perlu diubah. Otomatis memilih yang berfungsi di komputer ini.")
+        .use_markup(false)
+        .build();
+    for r in rows {
+        e.add_row(*r);
+    }
+    e
 }
 
 pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let source = group("Sumber", None);
-    source.add(&live_capability_row(
+    let result = group("Hasil rekaman", None);
+    result.add(&choice_row(
         ctx,
-        "Layar atau jendela",
-        "Dipilih di dialog sistem setiap kali merekam; mode dipilih di toolbar.",
-        |c| c.caps().recording.clone(),
-    ));
-    source.add(&live_capability_row(ctx, "Wilayah layar", "", |c| {
-        c.caps().region.clone()
-    }));
-    source.add(&switch_row(
-        ctx,
-        "Tampilkan kursor",
-        "Penunjuk tetikus ikut terekam (mode kursor portal).",
-        |c| c.caps().recording.clone(),
-        |s| s.cursor,
-        |s, v| s.cursor = v,
-    ));
-
-    let picture = group("Gambar", None);
-    picture.add(&choice_row(
-        ctx,
-        "Resolusi",
-        Some("Diperkecil bila sumber lebih besar; rasio aspek dijaga, tidak pernah diperbesar."),
-        |_, s| Ok(scale_choices(s)),
-        |s| s.scale.clone(),
-        |s, v| v.clone_into(&mut s.scale),
-    ));
-    picture.add(&choice_row(
-        ctx,
-        "Laju frame",
-        None,
-        |_, s| Ok(fps_choices(s)),
-        |s| s.fps.to_string(),
-        |s, v| {
-            if let Ok(f) = v.parse() {
-                s.fps = f;
-            }
-        },
-    ));
-
-    let encoding = group(
-        "Encoding",
-        Some(
-            "Hanya encoder yang lolos uji encode pada sistem ini yang ditampilkan. Encoder perangkat keras muncul bila terdeteksi dan berfungsi.",
-        ),
-    );
-    encoding.add(&choice_row(
-        ctx,
-        "Encoder video",
-        None,
-        |c, s| {
-            c.inventory()
-                .map(|i| video_encoder_choices(&i, s))
-                .ok_or_else(|| PROBING.to_owned())
-        },
-        |s| s.encoder.clone(),
-        |s, v| v.clone_into(&mut s.encoder),
-    ));
-    encoding.add(&choice_row(
-        ctx,
-        "Kualitas",
-        Some("Bitrate video: makin tinggi makin tajam dan makin besar berkasnya."),
-        |_, s| Ok(video_quality_choices(s)),
-        |s| s.video_bitrate_kbps.to_string(),
-        |s, v| {
-            if let Ok(k) = v.parse() {
-                s.video_bitrate_kbps = k;
-            }
-        },
-    ));
-    encoding.add(&choice_row(
-        ctx,
-        "Kontainer",
-        Some("Hanya kontainer yang cocok dengan encoder terpilih."),
+        "Format video",
+        Some("MP4 dapat diputar di hampir semua perangkat dan aplikasi."),
         |c, s| {
             c.inventory()
                 .map(|i| container_choices(&i, s, audio_wanted(c, s)))
@@ -135,15 +71,80 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| s.container.clone(),
         |s, v| v.clone_into(&mut s.container),
     ));
-    let (summary, fallback) = selection_rows(ctx);
-    encoding.add(&summary);
+    result.add(&choice_row(
+        ctx,
+        "Kualitas video",
+        Some("Makin tinggi, makin tajam dan makin besar berkasnya."),
+        |_, s| Ok(video_quality_choices(s)),
+        |s| s.video_bitrate_kbps.to_string(),
+        |s, v| {
+            if let Ok(k) = v.parse() {
+                s.video_bitrate_kbps = k;
+            }
+        },
+    ));
+    result.add(&choice_row(
+        ctx,
+        "Frame rate",
+        Some("30 fps cukup untuk sebagian besar rekaman. Pilih 60 fps untuk gerakan cepat."),
+        |_, s| Ok(fps_choices(s)),
+        |s| s.fps.to_string(),
+        |s, v| {
+            if let Ok(f) = v.parse() {
+                s.fps = f;
+            }
+        },
+    ));
+    result.add(&choice_row(
+        ctx,
+        "Resolusi",
+        Some("Rekaman diperkecil bila layar lebih besar, tidak pernah diperbesar."),
+        |_, s| Ok(scale_choices(s)),
+        |s| s.scale.clone(),
+        |s, v| v.clone_into(&mut s.scale),
+    ));
+    let encoder = choice_row(
+        ctx,
+        "Encoder video",
+        Some("Hanya encoder yang berfungsi di komputer ini yang ditampilkan."),
+        |c, s| {
+            c.inventory()
+                .map(|i| video_encoder_choices(&i, s, audio_wanted(c, s)))
+                .ok_or_else(|| PROBING.to_owned())
+        },
+        |s| s.encoder.clone(),
+        |s, v| v.clone_into(&mut s.encoder),
+    );
+    result.add(&advanced(&[&encoder]));
 
-    vec![
-        source.upcast(),
-        picture.upcast(),
-        encoding.upcast(),
-        fallback,
-    ]
+    let area = group(
+        "Area rekaman",
+        Some(
+            "Pilih Layar, Jendela, atau Wilayah di bilah atas. Layar atau jendelanya dipilih di dialog sistem setiap kali merekam.",
+        ),
+    );
+    area.add(&live_capability_row(
+        ctx,
+        "Layar penuh dan jendela",
+        "Dapat dipakai.",
+        |c| c.caps().recording.clone(),
+    ));
+    area.add(&live_capability_row(
+        ctx,
+        "Wilayah layar",
+        "Pilih layar, lalu tarik kotak di atas gambarnya.",
+        |c| c.caps().region.clone(),
+    ));
+    area.add(&switch_row(
+        ctx,
+        "Tampilkan kursor",
+        "Penunjuk tetikus terlihat di rekaman.",
+        |c| c.caps().recording.clone(),
+        |s| s.cursor,
+        |s, v| s.cursor = v,
+    ));
+
+    vec![result.upcast(), format_notice(ctx), area.upcast()]
 }
 
 fn level_bar() -> gtk::LevelBar {
@@ -154,7 +155,7 @@ fn level_bar() -> gtk::LevelBar {
         .valign(gtk::Align::Center)
         .visible(false)
         .build();
-    b.update_property(&[gtk::accessible::Property::Label("Level audio")]);
+    b.update_property(&[gtk::accessible::Property::Label("Level suara")]);
     b
 }
 
@@ -166,12 +167,12 @@ fn level_fraction(db: f64) -> f64 {
 pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let system = group(
         "Audio sistem",
-        Some("Suara yang diputar komputer (monitor keluaran)."),
+        Some("Suara yang diputar komputer, misalnya video, musik, atau panggilan."),
     );
     let sys_switch = switch_row(
         ctx,
         "Rekam audio sistem",
-        "Ikut direkam bersama video.",
+        "Hanya memengaruhi rekaman. Suara di komputer tetap terdengar seperti biasa.",
         |c| c.caps().system_audio.clone(),
         |s| s.system_audio,
         |s, v| s.system_audio = v,
@@ -181,28 +182,25 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     system.add(&sys_switch);
     system.add(&choice_row(
         ctx,
-        "Keluaran yang direkam",
+        "Perangkat",
         None,
         |c, s| match c.inventory() {
             None => Err(PROBING.to_owned()),
             Some(i) => Ok(device_choices(
                 &i.system_sources,
                 &s.system_device,
-                "Keluaran default sistem",
+                SYSTEM_DEFAULT,
             )),
         },
         |s| s.system_device.clone(),
         |s, v| v.clone_into(&mut s.system_device),
     ));
 
-    let mic = group(
-        "Mikrofon",
-        Some("Mikrofon hanya dibuka selama merekam; Recco tidak memantau mikrofon saat diam."),
-    );
+    let mic = group("Mikrofon", Some("Mikrofon hanya dibuka selama merekam."));
     let mic_switch = switch_row(
         ctx,
         "Rekam mikrofon",
-        "Dicampur dengan audio sistem ke satu trek.",
+        "Digabung dengan audio sistem dalam satu trek.",
         |c| c.caps().microphone.clone(),
         |s| s.mic,
         |s, v| s.mic = v,
@@ -212,22 +210,24 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     mic.add(&mic_switch);
     mic.add(&choice_row(
         ctx,
-        "Perangkat mikrofon",
+        "Mikrofon yang dipakai",
         None,
         |c, s| match c.inventory() {
             None => Err(PROBING.to_owned()),
-            Some(i) if i.microphones.is_empty() => Err("Tidak ada mikrofon terdeteksi.".to_owned()),
+            Some(i) if i.microphones.is_empty() => {
+                Err("Tidak ada mikrofon yang tersambung.".to_owned())
+            }
             Some(i) => Ok(device_choices(
                 &i.microphones,
                 &s.mic_device,
-                "Masukan default sistem",
+                SYSTEM_DEFAULT,
             )),
         },
         |s| s.mic_device.clone(),
         |s, v| v.clone_into(&mut s.mic_device),
     ));
     let refresh = adw::ButtonRow::builder()
-        .title("Muat ulang daftar perangkat")
+        .title("Cari ulang perangkat")
         .start_icon_name(icons::REFRESH)
         .action_name("win.reprobe")
         .build();
@@ -248,23 +248,11 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         }
     });
 
-    let format = group("Format", None);
-    format.add(&choice_row(
+    let quality = group("Kualitas", None);
+    quality.add(&choice_row(
         ctx,
-        "Encoder audio",
-        None,
-        |c, s| {
-            c.inventory()
-                .map(|i| audio_encoder_choices(&i, s))
-                .ok_or_else(|| PROBING.to_owned())
-        },
-        |s| s.audio_encoder.clone(),
-        |s, v| v.clone_into(&mut s.audio_encoder),
-    ));
-    format.add(&choice_row(
-        ctx,
-        "Bitrate",
-        None,
+        "Kualitas audio",
+        Some("Berlaku untuk audio sistem dan mikrofon."),
         |_, s| Ok(audio_bitrate_choices(s)),
         |s| s.audio_bitrate_kbps.to_string(),
         |s, v| {
@@ -273,13 +261,21 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             }
         },
     ));
-    format.add(&value_row(
-        "Sample rate",
-        Some("Semua sumber diselaraskan ke 48 kHz stereo sebelum dicampur."),
-        "48 kHz",
-    ));
+    let encoder = choice_row(
+        ctx,
+        "Encoder audio",
+        Some("Hanya encoder yang cocok dengan format video yang ditampilkan."),
+        |c, s| {
+            c.inventory()
+                .map(|i| audio_encoder_choices(&i, s))
+                .ok_or_else(|| PROBING.to_owned())
+        },
+        |s| s.audio_encoder.clone(),
+        |s, v| v.clone_into(&mut s.audio_encoder),
+    );
+    quality.add(&advanced(&[&encoder]));
 
-    vec![system.upcast(), mic.upcast(), format.upcast()]
+    vec![system.upcast(), mic.upcast(), quality.upcast()]
 }
 
 fn countdown_choices(s: &Settings) -> Vec<Choice> {
@@ -304,18 +300,18 @@ fn countdown_choices(s: &Settings) -> Vec<Choice> {
 }
 
 pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let session = group("Sesi", None);
+    let session = group("Saat merekam", None);
     session.add(&live_capability_row(
         ctx,
         "Jeda dan lanjutkan",
-        "Waktu jeda tidak ikut terekam; berkas tetap satu (Ctrl+P).",
+        "Bagian yang dijeda tidak ikut terekam, dan hasilnya tetap satu berkas (Ctrl+P).",
         |c| c.caps().pause.clone(),
     ));
     session.add(&choice_row(
         ctx,
         "Hitung mundur",
         Some(
-            "Setelah sumber dipilih dan sebelum perekaman dimulai; tidak ikut terekam. STOP membatalkan.",
+            "Waktu bersiap setelah memilih layar, sebelum rekaman dimulai. Tekan STOP untuk membatalkan.",
         ),
         |_, s| Ok(countdown_choices(s)),
         |s| s.countdown_s.to_string(),
@@ -325,24 +321,27 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             }
         },
     ));
-    session.add(&value_row(
-        "Indikator rekaman",
-        Some(
-            "GNOME menampilkan indikator berbagi layar di bilah atas selama merekam; Recco menampilkan status dan waktu di toolbar.",
-        ),
-        "Sistem + toolbar",
-    ));
+    session.add(
+        &adw::ActionRow::builder()
+            .title("Tanda sedang merekam")
+            .subtitle(
+                "Selalu tampil: GNOME menampilkan tanda berbagi layar di bilah atas, dan Recco menampilkan waktu \
+                 rekaman di bilah alatnya.",
+            )
+            .use_markup(false)
+            .build(),
+    );
 
     let keys = group(
         "Pintasan keyboard",
-        Some("Berlaku saat jendela Recco aktif. Pintasan global belum didukung."),
+        Some("Berlaku saat jendela Recco aktif."),
     );
     for (title, accel) in [
         ("Mulai atau hentikan rekaman", "Ctrl+R"),
         ("Jeda atau lanjutkan", "Ctrl+P"),
-        ("Screenshot", "Ctrl+Shift+S"),
-        ("Pindah halaman", "Alt+1 … Alt+7"),
-        ("Diagnostik lingkungan", "Ctrl+D"),
+        ("Ambil screenshot", "Ctrl+Shift+S"),
+        ("Pindah halaman", "Alt+1 sampai Alt+7"),
+        ("Informasi sistem", "Ctrl+D"),
         ("Keluar", "Ctrl+Q"),
     ] {
         keys.add(&value_row(title, None, accel));
@@ -350,26 +349,14 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
 
     let pending = group(
         "Belum tersedia",
-        Some("Sudah dievaluasi tetapi belum diimplementasikan, jadi belum ada kontrolnya."),
+        Some("Fitur ini belum ada di versi ini, jadi belum ada pengaturannya."),
     );
-    for (t, why) in [
-        (
-            "Berhenti otomatis (durasi atau ukuran)",
-            "Direncanakan; belum ada di versi ini.",
-        ),
-        ("Rekaman terjadwal", "Direncanakan; belum ada di versi ini."),
-        (
-            "Overlay webcam",
-            "Dievaluasi setelah perekaman layar stabil.",
-        ),
+    for t in [
+        "Berhenti otomatis setelah durasi atau ukuran tertentu",
+        "Rekaman terjadwal",
+        "Webcam di atas rekaman layar",
     ] {
-        pending.add(
-            &adw::ActionRow::builder()
-                .title(t)
-                .subtitle(why)
-                .use_markup(false)
-                .build(),
-        );
+        pending.add(&adw::ActionRow::builder().title(t).use_markup(false).build());
     }
 
     vec![session.upcast(), keys.upcast(), pending.upcast()]

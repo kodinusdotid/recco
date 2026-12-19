@@ -5,25 +5,27 @@
 //! Karena itu probe dijalankan di proses anak (biner yang sama, ditandai variabel lingkungan) dan hasilnya dikirim
 //! lewat stdout dalam format baris sederhana. Proses UI baru memuat GStreamer saat merekam.
 //!
-//! Mode anak dipilih dengan nilai variabel lingkungan: `1` = inventaris, `durations` = durasi berkas yang jalurnya
-//! dibaca dari stdin (dipisah NUL). Pembacaan durasi untuk daftar rekaman memakai `Discoverer`, yang memuat plugin
-//! demuxer/decoder dan menahan ~18 MB RSS di proses UI bila dijalankan di sana.
+//! Mode anak dipilih dengan nilai variabel lingkungan: `1` = inventaris, `library` = durasi, ukuran video, dan gambar
+//! mini berkas yang jalurnya dibaca dari stdin (dipisah NUL, didahului folder gambar mini). Pembacaan itu memakai
+//! `Discoverer` dan decoder, yang memuat plugin demuxer/decoder dan menahan ~18 MB RSS di proses UI bila dijalankan
+//! di sana.
 
 use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use recco_platform::media::{
-    AudioCodec, AudioDevice, AudioEncoder, Container, MediaInventory, VideoCodec, VideoEncoder,
+    AudioCodec, AudioDevice, AudioEncoder, Container, LibraryInfo, MediaInventory, VideoCodec,
+    VideoEncoder,
 };
 
 /// Variabel lingkungan yang membuat biner Recco menjalankan probe lalu keluar.
 pub const PROBE_ENV: &str = "RECCO_MEDIA_PROBE";
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// Nilai `PROBE_ENV` untuk mode durasi.
-const DURATIONS_MODE: &str = "durations";
+/// Nilai `PROBE_ENV` untuk mode ringkasan rekaman.
+const LIBRARY_MODE: &str = "library";
 
 const VIDEO: [VideoCodec; 4] = [
     VideoCodec::H264,
@@ -127,61 +129,118 @@ pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
     }
 }
 
-/// Serialisasi durasi (satu baris per berkas, urutan dipertahankan).
-pub(crate) fn encode_durations(d: &[Option<Duration>]) -> String {
+/// Serialisasi ringkasan rekaman (satu baris per berkas, urutan dipertahankan). Gambar mini hanya ditandai ada atau
+/// tidak: jalurnya dihitung ulang oleh pemanggil dari folder cache, sehingga jalur tidak perlu melewati protokol baris.
+pub(crate) fn encode_library(items: &[LibraryInfo]) -> String {
     let mut out = String::new();
-    for v in d {
-        match v {
-            Some(v) => out += &format!("dur\t{}\n", v.as_nanos()),
-            None => out += "dur\t-\n",
-        }
+    for i in items {
+        let dur = i
+            .duration
+            .map_or_else(|| "-".to_owned(), |d| d.as_nanos().to_string());
+        let dim = i
+            .dimensions
+            .map_or_else(|| "-".to_owned(), |(w, h)| format!("{w}x{h}"));
+        let thumb = if i.thumbnail.is_some() { "1" } else { "-" };
+        out += &format!("item\t{dur}\t{dim}\t{thumb}\n");
     }
     out + "end\n"
 }
 
-/// Kebalikan `encode_durations`; jumlah harus tepat `n` dan ada penanda akhir.
-pub(crate) fn decode_durations(text: &str, n: usize) -> Result<Vec<Option<Duration>>, String> {
-    let mut out = Vec::with_capacity(n);
+/// Kebalikan `encode_library`; jumlah harus tepat `paths.len()` dan ada penanda akhir.
+pub(crate) fn decode_library(
+    text: &str,
+    paths: &[PathBuf],
+    thumbnails: &Path,
+) -> Result<Vec<LibraryInfo>, String> {
+    let mut out = Vec::with_capacity(paths.len());
     let mut complete = false;
     for line in text.lines() {
         match line.split('\t').collect::<Vec<_>>().as_slice() {
-            ["dur", "-"] => out.push(None),
-            ["dur", ns] => out.push(Some(Duration::from_nanos(
-                ns.parse()
-                    .map_err(|_| format!("durasi tidak valid: {ns}"))?,
-            ))),
+            ["item", dur, dim, thumb] => {
+                let duration = match *dur {
+                    "-" => None,
+                    ns => Some(Duration::from_nanos(
+                        ns.parse()
+                            .map_err(|_| format!("durasi tidak valid: {ns}"))?,
+                    )),
+                };
+                let dimensions = dim
+                    .split_once('x')
+                    .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)));
+                let thumbnail = match (*thumb, paths.get(out.len())) {
+                    ("1", Some(p)) => crate::thumbnail::cache_path(thumbnails, p),
+                    _ => None,
+                };
+                out.push(LibraryInfo {
+                    duration,
+                    dimensions,
+                    thumbnail,
+                });
+            }
             ["end"] => complete = true,
             _ => {}
         }
     }
-    if complete && out.len() == n {
+    if complete && out.len() == paths.len() {
         Ok(out)
     } else {
-        Err("keluaran durasi terpotong".into())
+        Err("keluaran ringkasan rekaman terpotong".into())
     }
 }
 
-fn durations_in_process(paths: &[PathBuf]) -> Vec<Option<Duration>> {
+/// Ringkasan rekaman di proses ini. `thumbnails` = `None`: tanpa gambar mini.
+fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<LibraryInfo> {
+    if let Some(dir) = thumbnails
+        && let Err(e) = std::fs::create_dir_all(dir)
+    {
+        tracing::warn!(error = %e, dir = %dir.display(), "folder gambar mini tidak dapat dibuat");
+    }
     paths
         .iter()
-        .map(|p| crate::finalize::inspect(p).ok().and_then(|i| i.duration))
+        .map(|p| {
+            let info = crate::finalize::inspect(p).ok();
+            let duration = info.as_ref().and_then(|i| i.duration);
+            let dimensions = info.and_then(|i| i.dimensions);
+            let thumbnail = thumbnails.zip(dimensions).and_then(|(dir, dim)| {
+                let dest = crate::thumbnail::cache_path(dir, p)?;
+                if dest.exists() {
+                    return Some(dest);
+                }
+                match crate::thumbnail::generate(p, &dest, dim, duration) {
+                    Ok(()) => Some(dest),
+                    Err(e) => {
+                        tracing::warn!(error = %e, file = %p.display(), "gambar mini tidak dapat dibuat");
+                        None
+                    }
+                }
+            });
+            LibraryInfo {
+                duration,
+                dimensions,
+                thumbnail,
+            }
+        })
         .collect()
 }
 
 /// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout.
 pub fn child_main() -> std::process::ExitCode {
     use std::io::Write;
-    let text = if std::env::var(PROBE_ENV).as_deref() == Ok(DURATIONS_MODE) {
+    let text = if std::env::var(PROBE_ENV).as_deref() == Ok(LIBRARY_MODE) {
         let mut input = Vec::new();
         if std::io::stdin().read_to_end(&mut input).is_err() {
             return std::process::ExitCode::FAILURE;
         }
-        let paths: Vec<PathBuf> = input
+        // Rekaman pertama = folder gambar mini, sisanya berkas rekaman.
+        let mut records = input
             .split(|b| *b == 0)
             .filter(|p| !p.is_empty())
-            .map(|p| PathBuf::from(std::ffi::OsStr::from_bytes(p)))
-            .collect();
-        encode_durations(&durations_in_process(&paths))
+            .map(|p| PathBuf::from(std::ffi::OsStr::from_bytes(p)));
+        let Some(thumbnails) = records.next() else {
+            return std::process::ExitCode::FAILURE;
+        };
+        let paths: Vec<PathBuf> = records.collect();
+        encode_library(&library_in_process(&paths, Some(&thumbnails)))
     } else {
         encode(&crate::discovery::inventory())
     };
@@ -196,21 +255,22 @@ pub fn child_main() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
-/// Durasi berkas, dibaca di proses anak; bila tidak bisa, di proses ini.
-pub(crate) fn durations(paths: &[PathBuf]) -> Vec<Option<Duration>> {
+/// Ringkasan rekaman, dibuat di proses anak. Bila proses anak gagal, durasi dan ukuran dibaca di proses ini tanpa
+/// gambar mini (mendekode video di proses UI menahan memori).
+pub(crate) fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
     if paths.is_empty() {
         return Vec::new();
     }
     let mut input = Vec::new();
-    for p in paths {
+    for p in std::iter::once(thumbnails).chain(paths.iter().map(PathBuf::as_path)) {
         input.extend_from_slice(p.as_os_str().as_bytes());
         input.push(0);
     }
-    match run_child(DURATIONS_MODE, input).and_then(|t| decode_durations(&t, paths.len())) {
+    match run_child(LIBRARY_MODE, input).and_then(|t| decode_library(&t, paths, thumbnails)) {
         Ok(d) => d,
         Err(e) => {
-            tracing::warn!(error = %e, "durasi di proses anak gagal; dibaca di proses ini");
-            durations_in_process(paths)
+            tracing::warn!(error = %e, "ringkasan rekaman di proses anak gagal; dibaca di proses ini");
+            library_in_process(paths, None)
         }
     }
 }
@@ -275,42 +335,73 @@ mod tests {
     use super::*;
 
     #[test]
-    fn durations_roundtrip_and_reject_truncation() {
-        let d = vec![
-            Some(Duration::from_millis(10_250)),
-            None,
-            Some(Duration::ZERO),
+    fn library_roundtrip_and_reject_truncation() {
+        let dir = std::env::temp_dir().join(format!("recco-libipc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.mp4");
+        std::fs::write(&a, b"x").unwrap();
+        let paths = vec![a.clone(), dir.join("b.webm"), dir.join("c.mkv")];
+        let items = vec![
+            LibraryInfo {
+                duration: Some(Duration::from_millis(10_250)),
+                dimensions: Some((1920, 1080)),
+                thumbnail: crate::thumbnail::cache_path(&dir, &a),
+            },
+            LibraryInfo::default(),
+            LibraryInfo {
+                duration: Some(Duration::ZERO),
+                dimensions: None,
+                thumbnail: None,
+            },
         ];
-        assert_eq!(decode_durations(&encode_durations(&d), 3).unwrap(), d);
+        let text = encode_library(&items);
+        assert_eq!(decode_library(&text, &paths, &dir).unwrap(), items);
         assert!(
-            decode_durations(&encode_durations(&d), 2).is_err(),
+            decode_library(&text, &paths[..2], &dir).is_err(),
             "jumlah salah"
         );
         assert!(
-            decode_durations("dur\t5\n", 1).is_err(),
+            decode_library("item\t5\t-\t-\n", &paths[..1], &dir).is_err(),
             "tanpa penanda akhir"
         );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Mode anak yang sama dengan yang dijalankan proses anak, pada rekaman nyata dari pipeline produksi.
+    /// Mode anak yang sama dengan yang dijalankan proses anak, pada rekaman nyata dari encoder produksi.
     #[test]
-    fn child_mode_reads_durations_of_real_files() {
+    fn child_mode_reads_length_size_and_makes_a_thumbnail() {
         gst::init().unwrap();
-        let dir = std::env::temp_dir().join(format!("recco-dur-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("recco-lib-{}", std::process::id()));
+        let thumbs = dir.join("thumbs");
         std::fs::create_dir_all(&dir).unwrap();
         let ok = dir.join("ok.mkv");
         let p = gst::parse::launch(&format!(
-            "videotestsrc num-buffers=60 ! video/x-raw,framerate=30/1,width=64,height=48 ! vp8enc ! matroskamux ! filesink location={}",
+            "videotestsrc num-buffers=60 ! video/x-raw,framerate=30/1,width=320,height=180 ! vp8enc ! matroskamux ! filesink location={}",
             ok.display()
         ))
         .unwrap();
         crate::discovery::run_to_eos(&p.downcast().unwrap(), Duration::from_secs(20)).unwrap();
         let bad = dir.join("rusak.mkv");
         std::fs::write(&bad, b"bukan video").unwrap();
-        let d = durations_in_process(&[ok, bad, dir.join("tidak-ada.mkv")]);
-        let first = d[0].unwrap();
+        let d = library_in_process(&[ok.clone(), bad, dir.join("tidak-ada.mkv")], Some(&thumbs));
+        let first = d[0].duration.unwrap();
         assert!((first.as_secs_f64() - 2.0).abs() < 0.2, "{first:?}");
-        assert_eq!(&d[1..], &[None, None]);
+        assert_eq!(d[0].dimensions, Some((320, 180)));
+        let thumb = d[0].thumbnail.clone().expect("gambar mini dibuat");
+        let png = std::fs::read(&thumb).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n", "berkas PNG");
+        let w = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        let h = u32::from_be_bytes(png[20..24].try_into().unwrap());
+        assert_eq!((w, h), (192, 108), "ukuran gambar mini");
+        assert_eq!(&d[1..], &[LibraryInfo::default(), LibraryInfo::default()]);
+        // Dipakai ulang tanpa dibuat ulang.
+        let before = std::fs::metadata(&thumb).unwrap().modified().unwrap();
+        let again = library_in_process(&[ok], Some(&thumbs));
+        assert_eq!(again[0].thumbnail.as_ref(), Some(&thumb));
+        assert_eq!(
+            std::fs::metadata(&thumb).unwrap().modified().unwrap(),
+            before
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

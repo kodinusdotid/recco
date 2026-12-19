@@ -175,6 +175,8 @@ dilakukan pemilik. Langkah ada di laporan akhir sesi; hasil dicatat di sini.
 | M12 | Jendela: ukuran berkas = ukuran jendela saat mulai (bukan seluruh monitor, tanpa area di luar jendela); ubah ukuran → pita hitam, tidak diregangkan | belum |
 | M13 | Audio sistem OFF saat musik diputar: musik tetap terdengar tanpa putus, berkas tanpa audio; ON lagi tanpa memulai ulang pemutar → berkas berisi musik | belum |
 | M14 | Screenshot: dimensi di toast = dimensi area/jendela/layar yang dipilih | belum |
+| M15 | MP4 lewat portal nyata (Format video Otomatis atau MP4): berkas `.mp4` diputar dari Beranda, suara dan gambar sinkron, jeda/lanjut bekerja | belum |
+| M16 | Galat nyata (mis. pilih mikrofon lalu cabut sebelum REC): dialog menjelaskan apa yang terjadi dan langkahnya; "Detail teknis" berisi pesan asli | belum |
 
 ### Rekaman yang ada di `~/Videos/Recco` (dibuat pemilik; skenario belum dikonfirmasi)
 
@@ -193,6 +195,21 @@ sinkronisasi, dan kecocokan ukuran dengan jendela hanya dapat dipastikan pemilik
 
 Ukuran 1460×756 dan 1398×880 bukan ukuran monitor, jadi kemungkinan rekaman jendela (M2/M12), tetapi belum
 diketahui apakah ukuran itu sama dengan jendela yang direkam dan apakah dibuat sebelum atau sesudah perbaikan crop.
+
+## UI dan bahasa (pasca-MP4)
+
+Tangkapan dari harness (`MediaPlatform` tiruan, tanpa layar/mikrofon nyata) pada 1000 × 680, mode gelap dan terang:
+semua halaman, baris "Pengaturan lanjutan" terbuka di Video dan Audio, toolbar merekam/dijeda, mode Wilayah, dan
+dialog galat dengan "Detail teknis" terbuka. Daftar rekaman terbaru memakai enam rekaman nyata pemilik (hanya dibaca).
+
+| Pemeriksaan | Bukti | Hasil |
+|---|---|---|
+| Tidak ada ringkasan berpanah, nama elemen GStreamer, atau grup Build/Runtime di halaman | uji `recco-ui-gtk` (label pilihan tanpa "enc"/"→") + tangkapan semua halaman | lulus |
+| Gambar mini 96 × 54 untuk 6 rekaman nyata, kolom teks sejajar pada rasio 16:9 maupun bukan | tangkapan Beranda gelap/terang; proses anak 0,5 s untuk 6 berkas | lulus |
+| Gambar mini tidak dibuat ulang bila berkas tidak berubah; berganti bila berkas berubah | `child_mode_reads_length_size_and_makes_a_thumbnail`, `cache_name_changes_when_the_file_changes` | lulus |
+| Dialog galat: pesan biasa di atas, teks mentah hanya di expander "Detail teknis" | tangkapan `failure.png` gelap/terang | lulus |
+| Slice 1 system test setelah perubahan | 25/25; CPU idle 0,033%, RSS 131,1 MB | lulus |
+| RSS dengan 6 rekaman dan gambar mini termuat | 135 MB (< 150 MB) | lulus |
 
 ## Keterbatasan dan evaluasi
 

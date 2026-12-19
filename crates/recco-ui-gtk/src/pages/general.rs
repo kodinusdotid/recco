@@ -1,4 +1,4 @@
-//! Umum: folder keluaran, perilaku jendela/startup, diagnostik.
+//! Umum: folder rekaman, perilaku jendela/startup, informasi sistem.
 
 use std::rc::Rc;
 
@@ -7,17 +7,14 @@ use adw::prelude::*;
 use super::{group, link_row, output_folder_row};
 use crate::window::Ctx;
 
-const UNSUPPORTED: &str = "Belum didukung pada versi ini.";
+const UNSUPPORTED: &str = "Belum dapat diubah di versi ini.";
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let storage = group("Penyimpanan", None);
     storage.add(&output_folder_row(ctx, true));
 
     let s = ctx.settings();
-    let behaviour = group(
-        "Jendela dan startup",
-        Some("Ditampilkan sesuai konfigurasi; pengubahannya belum didukung pada versi ini."),
-    );
+    let behaviour = group("Jendela dan startup", Some(UNSUPPORTED));
     for (title, subtitle, value) in [
         (
             "Mulai dalam keadaan diminimalkan",
@@ -40,10 +37,10 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         behaviour.add(&row);
     }
 
-    let help = group("Pemecahan masalah", None);
+    let help = group("Bantuan", None);
     help.add(&link_row(
-        "Diagnostik lingkungan",
-        "Laporan versi sistem dan toolkit yang dapat disalin ke laporan bug (Ctrl+D).",
+        "Informasi sistem",
+        "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D).",
         "app.diagnostics",
         None,
         None,

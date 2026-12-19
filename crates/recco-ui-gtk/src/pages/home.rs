@@ -1,4 +1,6 @@
-//! Beranda: kesiapan merekam, pratinjau saat merekam, sumber dan audio, penyimpanan, rekaman terbaru, pemulihan.
+//! Beranda: tombol mulai merekam (titik fokus layar), rekaman terbaru, apa yang ikut direkam, penyimpanan, pemulihan.
+//!
+//! Urutan mengikuti dua hal yang paling sering dilakukan di sini: mulai merekam, lalu membuka hasilnya.
 
 use std::rc::Rc;
 
@@ -10,18 +12,23 @@ use recco_platform::{PixelFormat, VideoFrame};
 use super::{group, link_row, notice_label, output_folder_row, pill};
 use crate::icons;
 use crate::model::{
-    AudioKind, PrimaryAction, audio_indicator, format_elapsed, format_size, selection_summary,
+    AudioKind, PrimaryAction, audio_indicator, format_elapsed, format_size, mode_label,
+    recording_summary,
 };
 use crate::session::{LOW_SPACE, LibraryItem, LibraryState};
 use crate::window::Ctx;
+
+/// Ukuran tampil gambar mini (16:9). Berkasnya dua kali lebih besar agar tajam pada skala 2×.
+const THUMB_W: i32 = 96;
+const THUMB_H: i32 = 54;
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     vec![
         recovery(ctx),
         readiness(ctx).upcast(),
+        recent(ctx).upcast(),
         sources(ctx).upcast(),
         storage(ctx).upcast(),
-        recent(ctx).upcast(),
     ]
 }
 
@@ -36,7 +43,7 @@ fn recovery(ctx: &Rc<Ctx>) -> gtk::Widget {
         ctx.on_library(move |l: &LibraryState| {
             let n = l.unfinished.len();
             banner.set_title(&format!(
-                "{n} rekaman belum selesai ditemukan (mis. setelah Recco berhenti mendadak). Bagian yang sudah terekam dapat dipulihkan."
+                "Ada {n} rekaman yang belum selesai disimpan, misalnya karena Recco tertutup mendadak. Bagian yang sudah terekam dapat dipulihkan."
             ));
             banner.set_revealed(n > 0);
         });
@@ -123,12 +130,11 @@ fn readiness(ctx: &Rc<Ctx>) -> gtk::Box {
         let Some(c) = c.upgrade() else { return };
         let (t, r) = match (m.primary, m.primary_enabled) {
             (PrimaryAction::Record, true) => {
-                let combo = c
-                    .selection()
-                    .as_ref()
-                    .map(selection_summary)
-                    .unwrap_or_default();
-                ("Siap merekam", format!("Tekan REC atau Ctrl+R. {combo}"))
+                let sel = c.selection();
+                (
+                    "Siap merekam",
+                    recording_summary(c.mode.get(), sel.as_ref().ok(), &c.settings()),
+                )
             }
             (PrimaryAction::Record, false) => (
                 "Belum dapat merekam",
@@ -143,25 +149,38 @@ fn readiness(ctx: &Rc<Ctx>) -> gtk::Box {
         state_reason.set_label(&r);
         state_reason.set_visible(!r.is_empty());
         hero.set_visible(m.primary == PrimaryAction::Record);
-        hero.set_tooltip_text(m.primary_reason.as_deref());
+        hero.set_tooltip_text(Some(
+            m.primary_reason
+                .as_deref()
+                .unwrap_or("Mulai merekam (Ctrl+R)"),
+        ));
     });
     ctx.countdown.connect(move |n| {
         reason.set_visible(true);
         reason.set_label(&format!(
-            "Perekaman dimulai dalam {n} detik. Tekan STOP untuk membatalkan."
+            "Rekaman dimulai dalam {n} detik. Tekan STOP untuk membatalkan."
         ));
     });
     card
 }
 
+fn mode_icon(mode: SourceKind) -> &'static str {
+    match mode {
+        SourceKind::Monitor => icons::SCREEN,
+        SourceKind::Window => icons::WINDOW,
+        SourceKind::Region => icons::REGION,
+    }
+}
+
 fn sources(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
-    let g = group("Sumber dan audio", None);
+    let g = group("Yang ikut direkam", None);
 
     let source = adw::ActionRow::builder()
-        .title("Sumber tangkapan")
+        .title("Area rekaman")
         .use_markup(false)
         .build();
-    source.add_prefix(&gtk::Image::from_icon_name(icons::SCREEN));
+    let source_icon = gtk::Image::new();
+    source.add_prefix(&source_icon);
     let state = pill("", false);
     source.add_suffix(&state);
     g.add(&source);
@@ -169,8 +188,11 @@ fn sources(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         let c = Rc::downgrade(ctx);
         ctx.on_settings(move |_| {
             let Some(c) = c.upgrade() else { return };
+            let mode = c.mode.get();
             let cap = c.caps().recording.clone();
-            source.set_subtitle(cap.reason().unwrap_or(mode_hint(c.mode.get())));
+            source_icon.set_icon_name(Some(mode_icon(mode)));
+            source.set_title(&format!("Area rekaman: {}", mode_label(mode)));
+            source.set_subtitle(cap.reason().unwrap_or(mode_hint(mode)));
             state.set_label(if cap.is_available() {
                 "Tersedia"
             } else {
@@ -221,19 +243,6 @@ fn sources(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
 fn storage(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     let g = group("Penyimpanan", None);
     g.add(&output_folder_row(ctx, false));
-    let format = link_row("Format", "", "win.navigate", Some("video"), None);
-    g.add(&format);
-    {
-        let c = Rc::downgrade(ctx);
-        ctx.on_settings(move |s| {
-            let Some(c) = c.upgrade() else { return };
-            let combo = match &*c.selection() {
-                Ok(sel) => selection_summary(sel),
-                Err(e) => e.clone(),
-            };
-            format.set_subtitle(&format!("{combo} · {} fps", s.fps));
-        });
-    }
     let (space, space_label) = notice_label("");
     let row = adw::PreferencesRow::builder()
         .activatable(false)
@@ -245,7 +254,7 @@ fn storage(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         let low = l.free_bytes.is_some_and(|f| f < LOW_SPACE);
         if let Some(f) = l.free_bytes {
             space_label.set_label(&format!(
-                "Ruang kosong tinggal {}. Rekaman panjang dapat terpotong; kosongkan ruang atau pilih folder lain.",
+                "Ruang kosong tinggal {}. Rekaman panjang dapat terpotong. Kosongkan ruang atau pilih folder lain di halaman Keluaran.",
                 format_size(f)
             ));
         }
@@ -254,21 +263,96 @@ fn storage(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     g
 }
 
-fn item_row(item: &LibraryItem) -> adw::ActionRow {
+/// Gambar mini sebagai paintable berukuran tetap `THUMB_W` × `THUMB_H`, dipotong agar memenuhi bidang (cover).
+/// Ukuran alami `gtk::Picture` mengikuti ukuran paintable; tekstur PNG (192 px) akan membuat setiap baris selebar
+/// gambarnya. Tekstur aslinya tetap dipakai saat menggambar, jadi tetap tajam pada skala 2×.
+fn thumb_paintable(path: &std::path::Path) -> Option<gdk::Paintable> {
+    let tex = gdk::Texture::from_filename(path)
+        .map_err(|e| tracing::debug!(error = %e, "gambar mini tidak dapat dimuat"))
+        .ok()?;
+    #[allow(clippy::cast_precision_loss)]
+    let (tw, th, w, h) = (
+        tex.width() as f32,
+        tex.height() as f32,
+        THUMB_W as f32,
+        THUMB_H as f32,
+    );
+    if tw <= 0.0 || th <= 0.0 {
+        return None;
+    }
+    let scale = (w / tw).max(h / th);
+    let (dw, dh) = (tw * scale, th * scale);
+    let snap = gtk::Snapshot::new();
+    snap.push_clip(&gtk::graphene::Rect::new(0.0, 0.0, w, h));
+    snap.append_texture(
+        &tex,
+        &gtk::graphene::Rect::new((w - dw) / 2.0, (h - dh) / 2.0, dw, dh),
+    );
+    snap.pop();
+    snap.to_paintable(Some(&gtk::graphene::Size::new(w, h)))
+}
+
+/// Gambar mini rekaman, atau ikon berkas video dengan ukuran yang sama bila gambar mini belum ada.
+fn thumbnail(item: &LibraryItem) -> gtk::Widget {
+    let frame = gtk::Box::builder()
+        .width_request(THUMB_W)
+        .height_request(THUMB_H)
+        .valign(gtk::Align::Center)
+        .margin_top(6)
+        .margin_bottom(6)
+        .overflow(gtk::Overflow::Hidden)
+        .css_classes(["recco-thumb"])
+        .build();
+    match item.thumbnail.as_deref().and_then(thumb_paintable) {
+        Some(paintable) => {
+            let pic = gtk::Picture::builder()
+                .paintable(&paintable)
+                .content_fit(gtk::ContentFit::Cover)
+                .alternative_text(format!("Gambar mini {}", item.name))
+                .build();
+            frame.append(&pic);
+        }
+        None => {
+            frame.add_css_class("placeholder");
+            frame.append(
+                &gtk::Image::builder()
+                    .icon_name(icons::VIDEO_FILE)
+                    .pixel_size(20)
+                    .hexpand(true)
+                    .halign(gtk::Align::Center)
+                    .valign(gtk::Align::Center)
+                    .build(),
+            );
+        }
+    }
+    frame.upcast()
+}
+
+/// Keterangan rekaman: durasi, resolusi, ukuran, waktu. Nilai yang tidak terbaca dilewati, tidak ditebak.
+fn item_details(item: &LibraryItem) -> String {
     let when = item
         .modified
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .and_then(|s| glib::DateTime::from_unix_local(s).ok())
         .and_then(|d| d.format("%d-%m-%Y %H:%M").ok())
-        .map(|s| s.to_string())
-        .unwrap_or_default();
-    let dur = item
-        .duration
-        .map_or_else(|| "durasi ?".to_owned(), format_elapsed);
+        .map(|s| s.to_string());
+    let mut parts = Vec::new();
+    if let Some(d) = item.duration {
+        parts.push(format_elapsed(d));
+    }
+    if let Some((w, h)) = item.dimensions {
+        parts.push(format!("{w} × {h}"));
+    }
+    parts.push(format_size(item.size));
+    parts.extend(when);
+    parts.join(" · ")
+}
+
+fn item_row(item: &LibraryItem) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(&item.name)
-        .subtitle(format!("{dur} · {} · {when}", format_size(item.size)))
+        .subtitle(item_details(item))
         .use_markup(false)
         .activatable(true)
         .build();
@@ -276,7 +360,7 @@ fn item_row(item: &LibraryItem) -> adw::ActionRow {
     let path = item.path.to_string_lossy().to_string();
     row.set_action_name(Some("win.open-file"));
     row.set_action_target_value(Some(&path.to_variant()));
-    row.add_prefix(&gtk::Image::from_icon_name(icons::VIDEO_FILE));
+    row.add_prefix(&thumbnail(item));
     let folder = gtk::Button::builder()
         .icon_name(icons::FOLDER_OPEN)
         .css_classes(["flat"])
@@ -285,27 +369,66 @@ fn item_row(item: &LibraryItem) -> adw::ActionRow {
         .action_name("win.show-file")
         .action_target(&path.to_variant())
         .build();
-    folder.update_property(&[gtk::accessible::Property::Label("Tampilkan di folder")]);
+    folder.update_property(&[gtk::accessible::Property::Label(&format!(
+        "Tampilkan {} di folder",
+        item.name
+    ))]);
     row.add_suffix(&folder);
-    row.set_tooltip_text(Some("Putar dengan pemutar default"));
+    row.set_tooltip_text(Some("Putar dengan pemutar video bawaan"));
     row
+}
+
+/// Baris keterangan (memuat, kosong, galat) untuk daftar rekaman.
+fn status_row(title: &str) -> adw::ActionRow {
+    adw::ActionRow::builder()
+        .title(title)
+        .use_markup(false)
+        .build()
 }
 
 fn recent(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     let g = group("Rekaman terbaru", None);
-    let rows: Rc<std::cell::RefCell<Vec<gtk::Widget>>> = Rc::default();
-    let empty = adw::ActionRow::builder()
-        .title("Belum ada rekaman di folder keluaran.")
-        .use_markup(false)
+    let open = gtk::Button::builder()
+        .css_classes(["flat"])
+        .valign(gtk::Align::Center)
+        .tooltip_text("Buka folder rekaman di aplikasi Berkas")
         .build();
-    empty.add_css_class("dim-label");
+    let open_content = gtk::Box::builder().spacing(6).build();
+    open_content.append(&gtk::Image::from_icon_name(icons::FOLDER_OPEN));
+    open_content.append(&gtk::Label::new(Some("Buka folder")));
+    open.set_child(Some(&open_content));
+    {
+        let c = Rc::downgrade(ctx);
+        open.connect_clicked(move |_| {
+            if let Some(c) = c.upgrade() {
+                super::open_folder(&c);
+            }
+        });
+    }
+    g.set_header_suffix(Some(&open));
+
+    let rows: Rc<std::cell::RefCell<Vec<gtk::Widget>>> = Rc::default();
+    let loading = status_row("Memuat daftar rekaman…");
+    loading.add_prefix(&adw::Spinner::new());
+    g.add(&loading);
+    let empty = status_row("Belum ada rekaman");
+    empty.set_subtitle("Rekaman yang selesai disimpan muncul di sini. Tekan Mulai merekam untuk membuat yang pertama.");
+    empty.set_visible(false);
     g.add(&empty);
+    let unreadable = status_row("Folder rekaman tidak dapat dibaca");
+    unreadable.set_subtitle("Periksa izin foldernya, atau pilih folder lain di halaman Keluaran.");
+    unreadable.add_prefix(&gtk::Image::from_icon_name(icons::INFO));
+    unreadable.set_visible(false);
+    g.add(&unreadable);
+
     let g2 = g.clone();
     ctx.on_library(move |l| {
         for r in rows.borrow_mut().drain(..) {
             g2.remove(&r);
         }
-        empty.set_visible(l.scanned && l.recent.is_empty());
+        loading.set_visible(!l.scanned);
+        unreadable.set_visible(l.scanned && l.unreadable);
+        empty.set_visible(l.scanned && !l.unreadable && l.recent.is_empty());
         for item in &l.recent {
             let r = item_row(item);
             g2.add(&r);
@@ -315,17 +438,11 @@ fn recent(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     g
 }
 
-/// Penjelasan cara sumber dipilih untuk mode rekam.
+/// Cara area rekaman dipilih untuk mode rekam.
 fn mode_hint(mode: SourceKind) -> &'static str {
     match mode {
-        SourceKind::Monitor => {
-            "Mode Layar: monitor dipilih di dialog sistem saat perekaman dimulai."
-        }
-        SourceKind::Window => {
-            "Mode Jendela: jendela dipilih di dialog sistem saat perekaman dimulai."
-        }
-        SourceKind::Region => {
-            "Mode Wilayah: pilih monitor di dialog sistem, lalu seret persegi pada tangkapannya."
-        }
+        SourceKind::Monitor => "Layarnya dipilih di dialog sistem saat rekaman dimulai.",
+        SourceKind::Window => "Jendelanya dipilih di dialog sistem saat rekaman dimulai.",
+        SourceKind::Region => "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya.",
     }
 }

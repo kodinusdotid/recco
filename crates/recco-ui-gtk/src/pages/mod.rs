@@ -376,7 +376,7 @@ pub(crate) fn effective_output_dir(s: &Settings) -> PathBuf {
 fn output_dir_text(s: &Settings) -> String {
     let p = effective_output_dir(s).display().to_string();
     if s.output_dir.is_empty() {
-        format!("{p} (default)")
+        format!("{p} (bawaan)")
     } else {
         p
     }
@@ -385,7 +385,7 @@ fn output_dir_text(s: &Settings) -> String {
 /// Baris folder keluaran. `editable`: tampilkan tombol Pilih dan Kembalikan.
 fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
-        .title("Folder keluaran")
+        .title("Folder rekaman")
         .use_markup(false)
         .css_classes(["property"])
         .build();
@@ -393,9 +393,9 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
 
     if editable {
         let choose = gtk::Button::builder()
-            .label("Pilih…")
+            .label("Ganti…")
             .valign(gtk::Align::Center)
-            .tooltip_text("Pilih folder untuk menyimpan rekaman")
+            .tooltip_text("Pilih folder lain untuk menyimpan rekaman")
             .build();
         let c = Rc::clone(ctx);
         choose.connect_clicked(move |_| choose_folder(&c));
@@ -407,7 +407,7 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         .css_classes(["flat"])
         .tooltip_text("Buka folder di Berkas")
         .build();
-    open.update_property(&[gtk::accessible::Property::Label("Buka folder keluaran")]);
+    open.update_property(&[gtk::accessible::Property::Label("Buka folder rekaman")]);
     {
         let c = Rc::clone(ctx);
         open.connect_clicked(move |_| open_folder(&c));
@@ -418,18 +418,18 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         .icon_name(icons::RESET)
         .valign(gtk::Align::Center)
         .css_classes(["flat"])
-        .tooltip_text("Kembalikan ke folder default")
+        .tooltip_text("Kembalikan ke folder bawaan")
         .visible(false)
         .build();
     reset.update_property(&[gtk::accessible::Property::Label(
-        "Kembalikan folder keluaran ke default",
+        "Kembalikan folder rekaman ke folder bawaan",
     )]);
     if editable {
         let c = Rc::clone(ctx);
         reset.connect_clicked(move |_| {
             let mut s = c.settings();
             s.output_dir.clear();
-            c.save_settings(s, "Folder keluaran dikembalikan ke default.");
+            c.save_settings(s, "Folder rekaman dikembalikan ke folder bawaan.");
         });
         row.add_suffix(&reset);
     }
@@ -455,7 +455,7 @@ fn choose_folder(ctx: &Rc<Ctx>) {
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
         let dialog = gtk::FileDialog::builder()
-            .title("Pilih folder keluaran")
+            .title("Pilih folder rekaman")
             .accept_label("Pilih")
             .modal(true)
             .build();
@@ -465,16 +465,17 @@ fn choose_folder(ctx: &Rc<Ctx>) {
             Ok(f) => f,
             Err(e) if is_dismissed(&e) => return,
             Err(e) => {
-                ctx.toast(&format!("Dialog folder gagal dibuka: {e}"));
+                tracing::warn!(error = %e, "pemilih folder gagal dibuka");
+                ctx.toast("Pemilih folder tidak dapat dibuka. Coba lagi.");
                 return;
             }
         };
         let Some(path) = folder.path() else {
-            ctx.toast("Folder harus berada di sistem berkas lokal.");
+            ctx.toast("Pilih folder di komputer ini, bukan di lokasi jaringan.");
             return;
         };
         let Some(path_str) = path.to_str() else {
-            ctx.toast("Nama folder memuat karakter yang tidak didukung.");
+            ctx.toast("Nama folder memuat karakter yang tidak didukung. Pilih folder lain.");
             return;
         };
         match folder
@@ -487,11 +488,12 @@ fn choose_folder(ctx: &Rc<Ctx>) {
         {
             Ok(info) if info.boolean("access::can-write") => {}
             Ok(_) => {
-                ctx.toast("Folder tidak dapat ditulisi. Pilih folder lain.");
+                ctx.toast("Recco tidak diizinkan menyimpan di folder itu. Pilih folder lain.");
                 return;
             }
             Err(e) => {
-                ctx.toast(&format!("Folder tidak dapat diperiksa: {e}"));
+                tracing::warn!(error = %e, "folder tidak dapat diperiksa");
+                ctx.toast("Folder itu tidak dapat diperiksa. Pilih folder lain.");
                 return;
             }
         }
@@ -500,7 +502,7 @@ fn choose_folder(ctx: &Rc<Ctx>) {
             return;
         }
         s.output_dir = path_str.to_owned();
-        ctx.save_settings(s, "Folder keluaran disimpan.");
+        ctx.save_settings(s, "Folder rekaman disimpan.");
     });
 }
 
@@ -519,11 +521,13 @@ fn open_folder(ctx: &Rc<Ctx>) {
         {
             Ok(i) if i.file_type() == gio::FileType::Directory => {}
             Ok(_) => {
-                ctx.toast("Lokasi keluaran bukan folder.");
+                ctx.toast(
+                    "Lokasi penyimpanan bukan folder. Pilih folder lain di halaman Keluaran.",
+                );
                 return;
             }
             Err(_) => {
-                ctx.toast("Folder keluaran belum ada.");
+                ctx.toast("Folder rekaman belum ada. Folder dibuat saat rekaman pertama disimpan.");
                 return;
             }
         }
@@ -531,7 +535,8 @@ fn open_folder(ctx: &Rc<Ctx>) {
         if let Err(e) = launcher.launch_future(Some(&ctx.window)).await
             && !is_dismissed(&e)
         {
-            ctx.toast(&format!("Folder tidak dapat dibuka: {e}"));
+            tracing::warn!(error = %e, "folder tidak dapat dibuka");
+            ctx.toast("Folder tidak dapat dibuka di aplikasi Berkas.");
         }
     });
 }

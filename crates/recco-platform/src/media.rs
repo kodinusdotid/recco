@@ -98,7 +98,7 @@ impl Container {
     pub fn label(self) -> &'static str {
         match self {
             Self::Mp4 => "MP4",
-            Self::Mkv => "Matroska (MKV)",
+            Self::Mkv => "MKV",
             Self::WebM => "WebM",
         }
     }
@@ -127,7 +127,7 @@ pub fn container_supports(
     }
     let audio = a.map_or(String::new(), |a| format!(" + {}", a.label()));
     Err(format!(
-        "{} tidak mendukung {}{audio}.",
+        "Format {} tidak dapat memuat video {}{audio}. Pilih format lain di halaman Video, atau encoder Otomatis.",
         c.label(),
         v.label()
     ))
@@ -286,14 +286,17 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
             Some(e) => vec![e],
             None => {
                 return Err(format!(
-                    "Encoder video \"{}\" tidak tersedia pada sistem ini.",
+                    "Encoder video yang dipilih ({}) tidak tersedia di komputer ini. Pilih Otomatis di \
+                     Pengaturan lanjutan halaman Video.",
                     p.video_encoder
                 ));
             }
         }
     };
     if videos.is_empty() {
-        return Err("Tidak ada encoder video yang berfungsi. Pasang plugin GStreamer encoder (mis. VP9 atau H.264).".into());
+        return Err("Recco belum dapat merekam karena tidak ada encoder video yang berfungsi di komputer ini. \
+             Pasang paket gstreamer1.0-plugins-good (WebM) atau gstreamer1.0-plugins-ugly (MP4)."
+            .into());
     }
 
     let audios: Vec<Option<&AudioEncoder>> = if !p.audio {
@@ -302,7 +305,9 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         let mut a: Vec<_> = inv.audio_encoders.iter().collect();
         a.sort_by_key(|e| audio_rank(e));
         if a.is_empty() {
-            return Err("Audio aktif, tetapi tidak ada encoder audio yang berfungsi.".into());
+            return Err("Audio aktif, tetapi tidak ada encoder audio yang berfungsi di komputer ini. Matikan audio \
+                 sistem dan mikrofon di halaman Audio, atau pasang paket gstreamer1.0-plugins-base."
+                .into());
         }
         a.into_iter().map(Some).collect()
     } else {
@@ -310,7 +315,8 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
             Some(e) => vec![Some(e)],
             None => {
                 return Err(format!(
-                    "Encoder audio \"{}\" tidak tersedia pada sistem ini.",
+                    "Encoder audio yang dipilih ({}) tidak tersedia di komputer ini. Pilih Otomatis di \
+                     Pengaturan lanjutan halaman Audio.",
                     p.audio_encoder
                 ));
             }
@@ -326,18 +332,26 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
             .filter(|c| inv.containers.contains(c))
             .collect()
     } else {
-        let c = Container::from_id(p.container)
-            .ok_or_else(|| format!("Container \"{}\" tidak dikenal.", p.container))?;
+        let c = Container::from_id(p.container).ok_or_else(|| {
+            format!(
+                "Format \"{}\" tidak dikenal. Pilih format lain di halaman Video.",
+                p.container
+            )
+        })?;
         if !inv.containers.contains(&c) {
             return Err(format!(
-                "Muxer {} tidak tersedia pada sistem ini.",
+                "Format {} tidak tersedia di komputer ini. Pilih format lain di halaman Video.",
                 c.label()
             ));
         }
         vec![c]
     };
     if containers.is_empty() {
-        return Err("Tidak ada muxer yang tersedia.".into());
+        return Err(
+            "Tidak ada format berkas video yang tersedia di komputer ini. Pasang paket \
+             gstreamer1.0-plugins-good."
+                .into(),
+        );
     }
 
     // Container lebih dulu (urutan format di atas), lalu encoder video dan audio sesuai peringkat.
@@ -366,7 +380,10 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
     if containers == [Container::Mp4] {
         return Err(mp4_unavailable(inv, p));
     }
-    Err(first_err.unwrap_or_else(|| "Kombinasi encoder dan container tidak didukung.".into()))
+    Err(first_err.unwrap_or_else(|| {
+        "Encoder dan format video yang dipilih tidak dapat dipakai bersama. Pilih Otomatis di halaman Video."
+            .into()
+    }))
 }
 
 /// Alasan MP4 (dipilih eksplisit) tidak dapat dipakai, dengan langkah yang dapat diambil pengguna.
@@ -498,8 +515,10 @@ pub enum RecordingEvent {
     Finished(RecordingResult),
     /// Gagal. `partial` = berkas kerja yang tersisa dan dapat dipulihkan, bila ada.
     Failed {
-        /// Pesan untuk pengguna.
+        /// Pesan untuk pengguna: apa yang terjadi dan apa yang dapat dilakukan.
         message: String,
+        /// Detail teknis (mis. galat GStreamer atau portal), hanya untuk tampilan diagnostik.
+        detail: Option<String>,
         /// Berkas kerja yang tersisa.
         partial: Option<PathBuf>,
         /// Pengguna membatalkan dialog pemilihan (bukan kesalahan).
@@ -531,6 +550,19 @@ pub struct MediaInfo {
     pub has_video: bool,
     /// Ada stream audio.
     pub has_audio: bool,
+    /// Lebar dan tinggi stream video pertama.
+    pub dimensions: Option<(u32, u32)>,
+}
+
+/// Ringkasan satu rekaman untuk daftar rekaman terbaru.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LibraryInfo {
+    /// Durasi; `None` = tidak terbaca.
+    pub duration: Option<Duration>,
+    /// Lebar dan tinggi video.
+    pub dimensions: Option<(u32, u32)>,
+    /// Gambar mini PNG di folder cache yang diberikan pemanggil.
+    pub thumbnail: Option<PathBuf>,
 }
 
 /// Kemampuan media platform. Metode yang memblokir harus dipanggil di luar thread UI.
@@ -552,12 +584,22 @@ pub trait MediaPlatform: Send + Sync {
     ) -> Result<RecordingResult, String>;
     /// Baca metadata berkas (memblokir).
     fn inspect(&self, path: &Path) -> Result<MediaInfo, String>;
-    /// Durasi beberapa berkas (memblokir), urutan sama dengan `paths`; `None` = tidak diketahui. Untuk daftar
-    /// rekaman; implementasi boleh membacanya di proses terpisah agar pustaka media tidak tinggal di proses UI.
-    fn durations(&self, paths: &[std::path::PathBuf]) -> Vec<Option<Duration>> {
+    /// Durasi, ukuran video, dan gambar mini beberapa berkas (memblokir), urutan sama dengan `paths`. Gambar mini
+    /// ditulis ke `thumbnails` dan dipakai ulang selama berkasnya tidak berubah. Untuk daftar rekaman; implementasi
+    /// boleh mengerjakannya di proses terpisah agar pustaka media tidak tinggal di proses UI. Bawaan: tanpa gambar
+    /// mini.
+    fn describe(&self, paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
+        let _ = thumbnails;
         paths
             .iter()
-            .map(|p| self.inspect(p).ok().and_then(|i| i.duration))
+            .map(|p| {
+                let info = self.inspect(p).ok();
+                LibraryInfo {
+                    duration: info.as_ref().and_then(|i| i.duration),
+                    dimensions: info.and_then(|i| i.dimensions),
+                    thumbnail: None,
+                }
+            })
             .collect()
     }
     /// Screenshot interaktif lewat portal; simpan ke `dest` (memblokir sampai pengguna selesai). Mengembalikan
@@ -745,7 +787,11 @@ mod tests {
         i.containers = vec![Container::Mkv];
         let mut p = auto(false);
         p.container = "webm";
-        assert!(resolve(&i, &p).unwrap_err().contains("Muxer"));
+        assert!(
+            resolve(&i, &p)
+                .unwrap_err()
+                .contains("Format WebM tidak tersedia")
+        );
         assert_eq!(resolve(&i, &auto(false)).unwrap().container, Container::Mkv);
     }
 }

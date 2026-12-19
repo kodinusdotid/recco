@@ -280,7 +280,12 @@ fn audio_devices() -> (Vec<AudioDevice>, Vec<AudioDevice>) {
 pub fn inventory() -> MediaInventory {
     let mut inv = MediaInventory::default();
     if let Err(e) = gst::init() {
-        let why = format!("GStreamer tidak dapat diinisialisasi: {e}");
+        inv.notes
+            .push(format!("GStreamer tidak dapat diinisialisasi: {e}"));
+        let why =
+            "Komponen perekam tidak dapat dijalankan. Lampirkan Informasi sistem (Ctrl+D) saat \
+                   melaporkan masalah."
+                .to_owned();
         inv.screen_capture = Err(why.clone());
         inv.audio_capture = Err(why);
         return inv;
@@ -294,19 +299,29 @@ pub fn inventory() -> MediaInventory {
     inv.screen_capture = if missing.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "Elemen GStreamer tidak ditemukan: {}.",
+        inv.notes.push(format!(
+            "elemen rekam layar tidak ada: {}",
             missing.join(", ")
-        ))
+        ));
+        Err(
+            "Rekam layar belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
+             gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
+                .to_owned(),
+        )
     };
     let missing: Vec<&str> = AUDIO_ELEMENTS.into_iter().filter(|e| !exists(e)).collect();
     inv.audio_capture = if missing.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "Elemen audio tidak ditemukan: {}.",
+        inv.notes.push(format!(
+            "elemen rekam audio tidak ada: {}",
             missing.join(", ")
-        ))
+        ));
+        Err(
+            "Rekam audio belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
+             gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
+                .to_owned(),
+        )
     };
 
     for (id, codec, hardware) in VIDEO_CANDIDATES {

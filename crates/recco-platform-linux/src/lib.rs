@@ -14,13 +14,14 @@ mod pipeline;
 mod portal;
 mod probe_ipc;
 mod recorder;
+mod thumbnail;
 
 use std::path::Path;
 
 use recco_platform::Sender;
 use recco_platform::media::{
-    Container, MediaInfo, MediaInventory, MediaPlatform, RecordingControl, RecordingEvent,
-    RecordingRequest, RecordingResult,
+    Container, LibraryInfo, MediaInfo, MediaInventory, MediaPlatform, RecordingControl,
+    RecordingEvent, RecordingRequest, RecordingResult,
 };
 
 pub use backend::{LinuxCaptureBackend, ProbeInfo, Source};
@@ -80,13 +81,19 @@ impl MediaPlatform for LinuxMedia {
         finalize::inspect(path)
     }
 
-    fn durations(&self, paths: &[std::path::PathBuf]) -> Vec<Option<std::time::Duration>> {
-        probe_ipc::durations(paths)
+    fn describe(&self, paths: &[std::path::PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
+        probe_ipc::library(paths, thumbnails)
     }
 
     fn screenshot(&self, dest: &Path) -> Result<(u32, u32), String> {
         async_io::block_on(screenshot(dest))
     }
+}
+
+/// Pesan screenshot untuk pengguna; detail teknis hanya ke log.
+fn screenshot_failed(message: &str, detail: &dyn std::fmt::Display) -> String {
+    tracing::warn!(%detail, "{message}");
+    message.to_owned()
 }
 
 /// Screenshot interaktif lewat portal (pengguna memilih area/jendela/layar di dialog sistem), lalu salin ke `dest`.
@@ -100,18 +107,34 @@ async fn screenshot(dest: &Path) -> Result<(u32, u32), String> {
         .and_then(|r| r.response())
         .map_err(|e| match portal::map_error(e) {
             recco_platform::CaptureError::Cancelled => "Screenshot dibatalkan.".to_owned(),
-            other => format!("Portal screenshot gagal: {other}"),
+            other => screenshot_failed(
+                "Screenshot tidak dapat diambil karena dialog screenshot sistem gagal. Coba lagi.",
+                &other,
+            ),
         })?;
     let (src, _) = gst::glib::filename_from_uri(shot.uri().as_str())
-        .map_err(|e| format!("lokasi screenshot tidak valid: {e}"))?;
+        .map_err(|e| screenshot_failed("Screenshot tidak dapat diambil. Coba lagi.", &e))?;
     if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| format!("folder screenshot tidak dapat dibuat: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| {
+            screenshot_failed(
+                "Folder screenshot tidak dapat dibuat. Pilih folder lain di halaman Keluaran.",
+                &e,
+            )
+        })?;
     }
-    std::fs::copy(&src, dest).map_err(|e| format!("screenshot tidak dapat disalin: {e}"))?;
+    std::fs::copy(&src, dest).map_err(|e| {
+        screenshot_failed(
+            "Screenshot tidak dapat disimpan ke folder screenshot. Periksa ruang kosong dan izin foldernya.",
+            &e,
+        )
+    })?;
     // Dimensi dibaca dari berkas yang tersimpan, bukan dari permintaan, agar yang dilaporkan sesuai isi berkas.
-    let size = recco_core::image::png_size(dest)
-        .map_err(|e| format!("screenshot tersimpan tetapi tidak valid: {e}"))?;
+    let size = recco_core::image::png_size(dest).map_err(|e| {
+        screenshot_failed(
+            "Screenshot tersimpan, tetapi berkasnya tidak dapat dibaca.",
+            &e,
+        )
+    })?;
     tracing::info!(dest = %dest.display(), width = size.0, height = size.1, "screenshot disimpan");
     Ok(size)
 }

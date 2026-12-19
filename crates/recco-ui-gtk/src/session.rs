@@ -33,6 +33,10 @@ pub(crate) struct LibraryItem {
     pub size: u64,
     pub modified: Option<SystemTime>,
     pub duration: Option<Duration>,
+    /// Lebar dan tinggi video.
+    pub dimensions: Option<(u32, u32)>,
+    /// Gambar mini PNG di folder cache.
+    pub thumbnail: Option<PathBuf>,
 }
 
 /// Isi folder keluaran.
@@ -45,6 +49,8 @@ pub(crate) struct LibraryState {
     pub unfinished: Vec<(PathBuf, PathBuf)>,
     /// Ruang kosong pada sistem berkas folder keluaran.
     pub free_bytes: Option<u64>,
+    /// Folder ada tetapi tidak dapat dibaca (mis. izin).
+    pub unreadable: bool,
 }
 
 /// Pasang aksi jendela: `win.toggle-record`, `win.pause`, `win.capture-mode`, `win.screenshot`,
@@ -155,7 +161,7 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
                 tracing::info!(
                     "jendela ditutup saat merekam; rekaman dihentikan dan difinalisasi dulu"
                 );
-                c.toast("Menyelesaikan rekaman sebelum keluar…");
+                c.toast("Menyimpan rekaman sebelum keluar…");
                 if let Some(s) = c.session.borrow().as_ref() {
                     s.stop();
                 }
@@ -233,14 +239,14 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
             && !crate::model::device_present(&inv.microphones, d)
         {
             return Err(format!(
-                "Mikrofon \"{d}\" tidak terhubung. Pilih perangkat lain di halaman Audio."
+                "Mikrofon \"{d}\" tidak tersambung. Sambungkan lagi, atau pilih mikrofon lain di halaman Audio."
             ));
         }
         if let Some(d) = &system_audio
             && !crate::model::device_present(&inv.system_sources, d)
         {
             return Err(format!(
-                "Keluaran audio \"{d}\" tidak terhubung. Pilih perangkat lain di halaman Audio."
+                "Perangkat audio \"{d}\" tidak tersambung. Sambungkan lagi, atau pilih perangkat lain di halaman Audio."
             ));
         }
     }
@@ -292,7 +298,7 @@ fn toggle_record(ctx: &Rc<Ctx>) {
         {
             ctx.set_state(RecordingState::Idle);
             ctx.toast(&format!(
-                "Ruang kosong di folder keluaran tinggal {}. Kosongkan ruang atau pilih folder lain.",
+                "Rekaman tidak dimulai: ruang kosong tinggal {}. Kosongkan ruang atau pilih folder lain di halaman Keluaran.",
                 format_size(f)
             ));
             return;
@@ -301,7 +307,7 @@ fn toggle_record(ctx: &Rc<Ctx>) {
             && f < LOW_SPACE
         {
             ctx.toast(&format!(
-                "Ruang kosong tinggal {}; rekaman panjang dapat terpotong.",
+                "Ruang kosong tinggal {}. Rekaman panjang dapat terpotong.",
                 format_size(f)
             ));
         }
@@ -325,8 +331,15 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
     match ctx.init.media.start_recording(req, tx) {
         Ok(control) => *ctx.session.borrow_mut() = Some(control),
         Err(e) => {
+            tracing::error!(error = %e, "rekaman tidak dapat dimulai");
             ctx.set_state(RecordingState::Idle);
-            ctx.toast(&format!("Perekaman tidak dapat dimulai: {e}"));
+            failure_dialog(
+                ctx,
+                "Rekaman tidak dapat dimulai",
+                "Komponen perekam di komputer ini tidak dapat dijalankan. Bila terus terjadi, lampirkan Informasi \
+                 sistem (Ctrl+D) saat melaporkan masalah.",
+                Some(&e),
+            );
             return;
         }
     }
@@ -346,7 +359,9 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
         if c.session.borrow_mut().take().is_some() {
             tracing::error!("sesi rekaman berakhir tanpa kejadian akhir");
             c.set_state(RecordingState::Idle);
-            c.toast("Sesi rekaman berakhir tidak terduga.");
+            c.toast(
+                "Rekaman berhenti tiba-tiba. Periksa Beranda untuk rekaman yang dapat dipulihkan.",
+            );
         }
         finish_session(&c);
     });
@@ -422,30 +437,28 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
         }
         RecordingEvent::Failed {
             message,
+            detail,
             partial,
             cancelled,
         } => {
             ctx.session.borrow_mut().take();
-            tracing::warn!(%message, ?partial, cancelled, "rekaman tidak berhasil");
+            tracing::warn!(%message, ?detail, ?partial, cancelled, "rekaman tidak berhasil");
             if cancelled {
                 ctx.toast(&message);
             } else {
                 let body = match &partial {
-                    Some(p) => format!(
-                        "{message}\n\nBagian yang sudah terekam disimpan di {} dan dapat dipulihkan dari Beranda.",
-                        p.display()
+                    Some(_) => format!(
+                        "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulihkan dari Beranda."
                     ),
                     None => message,
                 };
-                let dialog = adw::AlertDialog::new(Some("Rekaman gagal"), Some(&body));
-                dialog.add_response("ok", "Tutup");
-                let c = Rc::clone(ctx);
-                dialog.connect_response(None, move |_, _| {
-                    if c.state() == RecordingState::Error {
-                        c.set_state(RecordingState::Idle);
-                    }
-                });
-                dialog.present(Some(&ctx.window));
+                let detail = match (&detail, &partial) {
+                    (Some(d), Some(p)) => Some(format!("{d}\nBerkas kerja: {}", p.display())),
+                    (Some(d), None) => Some(d.clone()),
+                    (None, Some(p)) => Some(format!("Berkas kerja: {}", p.display())),
+                    (None, None) => None,
+                };
+                failure_dialog(ctx, "Rekaman gagal", &body, detail.as_deref());
                 if ctx.close_when_idle.get() && ctx.state() == RecordingState::Error {
                     ctx.set_state(RecordingState::Idle);
                 }
@@ -453,6 +466,35 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
         }
         _ => {}
     }
+}
+
+/// Dialog kegagalan: pesan untuk pengguna, dan detail teknis tersembunyi di balik "Detail teknis" (dapat dipilih
+/// dan disalin untuk laporan masalah).
+fn failure_dialog(ctx: &Rc<Ctx>, heading: &str, body: &str, detail: Option<&str>) {
+    let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+    dialog.add_response("ok", "Tutup");
+    if let Some(d) = detail {
+        let text = gtk::Label::builder()
+            .label(d)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .selectable(true)
+            .xalign(0.0)
+            .css_classes(["monospace", "caption"])
+            .build();
+        let expander = gtk::Expander::builder()
+            .label("Detail teknis")
+            .child(&text)
+            .build();
+        dialog.set_extra_child(Some(&expander));
+    }
+    let c = Rc::clone(ctx);
+    dialog.connect_response(None, move |_, _| {
+        if c.state() == RecordingState::Error {
+            c.set_state(RecordingState::Idle);
+        }
+    });
+    dialog.present(Some(&ctx.window));
 }
 
 fn toggle_pause(ctx: &Rc<Ctx>) {
@@ -502,7 +544,7 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
                 &dest.to_string_lossy(),
             ),
             Ok(Err(e)) => ctx.toast(&e),
-            Err(_) => ctx.toast("Screenshot gagal (kesalahan internal)."),
+            Err(_) => ctx.toast("Screenshot tidak dapat diambil. Coba lagi."),
         }
     });
 }
@@ -523,13 +565,46 @@ fn launch(ctx: &Rc<Ctx>, path: PathBuf, show_in_folder: bool) {
         if let Err(e) = res
             && !e.matches(gtk::DialogError::Dismissed)
         {
-            ctx.toast(&format!("Tidak dapat dibuka: {e}"));
+            tracing::warn!(error = %e, path = %path.display(), "berkas tidak dapat dibuka");
+            ctx.toast(
+                "Berkas tidak dapat dibuka. Pastikan berkasnya masih ada di folder penyimpanan.",
+            );
         }
     });
 }
 
-fn scan(dir: &Path, media: &dyn recco_platform::media::MediaPlatform) -> LibraryState {
-    let mut recent: Vec<LibraryItem> = std::fs::read_dir(dir)
+/// Folder gambar mini rekaman.
+fn thumbnails_dir() -> PathBuf {
+    glib::user_cache_dir().join("recco").join("thumbnails")
+}
+
+/// Hapus gambar mini yang tidak lagi dipakai daftar rekaman (rekaman dihapus atau tergeser).
+fn prune_thumbnails(dir: &Path, keep: &[LibraryItem]) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let keep: Vec<&Path> = keep.iter().filter_map(|i| i.thumbnail.as_deref()).collect();
+    for e in entries.filter_map(Result::ok) {
+        let p = e.path();
+        if p.extension().is_some_and(|x| x == "png") && !keep.contains(&p.as_path()) {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+fn scan(
+    dir: &Path,
+    thumbnails: &Path,
+    media: &dyn recco_platform::media::MediaPlatform,
+) -> LibraryState {
+    let listing = std::fs::read_dir(dir);
+    let unreadable = matches!(&listing, Err(e) if e.kind() != std::io::ErrorKind::NotFound);
+    if let Err(e) = &listing
+        && unreadable
+    {
+        tracing::warn!(error = %e, dir = %dir.display(), "folder rekaman tidak dapat dibaca");
+    }
+    let mut recent: Vec<LibraryItem> = listing
         .map(|rd| {
             rd.filter_map(Result::ok)
                 .filter_map(|e| {
@@ -546,6 +621,8 @@ fn scan(dir: &Path, media: &dyn recco_platform::media::MediaPlatform) -> Library
                         size: meta.len(),
                         modified: meta.modified().ok(),
                         duration: None,
+                        dimensions: None,
+                        thumbnail: None,
                     })
                 })
                 .collect()
@@ -553,16 +630,21 @@ fn scan(dir: &Path, media: &dyn recco_platform::media::MediaPlatform) -> Library
         .unwrap_or_default();
     recent.sort_by_key(|i| std::cmp::Reverse(i.modified));
     recent.truncate(LIBRARY_LIMIT);
-    // Dibaca di proses anak (LinuxMedia): Discoverer di proses UI menahan ~18 MB RSS secara permanen (S1-AC10).
+    // Dibaca di proses anak (LinuxMedia): Discoverer dan decoder di proses UI menahan ~18 MB RSS secara permanen
+    // (S1-AC10).
     let paths: Vec<PathBuf> = recent.iter().map(|i| i.path.clone()).collect();
-    for (item, d) in recent.iter_mut().zip(media.durations(&paths)) {
-        item.duration = d;
+    for (item, info) in recent.iter_mut().zip(media.describe(&paths, thumbnails)) {
+        item.duration = info.duration;
+        item.dimensions = info.dimensions;
+        item.thumbnail = info.thumbnail;
     }
+    prune_thumbnails(thumbnails, &recent);
     LibraryState {
         scanned: true,
         recent,
         unfinished: naming::find_unfinished(dir),
         free_bytes: free_space(dir),
+        unreadable,
     }
 }
 
@@ -572,7 +654,9 @@ pub(crate) fn scan_library(ctx: &Rc<Ctx>) {
     let media = Arc::clone(&ctx.init.media);
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
-        let Ok(mut state) = gio::spawn_blocking(move || scan(&dir, media.as_ref())).await else {
+        let thumbs = thumbnails_dir();
+        let Ok(mut state) = gio::spawn_blocking(move || scan(&dir, &thumbs, media.as_ref())).await
+        else {
             return;
         };
         // Berkas kerja milik sesi yang sedang berjalan bukan rekaman yang perlu dipulihkan.
@@ -634,14 +718,14 @@ fn recover_unfinished(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
                 if failed.is_empty() {
                     ctx.toast(&format!("{ok} rekaman dipulihkan."));
                 } else {
+                    tracing::warn!(errors = ?failed, "sebagian rekaman tidak dapat dipulihkan");
                     ctx.toast(&format!(
-                        "{ok} rekaman dipulihkan; {} gagal: {}",
-                        failed.len(),
-                        failed.join("; ")
+                        "{ok} rekaman dipulihkan, {} tidak dapat dipulihkan.",
+                        failed.len()
                     ));
                 }
             }
-            Err(_) => ctx.toast("Pemulihan gagal (kesalahan internal)."),
+            Err(_) => ctx.toast("Rekaman tidak dapat dipulihkan. Coba lagi."),
         }
         scan_library(&ctx);
     });
