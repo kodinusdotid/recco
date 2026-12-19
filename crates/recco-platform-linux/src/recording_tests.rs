@@ -60,6 +60,7 @@ fn request(dir: &Path, c: &str, audio: bool, preview: bool) -> Option<RecordingR
         countdown_s: 0,
         separate_audio: false,
         follow_size: (1280, 720),
+        keystrokes: None,
     })
 }
 
@@ -157,6 +158,45 @@ fn record_stop_produces_valid_file_and_removes_working_file() {
     let d = secs(info.duration);
     assert!((2.0..5.0).contains(&d), "durasi {d}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Keystroke aktif tanpa akses keyboard (mis. bukan anggota grup input, seperti di CI): rekaman tetap berjalan dan
+/// berkas tetap sah; keystroke tetap dapat dinyalakan/dimatikan selama sesi karena overlay terpasang.
+#[test]
+fn keystroke_overlay_without_keyboard_access_still_records() {
+    let dir = tmpdir("keys");
+    let Some(mut req) = request(&dir, "auto", false, false) else {
+        eprintln!("dilewati: tidak ada encoder");
+        return;
+    };
+    req.keystrokes = Some(recco_platform::media::KeystrokeOverlay {
+        style: recco_core::keystroke::KeystrokeStyle::default(),
+        enabled: true,
+    });
+    let (working, wanted) = (req.working_path.clone(), req.final_path.clone());
+    let (tx, rx) = recco_platform::bounded(16);
+    let s = recorder::start(req, VideoInput::Synthetic, Vec::new(), tx).unwrap();
+    wait_for(
+        &rx,
+        |e| matches!(e, RecordingEvent::Recording) || is_terminal(e),
+        Duration::from_secs(10),
+    );
+    pump(&rx, Duration::from_millis(400));
+    assert!(
+        s.set_keystrokes(false),
+        "overlay terpasang: dapat dimatikan"
+    );
+    pump(&rx, Duration::from_millis(300));
+    assert!(s.set_keystrokes(true));
+    pump(&rx, Duration::from_millis(300));
+    s.stop();
+    let ev = wait_for(&rx, is_terminal, Duration::from_secs(15));
+    let r = finished(&ev);
+    assert_eq!(r.path, wanted);
+    assert!(!working.exists());
+    assert!(r.path.exists());
+    // Setelah sesi berakhir overlay dilepas.
+    assert!(!s.set_keystrokes(true));
 }
 
 #[test]

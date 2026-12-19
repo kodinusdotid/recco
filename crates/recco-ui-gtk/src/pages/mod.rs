@@ -7,6 +7,7 @@ mod about;
 mod general;
 mod home;
 mod keys;
+mod keystroke;
 mod media;
 mod output;
 

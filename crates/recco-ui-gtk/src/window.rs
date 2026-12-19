@@ -18,7 +18,7 @@ use recco_platform::media::{
 use crate::app::{APP_ID, UiInit};
 use crate::icons;
 use crate::model::{
-    Capabilities, Section, Settings, ToolbarModel, derive_capabilities, toolbar_model,
+    Capabilities, Capability, Section, Settings, ToolbarModel, derive_capabilities, toolbar_model,
 };
 use crate::pages;
 use crate::session::{self, LibraryState};
@@ -94,6 +94,10 @@ pub(crate) struct Ctx {
     pub(crate) global_key: RefCell<Option<shortcuts::GlobalRequest>>,
     pub(crate) global_state: RefCell<GlobalState>,
     pub(crate) global_changed: Signal<GlobalState>,
+    /// Hasil pemeriksaan akses keyboard terakhir (untuk keystroke).
+    keys_support: RefCell<Result<(), String>>,
+    /// Sesi yang berjalan memasang overlay keystroke (berlaku hanya selama `session` ada).
+    pub(crate) keys_overlay: Cell<bool>,
 }
 
 impl Ctx {
@@ -156,10 +160,35 @@ impl Ctx {
         self.state_changed.emit(&self.model());
     }
 
+    /// Sesi yang berjalan memasang overlay keystroke; `None` = tidak ada sesi.
+    pub(crate) fn keys_overlay(&self) -> Option<bool> {
+        self.session
+            .borrow()
+            .as_ref()
+            .map(|_| self.keys_overlay.get())
+    }
+
+    /// Periksa ulang akses keyboard (mis. setelah pengguna ditambahkan ke grup input dan masuk ulang).
+    pub(crate) fn recheck_keystrokes(&self) {
+        let now = self.init.media.keystroke_support();
+        if *self.keys_support.borrow() != now {
+            tracing::info!(
+                available = now.is_ok(),
+                "akses keyboard untuk keystroke berubah"
+            );
+            *self.keys_support.borrow_mut() = now;
+            self.refresh();
+        }
+    }
+
     /// Hitung ulang kapabilitas dari inventaris + pengaturan, lalu perbarui semua tampilan.
     pub(crate) fn refresh(&self) {
         let inv = self.inventory();
-        let (caps, sel) = derive_capabilities(inv.as_deref(), &self.settings.borrow());
+        let (mut caps, sel) = derive_capabilities(inv.as_deref(), &self.settings.borrow());
+        caps.keystrokes = match &*self.keys_support.borrow() {
+            Ok(()) => Capability::Available,
+            Err(e) => Capability::unavailable(e.clone()),
+        };
         *self.caps.borrow_mut() = caps;
         *self.selection.borrow_mut() = sel;
         let s = self.settings();
@@ -359,7 +388,11 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         global_key: RefCell::default(),
         global_state: RefCell::default(),
         global_changed: Signal::default(),
+        keys_support: RefCell::new(init.media.keystroke_support()),
+        keys_overlay: Cell::new(false),
     });
+    // Kapabilitas awal termasuk hasil pemeriksaan keyboard, sebelum tampilan pertama dibangun.
+    ctx.refresh();
 
     // Toolbar rekam.
     let toolbar = Rc::new(RecordingToolbar::new());
@@ -376,6 +409,23 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     {
         let t = Rc::clone(&toolbar);
         ctx.on_settings(move |s| t.apply_follow(s, &crate::displays::sizes()));
+    }
+    {
+        let t = Rc::clone(&toolbar);
+        let c = Rc::downgrade(&ctx);
+        let apply = move || {
+            let Some(c) = c.upgrade() else { return };
+            t.apply_keystrokes(&crate::model::keystroke_indicator(
+                c.settings().keystrokes,
+                &c.caps().keystrokes,
+                c.state(),
+                c.keys_overlay(),
+            ));
+        };
+        let apply = Rc::new(apply);
+        let a = Rc::clone(&apply);
+        ctx.on_settings(move |_| a());
+        ctx.on_state(move |_| apply());
     }
     {
         let t = Rc::clone(&toolbar);

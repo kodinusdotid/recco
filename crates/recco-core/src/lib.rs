@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod error;
 pub mod follow;
 pub mod image;
+pub mod keystroke;
 pub mod naming;
 pub mod preview;
 pub mod shortcuts;

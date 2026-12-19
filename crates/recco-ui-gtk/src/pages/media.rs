@@ -144,6 +144,7 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         area_group(ctx).upcast(),
         result.upcast(),
         format_notice(ctx),
+        super::keystroke::group_widget(ctx).upcast(),
     ]
 }
 

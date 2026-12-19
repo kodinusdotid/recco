@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
+use recco_core::keystroke::{Anchor, KeystrokeStyle};
 use recco_store::{Config, Paths};
 use recco_ui_gtk::{Settings, SettingsSaver};
 
@@ -45,6 +46,19 @@ pub fn to_settings(c: &Config) -> Settings {
         shortcut_toggle_record: c.recording.shortcuts.toggle_record.clone(),
         shortcut_pause: c.recording.shortcuts.pause.clone(),
         shortcut_screenshot: c.recording.shortcuts.screenshot.clone(),
+        keystrokes: c.keystroke.enabled,
+        keystroke: KeystrokeStyle {
+            anchor: Anchor::from_id(&c.keystroke.position),
+            offset: (c.keystroke.offset_x, c.keystroke.offset_y),
+            margin: c.keystroke.margin,
+            scale_pct: c.keystroke.scale_pct,
+            bg_opacity_pct: c.keystroke.bg_opacity_pct,
+            light: c.keystroke.theme == "light",
+            duration_ms: c.keystroke.duration_ms,
+            max_items: c.keystroke.max_items,
+            mouse: c.keystroke.mouse_clicks,
+        }
+        .clamped(),
     }
 }
 
@@ -93,6 +107,17 @@ pub fn apply(c: &mut Config, s: &Settings) {
         .shortcuts
         .screenshot
         .clone_from(&s.shortcut_screenshot);
+    let k = &s.keystroke;
+    c.keystroke.enabled = s.keystrokes;
+    c.keystroke.position = k.anchor.id().to_owned();
+    (c.keystroke.offset_x, c.keystroke.offset_y) = k.offset;
+    c.keystroke.margin = k.margin;
+    c.keystroke.scale_pct = k.scale_pct;
+    c.keystroke.bg_opacity_pct = k.bg_opacity_pct;
+    c.keystroke.theme = if k.light { "light" } else { "dark" }.to_owned();
+    c.keystroke.duration_ms = k.duration_ms;
+    c.keystroke.max_items = k.max_items;
+    c.keystroke.mouse_clicks = k.mouse;
 }
 
 /// Penyimpan untuk UI: validasi, tulis atomik, dan baru memperbarui salinan di memori bila berhasil.
@@ -136,6 +161,13 @@ mod tests {
         c.recording.filename_template = "{prefix} {DD}".into();
         c.recording.global_shortcuts = true;
         c.recording.shortcuts.pause = "F9".into();
+        c.keystroke.enabled = true;
+        c.keystroke.position = "custom".into();
+        c.keystroke.offset_x = 140;
+        c.keystroke.offset_y = 600;
+        c.keystroke.theme = "light".into();
+        c.keystroke.max_items = 5;
+        c.keystroke.mouse_clicks = true;
         let mut back = Config::default();
         back.screenshot.delay_s = 7;
         apply(&mut back, &to_settings(&c));

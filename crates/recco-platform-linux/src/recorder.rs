@@ -19,6 +19,7 @@ use recco_platform::{CaptureError, Receiver, Sender};
 use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
 use crate::finalize;
 use crate::follow_capture::{self, FollowConfig, FollowTarget};
+use crate::keystroke_overlay::Keys;
 use crate::pipeline::frame_from_sample;
 use crate::portal;
 
@@ -329,6 +330,7 @@ pub(crate) fn build(
     audio: &[(Role, gst::Element)],
     preview: Option<Sender<RecordingEvent>>,
     gate: &Arc<Mutex<PauseGate>>,
+    keys: Option<&Arc<Keys>>,
 ) -> Result<Built, String> {
     let p = gst::Pipeline::new();
     p.use_clock(Some(&gst::SystemClock::obtain()));
@@ -364,10 +366,19 @@ pub(crate) fn build(
         &mux, &sink,
     ])
     .map_err(|e| e.to_string())?;
-    gst::Element::link_many([
-        video_src, &vcrop, &vq, &vconv, &vrate, &vscale, &vcaps, &vtee,
-    ])
-    .map_err(|e| format!("link video: {e}"))?;
+    gst::Element::link_many([video_src, &vcrop, &vq, &vconv, &vrate, &vscale, &vcaps])
+        .map_err(|e| format!("link video: {e}"))?;
+    // Overlay keystroke setelah `vcaps`: frame sudah berukuran akhir area rekaman, jadi posisi dan skala overlay
+    // mengikuti area (bukan layar), dan pratinjau ikut menampilkannya.
+    match keys {
+        Some(k) => {
+            let overlay = k.element()?;
+            p.add(&overlay).map_err(|e| e.to_string())?;
+            gst::Element::link_many([&vcaps, &overlay, &vtee])
+                .map_err(|e| format!("link keystroke: {e}"))?;
+        }
+        None => vcaps.link(&vtee).map_err(|e| format!("link video: {e}"))?,
+    }
     gst::Element::link_many([&vtee, &venc_q, &venc, &vmux_q])
         .map_err(|e| format!("link encoder video: {e}"))?;
     vmux_q
@@ -756,6 +767,8 @@ struct Shared {
     gate: Arc<Mutex<PauseGate>>,
     /// Frame terakhir Sekitar Tetikus (kosong untuk mode lain).
     follow_last: follow_capture::LastFrame,
+    /// Overlay keystroke sesi ini, bila dipasang.
+    keys: Mutex<Option<Arc<Keys>>>,
 }
 
 impl Shared {
@@ -794,6 +807,26 @@ impl RecordingControl for LinuxRecording {
         Some(Box::new(move |dest: &Path, export| {
             save_snapshot(&sample, dest, export)
         }))
+    }
+    fn set_keystrokes(&self, enabled: bool) -> bool {
+        let keys = self.shared.keys.lock().ok().and_then(|g| g.clone());
+        keys.map(|k| k.set_enabled(enabled)).is_some()
+    }
+}
+
+/// Menyalakan pembaca tombol overlay selama nilai ini hidup.
+struct KeysActive(Arc<Keys>);
+
+impl KeysActive {
+    fn new(k: Arc<Keys>) -> Self {
+        k.set_active(true);
+        Self(k)
+    }
+}
+
+impl Drop for KeysActive {
+    fn drop(&mut self) {
+        self.0.set_active(false);
     }
 }
 
@@ -937,6 +970,9 @@ async fn run(
         Err(ev) => return ev,
     };
     if let Ok(mut g) = shared.pipeline.lock() {
+        *g = None;
+    }
+    if let Ok(mut g) = shared.keys.lock() {
         *g = None;
     }
 
@@ -1137,8 +1173,19 @@ async fn record(
         ));
     }
     let preview = req.preview.then(|| tx.clone());
-    let built = build(req, &video_src, &audio_els, preview, &shared.gate)
-        .map_err(|e| failed_with(START_FAILED, e))?;
+    let keys = req.keystrokes.as_ref().map(Keys::new);
+    if let Ok(mut g) = shared.keys.lock() {
+        g.clone_from(&keys);
+    }
+    let built = build(
+        req,
+        &video_src,
+        &audio_els,
+        preview,
+        &shared.gate,
+        keys.as_ref(),
+    )
+    .map_err(|e| failed_with(START_FAILED, e))?;
     let pipeline = built.pipeline.clone();
     let bus = pipeline
         .bus()
@@ -1179,6 +1226,8 @@ async fn record(
         _ => None,
     };
     tracing::info!(path = %req.working_path.display(), encoder = %req.selection.video.id, "rekaman dimulai");
+    // Pembaca tombol hanya selama pipeline berjalan; guard menutupnya di setiap jalan keluar.
+    let _keys_active = keys.map(KeysActive::new);
     send(tx, RecordingEvent::Recording).await;
 
     let mut bus_stream = bus.stream();

@@ -154,10 +154,11 @@ fn record_with_sizes(
         countdown_s: 0,
         separate_audio: false,
         follow_size: (1280, 720),
+        keystrokes: None,
     };
     let (src, caps) = resizable_source(sizes[0].0, sizes[0].1);
     let gate = Arc::new(Mutex::new(PauseGate::default()));
-    let built = build(&req, &src, &[], None, &gate).unwrap();
+    let built = build(&req, &src, &[], None, &gate, None).unwrap();
     let p = built.pipeline;
     p.use_clock(Some(&gst::SystemClock::obtain()));
     p.set_state(gst::State::Playing).unwrap();
@@ -315,6 +316,7 @@ fn crop_meta_from_source_is_honoured() {
         countdown_s: 0,
         separate_audio: false,
         follow_size: (1280, 720),
+        keystrokes: None,
     };
     let src = gst::ElementFactory::make("appsrc")
         .name("vsrc")
@@ -326,7 +328,7 @@ fn crop_meta_from_source_is_honoured() {
     appsrc.set_format(gst::Format::Time);
     appsrc.set_do_timestamp(true);
     let gate = Arc::new(Mutex::new(PauseGate::default()));
-    let p = build(&req, &src, &[], None, &gate).unwrap().pipeline;
+    let p = build(&req, &src, &[], None, &gate, None).unwrap().pipeline;
     p.set_state(gst::State::Playing).unwrap();
     let mut frame = vec![0u8; 640 * 480 * 4];
     for y in 0..240 {
@@ -410,6 +412,7 @@ fn region_selection_crops_to_selected_rectangle() {
             countdown_s: 0,
             separate_audio: false,
             follow_size: (1280, 720),
+            keystrokes: None,
         }
     };
     let next = |rx: &recco_platform::Receiver<RecordingEvent>,

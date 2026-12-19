@@ -66,6 +66,8 @@ pub struct Capabilities {
     pub follow_mouse: Capability,
     /// Rekam layar penuh/jendela, apa pun mode yang terpilih (`recording` = REC untuk mode terpilih).
     pub screen: Capability,
+    /// Tombol yang ditekan dapat dibaca untuk overlay keystroke.
+    pub keystrokes: Capability,
 }
 
 impl Default for Capabilities {
@@ -84,11 +86,13 @@ impl Default for Capabilities {
                 "Penangkapan mikrofon belum tersedia pada versi ini.",
             ),
             screenshot: Capability::unavailable("Screenshot belum tersedia pada versi ini."),
+            keystrokes: Capability::unavailable(KEYS_CHECKING),
         }
     }
 }
 
 const PROBING: &str = "Memeriksa format dan perangkat…";
+const KEYS_CHECKING: &str = "Memeriksa akses keyboard…";
 /// Wilayah dibangun di atas rekaman monitor; tidak tersedia bila rekaman tidak tersedia.
 pub const REGION_UNAVAILABLE: &str = "Rekam wilayah baru tersedia bila rekam layar dapat dipakai.";
 /// Alasan Sekitar Tetikus tidak tersedia karena rekam layar belum dapat dipakai.
@@ -122,6 +126,7 @@ pub fn derive_capabilities(
             system_audio: Capability::unavailable(PROBING),
             microphone: Capability::unavailable(PROBING),
             screenshot: Capability::Available,
+            keystrokes: Capability::unavailable(KEYS_CHECKING),
         };
         return (c, Err(PROBING.to_owned()));
     };
@@ -178,6 +183,7 @@ pub fn derive_capabilities(
             screenshot: Capability::Available,
             follow_mouse,
             screen,
+            keystrokes: Capability::unavailable(KEYS_CHECKING),
         },
         selection,
     )
@@ -279,6 +285,10 @@ pub struct Settings {
     pub shortcut_pause: String,
     /// Tombol screenshot.
     pub shortcut_screenshot: String,
+    /// Tombol yang ditekan tampil di video.
+    pub keystrokes: bool,
+    /// Tampilan dan posisi overlay keystroke.
+    pub keystroke: recco_core::keystroke::KeystrokeStyle,
 }
 
 impl Settings {
@@ -1518,6 +1528,245 @@ pub fn format_size(bytes: u64) -> String {
     }
 }
 
+// --- Keystroke
+
+/// Peringatan privasi di halaman Video.
+pub const KEYSTROKE_PRIVACY: &str = "Semua tombol yang ditekan terlihat di video, termasuk kata sandi. Matikan \
+     keystroke sebelum mengetik kata sandi. Recco tidak menyimpan tombol yang ditekan ke berkas atau log.";
+
+/// Status tombol keystroke di bilah atas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeystrokeIndicator {
+    /// Keystroke aktif dan tersedia.
+    pub active: bool,
+    /// Dapat diklik.
+    pub enabled: bool,
+    /// Tooltip.
+    pub tooltip: String,
+    /// Label aksesibel.
+    pub label: String,
+}
+
+/// Apakah keystroke dapat dinyalakan atau dimatikan sekarang. `overlay` = sesi yang berjalan memasang overlay
+/// (`None` = tidak ada sesi). Tanpa overlay, sesi itu tidak dapat menampilkan tombol sampai rekaman berikutnya.
+pub fn keystroke_toggle(
+    cap: &Capability,
+    state: RecordingState,
+    overlay: Option<bool>,
+) -> Result<(), String> {
+    if let Some(why) = cap.reason() {
+        return Err(why.to_owned());
+    }
+    if overlay == Some(false) && state != RecordingState::Idle {
+        return Err(
+            "Tidak dapat diubah selama rekaman ini karena keyboard belum dapat dibaca saat rekaman dimulai. \
+             Berlaku untuk rekaman berikutnya."
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// Tooltip dan label tombol keystroke.
+#[must_use]
+pub fn keystroke_indicator(
+    on: bool,
+    cap: &Capability,
+    state: RecordingState,
+    overlay: Option<bool>,
+) -> KeystrokeIndicator {
+    match keystroke_toggle(cap, state, overlay) {
+        Ok(()) => {
+            let status = if on { "aktif" } else { "nonaktif" };
+            KeystrokeIndicator {
+                active: on,
+                enabled: true,
+                tooltip: format!(
+                    "Keystroke: {status}\nKlik untuk {} tombol yang ditekan di video.",
+                    if on { "menyembunyikan" } else { "menampilkan" }
+                ),
+                label: format!("Keystroke: {status}"),
+            }
+        }
+        Err(why) => KeystrokeIndicator {
+            active: false,
+            enabled: false,
+            tooltip: format!("Keystroke: tidak tersedia\n{why}"),
+            label: "Keystroke: tidak tersedia".to_owned(),
+        },
+    }
+}
+
+/// Ukuran area rekaman untuk pratinjau posisi keystroke: area Sekitar Tetikus, atau layar terbesar untuk mode lain
+/// (wilayah dan jendela baru diketahui saat dipilih). Tanpa info layar: 1920 × 1080.
+#[must_use]
+pub fn keystroke_area(s: &Settings, displays: &[(u32, u32)]) -> (u32, u32) {
+    let display = largest_display(displays);
+    if s.mode == "mouse" {
+        s.follow_area(display)
+    } else {
+        display.unwrap_or((1920, 1080))
+    }
+}
+
+/// Posisi overlay keystroke.
+#[must_use]
+pub fn keystroke_position_choices() -> Vec<Choice> {
+    recco_core::keystroke::Anchor::ALL
+        .into_iter()
+        .map(|a| Choice::new(a.id(), a.label()))
+        .collect()
+}
+
+/// Ukuran overlay (%).
+#[must_use]
+pub fn keystroke_scale_choices(s: &Settings) -> Vec<Choice> {
+    let v = [
+        (75, "Kecil"),
+        (100, "Sedang"),
+        (130, "Besar"),
+        (170, "Sangat besar"),
+    ]
+    .into_iter()
+    .map(|(p, l)| Choice::new(p.to_string(), l))
+    .collect();
+    keep_current(v, &s.keystroke.scale_pct.to_string(), |p| format!("{p}%"))
+}
+
+/// Opasitas latar (%).
+#[must_use]
+pub fn keystroke_opacity_choices(s: &Settings) -> Vec<Choice> {
+    let v = [40, 60, 80, 100]
+        .into_iter()
+        .map(|p| Choice::new(p.to_string(), format!("{p}%")))
+        .collect();
+    keep_current(v, &s.keystroke.bg_opacity_pct.to_string(), |p| {
+        format!("{p}%")
+    })
+}
+
+/// Warna overlay.
+#[must_use]
+pub fn keystroke_color_choices() -> Vec<Choice> {
+    vec![
+        Choice::new("dark", "Gelap, teks terang"),
+        Choice::new("light", "Terang, teks gelap"),
+    ]
+}
+
+/// Lama tampil (ms).
+#[must_use]
+pub fn keystroke_duration_choices(s: &Settings) -> Vec<Choice> {
+    let label = |ms: u32| {
+        let whole = ms / 1000;
+        match ms % 1000 {
+            0 => format!("{whole} detik"),
+            r => format!("{whole},{} detik", r / 100),
+        }
+    };
+    let v = [1000, 1500, 2000, 3000, 5000]
+        .into_iter()
+        .map(|ms| Choice::new(ms.to_string(), label(ms)))
+        .collect();
+    let cur = s.keystroke.duration_ms;
+    keep_current(v, &cur.to_string(), |_| label(cur))
+}
+
+/// Jumlah riwayat.
+#[must_use]
+pub fn keystroke_history_choices(s: &Settings) -> Vec<Choice> {
+    let v = recco_core::keystroke::limits::MAX_ITEMS
+        .map(|n| {
+            let l = if n == 1 {
+                "1 (terakhir saja)".to_owned()
+            } else {
+                n.to_string()
+            };
+            Choice::new(n.to_string(), l)
+        })
+        .collect();
+    keep_current(v, &s.keystroke.max_items.to_string(), str::to_owned)
+}
+
+/// Jarak dari tepi (px).
+#[must_use]
+pub fn keystroke_margin_choices(s: &Settings) -> Vec<Choice> {
+    let v = [0, 16, 32, 48, 64, 96]
+        .into_iter()
+        .map(|px| Choice::new(px.to_string(), format!("{px} px")))
+        .collect();
+    keep_current(v, &s.keystroke.margin.to_string(), |px| format!("{px} px"))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod keystroke_tests {
+    use super::*;
+
+    #[test]
+    fn toggle_needs_the_backend_and_an_overlay_while_recording() {
+        let ok = Capability::Available;
+        assert_eq!(keystroke_toggle(&ok, RecordingState::Idle, None), Ok(()));
+        assert_eq!(
+            keystroke_toggle(&ok, RecordingState::Recording, Some(true)),
+            Ok(())
+        );
+        assert!(keystroke_toggle(&ok, RecordingState::Recording, Some(false)).is_err());
+        let no = Capability::unavailable("tanpa izin");
+        assert_eq!(
+            keystroke_toggle(&no, RecordingState::Idle, None),
+            Err("tanpa izin".to_owned())
+        );
+    }
+
+    #[test]
+    fn indicator_states_status_in_tooltip_and_label() {
+        let ok = Capability::Available;
+        let on = keystroke_indicator(true, &ok, RecordingState::Idle, None);
+        assert!(on.active && on.enabled);
+        assert!(on.tooltip.starts_with("Keystroke: aktif"));
+        assert_eq!(on.label, "Keystroke: aktif");
+        let off = keystroke_indicator(false, &ok, RecordingState::Idle, None);
+        assert!(!off.active && off.tooltip.starts_with("Keystroke: nonaktif"));
+        let no = keystroke_indicator(
+            true,
+            &Capability::unavailable("x"),
+            RecordingState::Idle,
+            None,
+        );
+        assert!(!no.active && !no.enabled && no.tooltip.ends_with('x'));
+    }
+
+    #[test]
+    fn preview_area_follows_the_recording_area() {
+        let mut s = tests_support::settings();
+        s.mode = "screen".into();
+        assert_eq!(
+            keystroke_area(&s, &[(2560, 1440), (1920, 1080)]),
+            (2560, 1440)
+        );
+        assert_eq!(keystroke_area(&s, &[]), (1920, 1080));
+        s.mode = "mouse".into();
+        s.follow_preset = "custom".into();
+        s.follow_width = 608;
+        s.follow_height = 1080;
+        assert_eq!(keystroke_area(&s, &[(1920, 1080)]), (608, 1080));
+    }
+
+    #[test]
+    fn choices_keep_odd_saved_values_and_label_durations() {
+        let mut s = tests_support::settings();
+        s.keystroke.duration_ms = 2500;
+        s.keystroke.margin = 20;
+        let d = keystroke_duration_choices(&s);
+        assert!(d.iter().any(|c| c.id == "1500" && c.label == "1,5 detik"));
+        assert!(d.iter().any(|c| c.id == "2500" && c.label == "2,5 detik"));
+        assert!(keystroke_margin_choices(&s).iter().any(|c| c.id == "20"));
+        assert_eq!(keystroke_position_choices().len(), 10);
+        assert_eq!(keystroke_history_choices(&s).len(), 6);
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -1534,6 +1783,7 @@ mod tests {
             screenshot: Capability::Available,
             follow_mouse: Capability::Available,
             screen: Capability::Available,
+            keystrokes: Capability::Available,
         }
     }
 
@@ -2410,6 +2660,8 @@ pub(crate) mod tests_support {
             shortcut_toggle_record: "F12".into(),
             shortcut_pause: "<Shift>F12".into(),
             shortcut_screenshot: "<Control><Shift>s".into(),
+            keystrokes: false,
+            keystroke: recco_core::keystroke::KeystrokeStyle::default(),
         }
     }
 }

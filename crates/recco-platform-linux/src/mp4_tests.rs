@@ -68,6 +68,7 @@ fn request(dir: &Path, container: &str) -> RecordingRequest {
         countdown_s: 0,
         separate_audio: false,
         follow_size: (1280, 720),
+        keystrokes: None,
     }
 }
 

@@ -87,6 +87,7 @@ fn request(dir: &Path, container: &str, size: (u32, u32), fps: u32) -> Option<Re
         countdown_s: 0,
         separate_audio: false,
         follow_size: size,
+        keystrokes: None,
     })
 }
 

@@ -10,6 +10,14 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   benar-benar dienkode dalam format itu, bukan hanya diganti akhirannya. JPG/JPEG punya pilihan kualitas; GIF
   menyimpan gambar diam (paling banyak 256 warna); WebP disimpan tanpa kehilangan detail. Berlaku juga untuk
   screenshot area Sekitar Tetikus selama merekam.
+- Keystroke: tombol yang ditekan digambar ke dalam video sebagai keycap (Ctrl + Shift + S, Alt + Tab, F1–F12,
+  panah), lalu memudar setelah 1,5 detik. Pengubah tetap tampil selama ditahan, tombol yang diulang dihitung (×3),
+  dan beberapa kombinasi terakhir bertumpuk. Posisinya dihitung di dalam area rekaman dan ikut mengecil bersama area
+  (mis. Sekitar Tetikus 608 × 1080). Diatur di halaman Video: sembilan posisi atau Khusus dengan jarak dalam piksel,
+  pratinjau yang dapat diklik dan digeser, ukuran, warna, opasitas latar, lama tampil, jumlah riwayat, dan klik
+  tetikus (mati secara bawaan). Tombol keyboard di bilah atas menyalakan atau mematikannya, juga selama merekam.
+  Di Wayland tombol dibaca dari perangkat input, yang memerlukan grup `input`; tanpa itu fitur ini nonaktif dengan
+  penjelasan cara mengaktifkannya. Tombol yang ditekan tidak disimpan ke berkas maupun log.
 
 ### Diubah
 - Navigasi samping menjadi panel bersudut membulat yang berjarak dari bilah rekam dan tepi jendela.

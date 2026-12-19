@@ -29,6 +29,8 @@ pub struct Config {
     pub ui: Ui,
     /// Perekaman: mode, nama berkas, pintasan.
     pub recording: Recording,
+    /// Overlay keystroke di video.
+    pub keystroke: Keystroke,
 }
 
 /// Pengaturan video.
@@ -86,6 +88,35 @@ pub struct Screenshot {
     pub copy_to_clipboard: bool,
     /// Tunda (detik).
     pub delay_s: u32,
+}
+
+/// Overlay keystroke. Nilai di luar rentang dijepit saat dipakai, dan posisi yang tidak dikenal dibaca sebagai tengah
+/// bawah, sehingga nilai yang salah tidak membuat seluruh konfigurasi dipulihkan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Keystroke {
+    /// Tampilkan tombol yang ditekan di video.
+    pub enabled: bool,
+    /// `top-left` ... `bottom-right` (sembilan titik) atau `custom`.
+    pub position: String,
+    /// Jarak dari tepi kiri area untuk `custom` (px).
+    pub offset_x: u32,
+    /// Jarak dari tepi atas area untuk `custom` (px).
+    pub offset_y: u32,
+    /// Jarak dari tepi area (px).
+    pub margin: u32,
+    /// Ukuran (%).
+    pub scale_pct: u32,
+    /// Opasitas latar (%).
+    pub bg_opacity_pct: u32,
+    /// `dark` | `light`.
+    pub theme: String,
+    /// Lama tampil sebelum memudar (ms).
+    pub duration_ms: u32,
+    /// Jumlah tampilan yang bertumpuk.
+    pub max_items: u32,
+    /// Tampilkan klik dan gulir tetikus.
+    pub mouse_clicks: bool,
 }
 
 /// Lokasi keluaran; kosong = default platform + "Recco".
@@ -166,6 +197,24 @@ impl Default for Config {
             paths: PathsCfg::default(),
             ui: Ui::default(),
             recording: Recording::default(),
+            keystroke: Keystroke::default(),
+        }
+    }
+}
+impl Default for Keystroke {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            position: "bottom-center".into(),
+            offset_x: 32,
+            offset_y: 32,
+            margin: 32,
+            scale_pct: 100,
+            bg_opacity_pct: 80,
+            theme: "dark".into(),
+            duration_ms: 1500,
+            max_items: 3,
+            mouse_clicks: false,
         }
     }
 }
@@ -567,6 +616,10 @@ mod tests {
         c.video.fps = 60;
         c.video.container = "mkv".into();
         c.ui.countdown_s = 3;
+        c.keystroke.enabled = true;
+        c.keystroke.position = "custom".into();
+        c.keystroke.offset_x = 120;
+        c.keystroke.theme = "light".into();
         save(&p, &c).unwrap();
         let l = load_or_default(&p).unwrap();
         assert_eq!(l.outcome, LoadOutcome::Loaded);
@@ -583,6 +636,29 @@ mod tests {
         assert_eq!(l.outcome, LoadOutcome::Loaded);
         assert_eq!(l.config.video.fps, 24);
         assert_eq!(l.config.video.bitrate_kbps, 8000);
+        assert_eq!(
+            l.config.keystroke,
+            Keystroke::default(),
+            "berkas lama: keystroke bawaan (nonaktif)"
+        );
+    }
+
+    #[test]
+    fn odd_keystroke_values_do_not_recover_the_whole_config() {
+        let (_d, p) = setup();
+        std::fs::create_dir_all(p.config_dir()).unwrap();
+        std::fs::write(
+            p.config_file(),
+            "schema_version = 3\n[keystroke]\nenabled = true\nposition = \"atas\"\nmargin = 99999\n",
+        )
+        .unwrap();
+        let l = load_or_default(&p).unwrap();
+        assert_eq!(l.outcome, LoadOutcome::Loaded);
+        assert!(l.config.keystroke.enabled);
+        assert_eq!(
+            l.config.keystroke.margin, 99999,
+            "dijepit saat dipakai, bukan saat dimuat"
+        );
     }
 
     #[test]

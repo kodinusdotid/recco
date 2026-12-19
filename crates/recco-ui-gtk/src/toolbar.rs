@@ -9,8 +9,9 @@ use recco_platform::media::SourceKind;
 
 use crate::icons;
 use crate::model::{
-    AudioIndicator, AudioKind, Capabilities, Choice, PrimaryAction, Settings, Tone, ToolbarModel,
-    audio_indicator, follow_size_choices, format_elapsed, largest_display, mode_label,
+    AudioIndicator, AudioKind, Capabilities, Choice, KeystrokeIndicator, PrimaryAction, Settings,
+    Tone, ToolbarModel, audio_indicator, follow_size_choices, format_elapsed, largest_display,
+    mode_label,
 };
 
 /// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
@@ -143,6 +144,59 @@ impl Chip {
         if (v - self.meter.value()).abs() > f64::EPSILON {
             self.meter.set_value(v);
         }
+    }
+}
+
+/// Tombol keystroke: klik menyalakan atau mematikan tombol yang ditekan di video (`win.keystrokes`).
+struct KeysToggle {
+    button: gtk::ToggleButton,
+    dot: gtk::Box,
+}
+
+impl KeysToggle {
+    fn new() -> Self {
+        let icon = gtk::Image::builder()
+            .icon_name(icons::KEYBOARD)
+            .margin_top(4)
+            .margin_end(4)
+            .build();
+        let dot = gtk::Box::builder()
+            .css_classes(["recco-dot"])
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .build();
+        let badge = gtk::Overlay::builder()
+            .child(&icon)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .build();
+        badge.add_overlay(&dot);
+        let button = gtk::ToggleButton::builder()
+            .child(&badge)
+            .css_classes(["flat", "recco-chip", "recco-keys"])
+            .valign(gtk::Align::Center)
+            .action_name("win.keystrokes")
+            .build();
+        Self { button, dot }
+    }
+
+    fn apply(&self, ind: &KeystrokeIndicator) {
+        if ind.active {
+            self.button.remove_css_class("off");
+        } else {
+            self.button.add_css_class("off");
+        }
+        set_tone(
+            &self.dot,
+            match (ind.enabled, ind.active) {
+                (false, _) => Tone::Unavailable,
+                (true, true) => Tone::Ok,
+                (true, false) => Tone::Off,
+            },
+        );
+        self.button.set_tooltip_text(Some(&ind.tooltip));
+        self.button
+            .update_property(&[gtk::accessible::Property::Label(&ind.label)]);
     }
 }
 
@@ -291,6 +345,7 @@ pub(crate) struct RecordingToolbar {
     size_shown: RefCell<Vec<(String, String, bool)>>,
     system: Chip,
     mic: Chip,
+    keys: KeysToggle,
     clock: gtk::Box,
     state_dot: gtk::Box,
     state_label: gtk::Label,
@@ -345,6 +400,7 @@ impl RecordingToolbar {
 
         let system = Chip::new();
         let mic = Chip::new();
+        let keys = KeysToggle::new();
 
         let state_dot = gtk::Box::builder()
             .css_classes(["recco-dot"])
@@ -407,6 +463,7 @@ impl RecordingToolbar {
         let sources = gtk::Box::builder().spacing(4).build();
         sources.append(&system.button);
         sources.append(&mic.button);
+        sources.append(&keys.button);
         row.append(&sources);
         row.append(&gtk::Box::builder().hexpand(true).build());
         row.append(&clock);
@@ -433,6 +490,7 @@ impl RecordingToolbar {
             size_shown: RefCell::default(),
             system,
             mic,
+            keys,
             clock,
             state_dot,
             state_label,
@@ -688,6 +746,11 @@ impl RecordingToolbar {
     }
 
     /// Perbarui indikator audio dari preferensi dan kapabilitas.
+    /// Status tombol keystroke.
+    pub(crate) fn apply_keystrokes(&self, ind: &KeystrokeIndicator) {
+        self.keys.apply(ind);
+    }
+
     pub(crate) fn apply_audio(&self, s: &Settings, caps: &Capabilities) {
         self.system.apply(
             AudioKind::System,

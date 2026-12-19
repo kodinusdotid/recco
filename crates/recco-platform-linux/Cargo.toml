@@ -20,6 +20,7 @@ async-io.workspace = true
 futures-lite.workspace = true
 pipewire.workspace = true
 image.workspace = true
+pangocairo.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

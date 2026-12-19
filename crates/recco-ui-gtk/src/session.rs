@@ -13,7 +13,9 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::RecordingState;
 use recco_core::naming::{self, LocalStamp};
-use recco_platform::media::{Container, RecordingEvent, RecordingRequest, SourceKind};
+use recco_platform::media::{
+    Container, KeystrokeOverlay, RecordingEvent, RecordingRequest, SourceKind,
+};
 
 use crate::model::{format_size, next_state};
 use crate::window::{Ctx, Levels};
@@ -140,13 +142,15 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
     {
         let c = Rc::clone(ctx);
         reprobe.connect_activate(move |_, _| {
+            c.recheck_keystrokes();
             c.probe_media();
             scan_library(&c);
         });
     }
 
+    let keys = keystrokes_action(ctx);
     for a in [
-        &record, &pause, &shot, &open_file, &show_file, &recover, &reprobe,
+        &record, &pause, &shot, &open_file, &show_file, &recover, &reprobe, &keys,
     ] {
         ctx.window.add_action(a);
     }
@@ -186,6 +190,66 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
             }
         });
     }
+}
+
+/// `win.keystrokes` (bool): tombol di bilah atas dan sakelar di halaman Video. Selama merekam, overlay sesi itu ikut
+/// dinyalakan atau dimatikan; nilainya juga disimpan untuk rekaman berikutnya.
+fn keystrokes_action(ctx: &Rc<Ctx>) -> gio::SimpleAction {
+    let action = gio::SimpleAction::new_stateful(
+        "keystrokes",
+        None,
+        &ctx.settings().keystrokes.to_variant(),
+    );
+    {
+        let c = Rc::clone(ctx);
+        action.connect_change_state(move |a, v| {
+            let Some(on) = v.and_then(glib::Variant::get::<bool>) else {
+                return;
+            };
+            let allowed = crate::model::keystroke_toggle(
+                &c.caps().keystrokes,
+                c.state(),
+                c.keys_overlay(),
+            );
+            if let Err(why) = allowed {
+                c.toast(&why);
+                return;
+            }
+            if let Some(s) = c.session.borrow().as_ref()
+                && !s.set_keystrokes(on)
+            {
+                c.toast("Keystroke tidak dapat diubah selama rekaman ini. Berlaku untuk rekaman berikutnya.");
+            }
+            a.set_state(&on.to_variant());
+            c.update_settings(|s| s.keystrokes = on);
+        });
+    }
+    {
+        let a = action.clone();
+        let c = Rc::downgrade(ctx);
+        ctx.on_settings(move |s| {
+            let Some(c) = c.upgrade() else { return };
+            if a.state().and_then(|v| v.get::<bool>()) != Some(s.keystrokes) {
+                a.set_state(&s.keystrokes.to_variant());
+            }
+            a.set_enabled(
+                crate::model::keystroke_toggle(&c.caps().keystrokes, c.state(), c.keys_overlay())
+                    .is_ok(),
+            );
+        });
+    }
+    {
+        let a = action.clone();
+        let c = Rc::downgrade(ctx);
+        ctx.on_state(move |_| {
+            let Some(c) = c.upgrade() else { return };
+            a.set_enabled(
+                crate::model::keystroke_toggle(&c.caps().keystrokes, c.state(), c.keys_overlay())
+                    .is_ok(),
+            );
+        });
+    }
+    action
 }
 
 fn now_stamp() -> LocalStamp {
@@ -275,6 +339,12 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
         countdown_s: s.countdown_s,
         separate_audio: s.separate_tracks,
         follow_size: s.follow_area(crate::model::largest_display(&crate::displays::sizes())),
+        // Overlay dipasang selama keyboard dapat dibaca, juga saat keystroke mati, agar dapat dinyalakan di tengah
+        // rekaman dari bilah atas.
+        keystrokes: caps.keystrokes.is_available().then_some(KeystrokeOverlay {
+            style: s.keystroke,
+            enabled: s.keystrokes,
+        }),
     })
 }
 
@@ -287,6 +357,7 @@ fn toggle_record(ctx: &Rc<Ctx>) {
     if ctx.state() != RecordingState::Idle {
         return;
     }
+    ctx.recheck_keystrokes();
     let req = match build_request(ctx) {
         Ok(r) => r,
         Err(e) => {
@@ -338,6 +409,7 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
         path = %req.final_path.display(),
         "memulai rekaman"
     );
+    ctx.keys_overlay.set(req.keystrokes.is_some());
     match ctx.init.media.start_recording(req, tx) {
         Ok(control) => *ctx.session.borrow_mut() = Some(control),
         Err(e) => {

@@ -491,6 +491,18 @@ pub struct RecordingRequest {
     pub separate_audio: bool,
     /// Ukuran keluaran (lebar, tinggi; genap) untuk `SourceKind::FollowMouse`. Diabaikan sumber lain.
     pub follow_size: (u32, u32),
+    /// Overlay keystroke yang digambar ke dalam video. `None` = tidak dipasang (pembaca tombol tidak tersedia);
+    /// `Some` dengan `enabled: false` = dipasang tetapi kosong, sehingga dapat dinyalakan selama merekam.
+    pub keystrokes: Option<KeystrokeOverlay>,
+}
+
+/// Overlay keystroke untuk satu rekaman.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeystrokeOverlay {
+    /// Tampilan dan posisi.
+    pub style: recco_core::keystroke::KeystrokeStyle,
+    /// Tampil sejak awal rekaman.
+    pub enabled: bool,
 }
 
 /// Hasil rekaman yang selesai.
@@ -583,6 +595,11 @@ pub trait RecordingControl {
     fn area_snapshot(&self) -> Option<Snapshot> {
         None
     }
+    /// Nyalakan atau matikan overlay keystroke selama merekam. `false` = tidak dapat diubah pada sesi ini (overlay
+    /// tidak dipasang saat rekaman dimulai).
+    fn set_keystrokes(&self, _enabled: bool) -> bool {
+        false
+    }
 }
 
 /// Lihat [`RecordingControl::area_snapshot`].
@@ -651,6 +668,11 @@ pub trait MediaPlatform: Send + Sync {
                 }
             })
             .collect()
+    }
+    /// Apakah tombol yang ditekan dapat dibaca untuk overlay keystroke. `Err` = alasan untuk pengguna, termasuk cara
+    /// memperbaikinya bila ada. Bawaan: tidak didukung.
+    fn keystroke_support(&self) -> Result<(), String> {
+        Err("Keystroke belum didukung di sistem ini.".to_owned())
     }
     /// Screenshot interaktif lewat portal; simpan ke `dest` dalam format `export` (memblokir sampai pengguna
     /// selesai). Mengembalikan dimensi gambar yang benar-benar tersimpan.

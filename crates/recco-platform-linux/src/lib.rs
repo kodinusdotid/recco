@@ -10,12 +10,14 @@
 mod backend;
 mod cursor_meta;
 mod discovery;
+mod evdev;
 mod finalize;
 mod follow_capture;
 mod follow_frame;
 mod global_shortcuts;
 mod host_app;
 mod image_export;
+mod keystroke_overlay;
 mod pipeline;
 mod portal;
 mod probe_ipc;
@@ -50,6 +52,10 @@ impl LinuxMedia {
 impl MediaPlatform for LinuxMedia {
     fn inventory(&self) -> MediaInventory {
         probe_ipc::inventory()
+    }
+
+    fn keystroke_support(&self) -> Result<(), String> {
+        evdev::support()
     }
 
     fn start_recording(
@@ -154,6 +160,10 @@ mod audio_independence_tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod window_size_tests;
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod keystroke_tests;
 
 #[cfg(test)]
 #[allow(

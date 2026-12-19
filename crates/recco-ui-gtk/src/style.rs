@@ -61,6 +61,10 @@ button.recco-chip {
 }
 button.recco-chip .recco-dot { min-width: 7px; min-height: 7px; }
 button.recco-chip.off image { opacity: 0.7; }
+/* Keystroke aktif: ikon dan latar beraksen; nonaktif: redup seperti sumber audio yang mati. */
+button.recco-chip.recco-keys:checked { background-color: alpha(var(--accent-bg-color), 0.16); }
+button.recco-chip.recco-keys:checked:hover { background-color: alpha(var(--accent-bg-color), 0.24); }
+button.recco-chip.recco-keys:checked image { color: var(--accent-color); }
 levelbar.recco-meter-v { min-width: 4px; min-height: 20px; }
 levelbar.recco-meter-v trough { min-width: 4px; min-height: 20px; border-radius: 2px; padding: 0; }
 levelbar.recco-meter-v block { min-width: 4px; border-radius: 2px; }
