@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.2.0] - 2026-12-20
+
 ### Ditambahkan
 - Format screenshot dapat dipilih di Keluaran → Screenshot: PNG (bawaan), JPG, JPEG, GIF, atau WebP. Isi berkas
   benar-benar dienkode dalam format itu, bukan hanya diganti akhirannya. JPG/JPEG punya pilihan kualitas; GIF
@@ -93,4 +95,6 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.0
 [0.1.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.1.0
