@@ -784,8 +784,7 @@ pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
         gtk::License::Custom,
         Some(
             "Ikon dilisensikan di bawah Creative Commons Attribution 4.0 International (CC BY 4.0): \
-             https://creativecommons.org/licenses/by/4.0/. Ikon diubah: viewBox dibuat persegi dan warna diatur \
-             oleh tema.",
+             https://creativecommons.org/licenses/by/4.0/.",
         ),
     );
     dialog.present(app.active_window().as_ref());
