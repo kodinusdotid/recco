@@ -5,6 +5,24 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.2.1] - 2026-12-20
+
+### Ditambahkan
+- Tab Screenshot di Beranda: delapan screenshot terbaru dari folder screenshot, lengkap dengan gambar mini, ukuran
+  gambar, format, ukuran berkas, dan waktu. Klik barisnya untuk membuka gambar; tombol folder menampilkannya di
+  Berkas. Daftar diperbarui setelah screenshot diambil atau folder screenshot diganti.
+
+### Diubah
+- Beranda kini tiga tab selebar halaman: Rekam, Video, dan Screenshot. Judul dan deskripsi halaman dihapus; nama
+  bagian tetap tampil di header bar.
+- Tab Rekam menjadi panduan awal: empat ubin mode (Layar, Wilayah, Jendela, Sekitar Tetikus) yang selalu sama dengan
+  pemilih mode di bilah atas. Mode yang belum tersedia nonaktif, alasannya ada di tooltip. Di bawahnya, kartu mode
+  menjelaskan cara area dipilih, lalu format, frame rate, serta status audio sistem dan mikrofon.
+- Mulai merekam dan Ambil screenshot menjadi satu grup tombol berbentuk pil. Selama merekam, Ambil screenshot tampil
+  sendiri sebagai pil utuh.
+- Tab Video memuat rekaman terbaru, lokasi folder, tombol Buka folder, dan peringatan ruang kosong. Grup Yang ikut
+  direkam dan Penyimpanan dihapus dari Beranda; isinya pindah ke kartu mode dan tab Video.
+
 ## [0.2.0] - 2026-12-20
 
 ### Ditambahkan
@@ -95,6 +113,7 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.0...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.0
 [0.1.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.1.0
