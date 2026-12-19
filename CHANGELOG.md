@@ -18,6 +18,11 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   Pengaturan lanjutan bersama encoder. Mode di halaman ini dan di bilah atas selalu sama.
 - Halaman Keluaran: folder dan nama berkas rekaman digabung dalam satu grup Rekaman. Baris Format video dihapus dari
   halaman ini; formatnya tetap diatur di halaman Video dan tetap dipakai saat merekam.
+- Sumber audio di bilah atas kini tombol ikon (speaker dan mikrofon, dicoret saat mati) dengan titik status kecil;
+  meter level tegak tampil di sebelahnya selama merekam. Nama dan status ada di tooltip dan label aksesibel.
+- Jendela lebih kecil: 760 × 600 secara bawaan, paling sempit 640 px. Di bawah 700 px navigasi samping hanya
+  menampilkan ikon dan tombol mode hanya ikonnya; bilah rekam tetap muat tanpa terpotong.
+- Kartu dan grup pengaturan tidak lagi berbayang; batasnya garis 1 px yang halus di tema terang dan gelap.
 
 ## [0.1.0] - 2026-12-19
 
