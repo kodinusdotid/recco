@@ -1,0 +1,113 @@
+# Makefile pengembangan Recco (GNU Make). Daftar target: make help
+#
+# Setiap perintah cargo dijalankan setelah `source scripts/dev-env.sh`, yang hanya mengubah lingkungan bila
+# sysroot lokal (.dev-sysroot atau $RECCO_SYSROOT) ada; tanpa sysroot, pustaka sistem yang dipakai.
+# Variabel dapat diganti dari baris perintah, mis.: make build BUILD_PROFILE=release CARGO=cargo-1.92
+
+SHELL := bash
+.SHELLFLAGS := -eu -o pipefail -c
+.DEFAULT_GOAL := help
+MAKEFLAGS += --no-print-directory
+
+CARGO         ?= cargo
+APP_NAME      ?= recco
+PACKAGE       ?= recco-linux
+BUILD_PROFILE ?= dev
+CARGO_FLAGS   ?=
+RUN_ARGS      ?=
+
+# Folder keluaran cargo untuk sebuah profil (profil `dev` memakai target/debug).
+profile_dir = $(if $(filter dev,$(1)),debug,$(1))
+TARGET_DIR  ?= target
+ENV         := source scripts/dev-env.sh &&
+
+.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release run run-release \
+        verify boundaries audit deps system-test install-desktop uninstall-desktop sysroot clean
+
+##@ Development
+help: ## Tampilkan daftar target
+	@awk 'BEGIN {FS = ":.*## "} \
+		/^##@/ {printf "\n%s\n", substr($$0, 5)} \
+		/^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@echo
+
+check: ## cargo check untuk semua crate dan target
+	$(ENV) $(CARGO) check --workspace --all-targets $(CARGO_FLAGS)
+
+fmt: ## Periksa format kode (tanpa mengubah berkas)
+	$(CARGO) fmt --all --check
+
+fmt-fix: ## Rapikan format kode
+	$(CARGO) fmt --all
+
+clippy: ## Clippy, peringatan dianggap galat
+	$(ENV) $(CARGO) clippy --workspace --all-targets $(CARGO_FLAGS) -- -D warnings
+
+test: ## Uji otomatis (tanpa layar, mikrofon, atau portal)
+	$(ENV) $(CARGO) test --workspace $(CARGO_FLAGS)
+
+test-verbose: ## Uji otomatis dengan keluaran lengkap
+	$(ENV) $(CARGO) test --workspace $(CARGO_FLAGS) -- --nocapture --test-threads=1
+
+test-pipewire: ## Uji audio di PipeWire nyata (membuat sink virtual sementara, tanpa mikrofon)
+	$(ENV) $(CARGO) test -p recco-platform-linux audio_independence $(CARGO_FLAGS) -- --ignored --test-threads=1
+
+##@ Build
+build: ## Build pengembangan (BUILD_PROFILE=dev)
+	$(ENV) $(CARGO) build -p $(PACKAGE) --profile $(BUILD_PROFILE) $(CARGO_FLAGS)
+
+build-release: ## Build rilis yang dioptimalkan
+	$(ENV) $(CARGO) build -p $(PACKAGE) --release $(CARGO_FLAGS)
+
+run: build ## Build lalu jalankan Recco
+	$(ENV) $(TARGET_DIR)/$(call profile_dir,$(BUILD_PROFILE))/$(APP_NAME) $(RUN_ARGS)
+
+run-release: build-release ## Build rilis lalu jalankan
+	$(ENV) $(TARGET_DIR)/release/$(APP_NAME) $(RUN_ARGS)
+
+##@ Quality Assurance
+verify: fmt check clippy test boundaries ## fmt, check, clippy, uji, dan batas crate berurutan
+
+boundaries:
+	python3 scripts/check-boundaries.py
+
+audit: ## Periksa advisory keamanan dependensi (cargo-audit)
+	@if ! $(CARGO) audit --version >/dev/null 2>&1; then \
+		echo "cargo-audit belum terpasang. Pasang dengan: $(CARGO) install cargo-audit --locked" >&2; \
+		exit 1; \
+	fi
+	$(CARGO) audit
+
+system-test: build ## Uji sistem Slice 1 (membuka jendela Recco di sesi GNOME ini, sekitar 1 menit)
+	$(ENV) bash scripts/system-test-slice1.sh
+
+deps: ## Tampilkan dependensi sistem dan alat yang dibutuhkan
+	@echo "Rust $$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml) atau lebih baru (rustup, cargo, rustfmt, clippy)"
+	@echo
+	@echo "Build (Ubuntu 26.10):"
+	@echo "  sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev \\"
+	@echo "    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev"
+	@echo "  Tanpa sudo: make sysroot, lalu target make lain memakainya otomatis."
+	@echo
+	@echo "Runtime (perekaman):"
+	@echo "  sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good \\"
+	@echo "    xdg-desktop-portal-gnome"
+	@echo "  MP4 (H.264 + AAC), opsional: sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav"
+	@echo
+	@echo "Alat opsional: cargo-audit (make audit), python3 (make verify), desktop-file-utils (make install-desktop)"
+
+##@ Packaging
+# Belum ada paket (AppImage/Flatpak/deb dijadwalkan di Phase 4). Target di bawah hanya integrasi desktop
+# untuk build pengembangan.
+install-desktop: build ## Pasang id.kodinus.recco.desktop ke ~/.local/share/applications (build dev)
+	bash scripts/install-desktop-entry.sh
+
+uninstall-desktop: ## Hapus berkas .desktop build dev
+	bash scripts/install-desktop-entry.sh --uninstall
+
+##@ Maintenance
+sysroot: ## Unduh paket -dev ke .dev-sysroot tanpa root (apt-get download)
+	bash scripts/dev-sysroot.sh
+
+clean: ## Hapus hasil build cargo (folder target)
+	$(CARGO) clean

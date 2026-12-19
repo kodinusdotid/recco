@@ -1,0 +1,48 @@
+# Pengembangan Recco
+
+Panduan singkat membangun, menjalankan, dan menguji Recco di Ubuntu 26.10 (GNOME, Wayland). Arsitektur dan
+keputusan teknis ada di [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prasyarat
+
+- Rust sesuai `rust-version` di `Cargo.toml` (saat ini 1.92) atau lebih baru, dengan `rustfmt` dan `clippy`.
+- GNU Make, `bash`, `python3`.
+- Paket sistem: jalankan `make deps` untuk daftar lengkap. Ringkasnya:
+
+```bash
+sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev
+sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good xdg-desktop-portal-gnome
+# opsional, untuk MP4 (H.264 + AAC)
+sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav
+```
+
+Tanpa `sudo`, `make sysroot` mengunduh paket `-dev` ke `.dev-sysroot/` (diabaikan git). Semua target `make`
+memuat `scripts/dev-env.sh` sendiri, jadi sysroot itu dipakai otomatis bila ada. Saat memanggil `cargo` langsung,
+jalankan `source scripts/dev-env.sh` lebih dulu.
+
+## Perintah umum
+
+| Perintah | Fungsi |
+|---|---|
+| `make help` | Daftar semua target |
+| `make build` / `make build-release` | Build pengembangan / rilis (biner `target/debug/recco`, `target/release/recco`) |
+| `make run` / `make run-release` | Build lalu jalankan Recco |
+| `make verify` | `fmt`, `check`, `clippy -D warnings`, uji otomatis, dan pemeriksaan batas crate |
+| `make test` / `make test-verbose` | Uji otomatis; tidak membuka layar, mikrofon, atau portal |
+| `make test-pipewire` | Uji audio di PipeWire sesi ini; membuat sink virtual sementara dan menghapusnya lagi |
+| `make system-test` | Uji sistem Slice 1: membuka jendela Recco di sesi GNOME ini sekitar 1 menit |
+| `make audit` | `cargo audit` (pasang dulu: `cargo install cargo-audit --locked`) |
+| `make install-desktop` | Pasang `id.kodinus.recco.desktop` untuk build dev agar GNOME menampilkan nama dan ikon Recco |
+| `make clean` | Hapus folder `target` (build berikutnya mulai dari awal) |
+
+Variabel dapat diganti dari baris perintah: `CARGO`, `APP_NAME`, `PACKAGE`, `BUILD_PROFILE` (`dev`/`release`),
+`CARGO_FLAGS`, `RUN_ARGS`, `TARGET_DIR`. Contoh: `make run BUILD_PROFILE=release`.
+
+Belum ada target paket (AppImage, Flatpak, deb): pengemasan dijadwalkan di Phase 4. Cross-compilation belum
+didukung; build hanya diuji untuk host x86_64 Linux.
+
+## Menjalankan
+
+`make run` membuka jendela Recco. Perekaman layar selalu meminta izin lewat dialog sistem GNOME setelah REC
+ditekan; Recco tidak mulai merekam sendiri. Log ada di `~/.local/state/recco/` dan juga di stderr.

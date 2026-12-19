@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "antislop": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "b47c41988e6300366e5659d1b601c1885df26f31a6cfa705b29977617ce633cd",
+      "installMode": "copy",
+      "skillPath": "skills/antislop/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-code": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "b5a101fe3c2aa4ebce2ceb4e435ef80272b3b70cc6be647a6aa31fe02452102e",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-code/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-copywriting": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "a962d0633adffc3dd03737c03c5d6ff0e4b77a13106752fd223849303130b0bd",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-copywriting/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-human": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "430b704ab27b5a1b43b5ec0e793f4abf8d8a41938e220ff4a289d66c146eddb5",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-human/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-layoutmobile": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "c3f54f8a065e9c371a9c5bb5076b41fc06bbeaeaca125f35459a4b8b17be34f2",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-layoutmobile/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-pixel": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "63479482fccec676bc3a4a58ad5d5d7ca10609905e272df7d5afa7467805e0ee",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-pixel/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    },
+    "antislop-ui": {
+      "commit": "823aa67efe896817bc6699769dd778f0dea04059",
+      "computedHash": "ccf43c7809017112bbeefad6a55fcf0d990e7d9bd7a820a1c59c47d1f07f42a1",
+      "installMode": "copy",
+      "skillPath": "skills/antislop-ui/SKILL.md",
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

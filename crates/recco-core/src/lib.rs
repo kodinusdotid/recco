@@ -2,6 +2,7 @@
 
 pub mod diagnostics;
 pub mod error;
+pub mod follow;
 pub mod image;
 pub mod naming;
 pub mod preview;
