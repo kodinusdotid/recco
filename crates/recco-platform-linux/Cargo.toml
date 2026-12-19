@@ -10,13 +10,18 @@ publish.workspace = true
 
 [dependencies]
 recco-platform.workspace = true
+recco-core.workspace = true
 gst.workspace = true
 gst-app.workspace = true
 gst-video.workspace = true
+gst-pbutils.workspace = true
 ashpd.workspace = true
 async-io.workspace = true
 futures-lite.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true

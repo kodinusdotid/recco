@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 recco-core.workspace = true
+recco-platform.workspace = true
 gtk.workspace = true
 adw.workspace = true
 tracing.workspace = true

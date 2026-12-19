@@ -226,10 +226,10 @@ struct Resources {
 
 impl Resources {
     async fn cleanup(&mut self) {
-        if let Some(p) = self.pipeline.take() {
-            if let Err(e) = p.set_state(gst::State::Null) {
-                tracing::warn!(error = %e, "pipeline tidak dapat di-Null");
-            }
+        if let Some(p) = self.pipeline.take()
+            && let Err(e) = p.set_state(gst::State::Null)
+        {
+            tracing::warn!(error = %e, "pipeline tidak dapat di-Null");
         }
         if let Some(s) = self.session.take() {
             let closed = or(async { Some(s.close().await) }, async {
@@ -295,6 +295,16 @@ async fn drive(
                 "memakai node PipeWire langsung (tanpa portal; hanya untuk uji)"
             );
             src.set_property("path", id.to_string());
+            src.set_property("target-object", id.to_string());
+            // Tanpa fd portal, pipewiresrc tersambung ke daemon global; bila node tidak ada, WirePlumber
+            // jatuh ke sumber video default (mis. kamera internal). Jangan pernah mengizinkan fallback itu.
+            src.set_property(
+                "stream-properties",
+                gst::Structure::builder("props")
+                    .field("node.dont-fallback", true)
+                    .field("node.dont-reconnect", true)
+                    .build(),
+            );
         }
     }
     send_event(tx, CaptureEvent::Status(CaptureStatus::Connecting)).await;

@@ -36,10 +36,13 @@ ICONS = [
     ("solid", "pause"),
     ("solid", "play"),
     ("solid", "stop"),
+    ("solid", "camera"),
+    ("solid", "arrow-rotate-right"),
     ("solid", "rotate-left"),
     ("solid", "chevron-right"),
     ("solid", "bars"),
     ("solid", "table-columns"),
+    ("regular", "file-video"),
 ]
 
 VIEWBOX = re.compile(r'viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"')

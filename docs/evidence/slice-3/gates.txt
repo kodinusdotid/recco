@@ -1,0 +1,147 @@
+# Gerbang otomatis 2026-12-19T12:45:17+07:00  (HEAD 1f353c7 + perubahan Slice 3 belum di-commit)
+## cargo fmt --check
+OK
+## cargo clippy --workspace --all-targets -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+## cargo test --workspace -- --test-threads=2
+     Running unittests src/lib.rs (target/debug/build/recco-core/ac397c59ab3d5cab/out/recco_core-ac397c59ab3d5cab)
+test image::tests::reads_png_dimensions ... ok
+test diagnostics::tests::renders_groups_and_statuses ... ok
+test naming::tests::stem_is_zero_padded ... ok
+test naming::tests::never_overwrites_final_or_working_files ... ok
+test preview::tests::cancel_at_dialog_returns_to_idle ... ok
+test naming::tests::working_name_roundtrips_and_encodes_target_container ... ok
+test preview::tests::cannot_start_twice ... ok
+test preview::tests::cleanup_needed_unless_idle ... ok
+test preview::tests::happy_path ... ok
+test preview::tests::idle_ignores_stray_events ... ok
+test preview::tests::source_closed_during_stream_ends_session ... ok
+test preview::tests::stop_then_late_frames_do_not_resurrect_session ... ok
+test state::tests::error_only_returns_to_idle ... ok
+test state::tests::activity_flag ... ok
+test state::tests::every_legal_transition_is_accepted ... ok
+test state::tests::every_other_transition_is_rejected ... ok
+test state::tests::idle_cannot_jump_to_recording ... ok
+test state::tests::ui_mapping_covers_six_labels ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs (target/debug/build/recco-linux/2b62ab778baea2d4/out/recco-2b62ab778baea2d4)
+test env_probe::tests::missing_values_are_reported_not_invented ... ok
+test env_probe::tests::parses_pretty_name ... ok
+test settings_bridge::tests::roundtrip_is_lossless ... ok
+test env_probe::tests::report_has_no_personal_data ... ok
+test settings_bridge::tests::saver_persists_and_rejects_invalid_values ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/recco-platform/43848c2df770451a/out/recco_platform-43848c2df770451a)
+test media::tests::auto_prefers_hw_h264_mp4_aac_without_notice ... ok
+test media::tests::auto_falls_back_to_mkv_with_visible_notice_on_this_kind_of_machine ... ok
+test media::tests::explicit_choices_are_never_replaced ... ok
+test media::tests::h264_with_only_opus_goes_to_mkv ... ok
+test media::tests::matrix ... ok
+test media::tests::refuses_without_encoders ... ok
+test media::tests::missing_muxer_is_reported ... ok
+test tests::channel_is_bounded_and_try_send_fails_when_full ... ok
+test tests::counters_accumulate ... ok
+test tests::consistency_checks ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/recco-platform-linux/50a4b555f8f584d4/out/recco_platform_linux-50a4b555f8f584d4)
+test audio_independence_tests::audio_independence_capture_never_interrupts_playback ... ignored, membutuhkan sesi PipeWire; membuat sink virtual sementara
+test audio_independence_tests::audio_independence_removed_device_stops_cleanly_without_fallback ... ignored, membutuhkan sesi PipeWire; membuat sink virtual sementara
+test backend::tests::nonexistent_node_fails_cleanly_with_terminal_event ... ok
+test backend::tests::stop_is_idempotent_and_drop_safe ... ok
+test discovery::tests::unknown_encoder_is_an_error_not_a_panic ... ok
+test discovery::tests::inventory_only_lists_encoders_that_actually_encode ... ok
+test pipeline::tests::description_is_parseable_gst_launch ... ok
+test pipeline::tests::closed_receiver_stops_the_stream_without_panic ... ok
+test pipeline::tests::queue_stays_bounded_when_consumer_is_stalled ... ok
+test pipeline::tests::frames_are_downscaled_rate_limited_and_consistent ... ok
+test probe_ipc::tests::child_mode_reads_durations_of_real_files ... ok
+test probe_ipc::tests::durations_roundtrip_and_reject_truncation ... ok
+test probe_ipc::tests::roundtrip_preserves_inventory ... ok
+test recorder::tests::crop_values_clamp_and_round ... ok
+test recorder::tests::explicit_audio_devices_never_fall_back_or_follow_default ... ok
+test recorder::tests::output_size_is_even_and_keeps_aspect ... ok
+test recorder::tests::pause_gate_drops_inside_and_shifts_after ... ok
+test pipeline::tests::small_source_is_not_upscaled ... ok
+test recording_tests::countdown_is_announced_not_recorded_and_cancellable ... ok
+test recording_tests::every_offered_container_produces_a_valid_file_or_explicit_mkv_fallback ... ok
+test recording_tests::preview_frames_are_delivered_while_recording ... ok
+test recording_tests::print_inventory ... ignored, diagnostik manual: cetak inventaris
+test recording_tests::record_stop_produces_valid_file_and_removes_working_file ... ok
+test recording_tests::pause_excludes_paused_time_from_file ... ok
+test recording_tests::remux_mechanics_to_mp4_work_on_stream_copy ... ok
+test recording_tests::stop_before_any_frame_leaves_no_file ... ok
+test recording_tests::two_audio_sources_are_mixed_and_report_levels ... ok
+test recording_tests::snapshot_of_working_file_mid_recording_is_recoverable ... ok
+test window_size_tests::crop_meta_from_source_is_honoured ... ok
+test window_size_tests::region_selection_crops_to_selected_rectangle ... ok
+test window_size_tests::window_growing_is_scaled_down_not_cropped ... ok
+test window_size_tests::odd_window_size_is_rounded_to_even_and_scale_limit_applies ... ok
+test window_size_tests::window_resize_keeps_initial_size_and_letterboxes_without_stretch ... ok
+test result: ok. 30 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 26.16s
+     Running unittests src/lib.rs (target/debug/build/recco-store/68f2a2c22adc55f4/out/recco_store-68f2a2c22adc55f4)
+test config::tests::binary_garbage_is_recovered ... ok
+test config::tests::corrupt_file_is_backed_up_and_defaults_used ... ok
+test config::tests::missing_file_creates_defaults ... ok
+test config::tests::new_value_ranges_are_validated ... ok
+test config::tests::missing_schema_version_is_migrated_and_rewritten ... ok
+test config::tests::newer_schema_is_backed_up_not_overwritten ... ok
+test config::tests::partial_file_fills_defaults ... ok
+test config::tests::save_failure_leaves_no_temp_file ... ok
+test config::tests::roundtrip_preserves_values ... ok
+test config::tests::unknown_fields_are_tolerated ... ok
+test config::tests::two_recoveries_do_not_clobber_backups ... ok
+test config::tests::v1_default_mp4_becomes_auto_but_explicit_mkv_is_kept ... ok
+test logfile::tests::rotates_only_when_larger ... ok
+test logfile::tests::rotation_replaces_previous_generation ... ok
+test config::tests::wrong_types_and_bad_values_are_recovered ... ok
+test paths::tests::falls_back_to_home ... ok
+test paths::tests::no_home_is_an_error ... ok
+test paths::tests::relative_xdg_is_ignored ... ok
+test paths::tests::xdg_wins_over_home ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/recco-ui-gtk/1f387025e83fd0eb/out/recco_ui_gtk-1f387025e83fd0eb)
+test availability::tests::disabled_with_reason_when_capture_missing ... ok
+test availability::tests::enabled_only_when_idle_and_supported ... ok
+test icons::tests::every_icon_is_embedded_and_symbolic ... ok
+test model::tests::audio_indicator_never_claims_active_when_unavailable ... ok
+test model::tests::capabilities_follow_real_inventory_and_selection ... ok
+test model::tests::capabilities_while_probing_disable_recording ... ok
+test model::tests::choices_only_offer_what_works_and_keep_current_value ... ok
+test model::tests::default_capabilities_disable_everything_with_reasons ... ok
+test model::tests::elapsed_format ... ok
+test model::tests::idle_with_capture_enables_record_and_sources ... ok
+test model::tests::idle_without_capture_has_disabled_record_with_reason ... ok
+test model::tests::labels ... ok
+test model::tests::pause_disabled_with_reason_when_unsupported ... ok
+test model::tests::recording_events_drive_the_state_machine ... ok
+test model::tests::region_geometry ... ok
+test model::tests::running_session_shows_stop_timer_and_pause ... ok
+test model::tests::section_ids_roundtrip_and_are_unique ... ok
+test model::tests::sizes_are_readable ... ok
+test model::tests::stop_enabled_only_where_a_legal_transition_exists ... ok
+test window::tests::fixed_size_on_normal_screens_and_fits_small_ones ... ok
+test icons::tests::no_theme_icon_names_outside_this_module ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+## uji PipeWire nyata (sink null privat, tanpa fallback): cargo test -p recco-platform-linux audio_independence -- --ignored --test-threads=1
+test audio_independence_tests::audio_independence_capture_never_interrupts_playback ... ok
+test audio_independence_tests::audio_independence_removed_device_stops_cleanly_without_fallback ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 15.36s
+## scripts/check-boundaries.py
+crate netral diperiksa: recco-core, recco-store
+boundary OK: tidak ada ketergantungan terlarang
+## inventaris media host
+video=["vp9enc", "vp8enc"]
+audio=["opusenc", "vorbisenc"]
+containers=[Mp4, Mkv, WebM]
+mics=["400 Series Chipset Family On-Package HD Audio Digital Microphone", "400 Series Chipset Family On-Package HD Audio Stereo Microphone"]
+outputs=["400 Series Chipset Family On-Package HD Audio HDMI / DisplayPort 1 Output", "400 Series Chipset Family On-Package HD Audio HDMI / DisplayPort 2 Output", "400 Series Chipset Family On-Package HD Audio HDMI / DisplayPort 3 Output", "400 Series Chipset Family On-Package HD Audio Speaker"]
+notes=[]
+resolve(auto) = Ok(("vp9enc", Some("opusenc"), Mkv, Some("MP4 dengan H.264 + AAC tidak tersedia pada sistem ini; Auto memakai VP9 + Opus dalam Matroska (MKV).")))
+resolve(mp4) = Err("MP4 tidak mendukung VP9 + Opus.")
+resolve(mkv) = Ok(("vp9enc", Some("opusenc"), Mkv, None))
+resolve(webm) = Ok(("vp9enc", Some("opusenc"), WebM, None))

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Paths, StoreError};
 
 /// Versi skema yang dipahami build ini.
-pub const CURRENT_SCHEMA: u32 = 1;
+pub const CURRENT_SCHEMA: u32 = 2;
 
 /// Konfigurasi (subset PRD §16.1 yang relevan sampai Slice 1; bagian lain ditambahkan oleh slice yang memakainya).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -35,15 +35,15 @@ pub struct Config {
 pub struct Video {
     /// Frame per detik.
     pub fps: u32,
-    /// `auto` | `software` | `hardware:<id>`.
+    /// `auto` atau ID encoder hasil probe (mis. `vp9enc`, `x264enc`, `vah264enc`).
     pub encoder: String,
     /// Bitrate kbps.
     pub bitrate_kbps: u32,
-    /// `native` atau resolusi.
+    /// `native` atau batas tinggi keluaran dalam piksel (mis. `1080`, `720`).
     pub scale: String,
-    /// `mp4` | `mkv`.
+    /// `auto` | `mp4` | `mkv` | `webm`. `auto` mengikuti urutan PRD §12.7.
     pub container: String,
-    /// Codec video.
+    /// Tidak dipakai sejak skema 2 (codec ditentukan oleh encoder); dipertahankan agar berkas lama tetap sah.
     pub codec: String,
     /// Sertakan kursor.
     pub cursor: bool,
@@ -57,8 +57,12 @@ pub struct Audio {
     pub mic_enabled: bool,
     /// Audio sistem aktif.
     pub system_enabled: bool,
-    /// Perangkat mikrofon.
+    /// Perangkat mikrofon (`default` = masukan default).
     pub mic_device: String,
+    /// Keluaran yang direkam sebagai audio sistem (`default` = keluaran default).
+    pub system_device: String,
+    /// `auto` atau ID encoder audio hasil probe.
+    pub encoder: String,
     /// Sample rate.
     pub sample_rate: u32,
     /// Bitrate kbps.
@@ -118,7 +122,7 @@ impl Default for Video {
             encoder: "auto".into(),
             bitrate_kbps: 8000,
             scale: "native".into(),
-            container: "mp4".into(),
+            container: "auto".into(),
             codec: "h264".into(),
             cursor: true,
         }
@@ -130,6 +134,8 @@ impl Default for Audio {
             mic_enabled: true,
             system_enabled: true,
             mic_device: "default".into(),
+            system_device: "default".into(),
+            encoder: "auto".into(),
             sample_rate: 48_000,
             bitrate_kbps: 160,
         }
@@ -168,11 +174,27 @@ impl Config {
                 self.video.bitrate_kbps
             ));
         }
-        if !matches!(self.video.container.as_str(), "mp4" | "mkv") {
+        if !matches!(
+            self.video.container.as_str(),
+            "auto" | "mp4" | "mkv" | "webm"
+        ) {
             p.push(format!(
                 "video.container tidak dikenal: {}",
                 self.video.container
             ));
+        }
+        if self.video.scale != "native" && self.video.scale.parse::<u32>().is_err() {
+            p.push(format!("video.scale tidak dikenal: {}", self.video.scale));
+        }
+        for (k, v) in [
+            ("video.encoder", &self.video.encoder),
+            ("audio.encoder", &self.audio.encoder),
+            ("audio.mic_device", &self.audio.mic_device),
+            ("audio.system_device", &self.audio.system_device),
+        ] {
+            if v.trim().is_empty() {
+                p.push(format!("{k} kosong"));
+            }
         }
         if !(8_000..=192_000).contains(&self.audio.sample_rate) {
             p.push(format!(
@@ -230,10 +252,24 @@ pub struct Loaded {
 
 /// Langkah migrasi `from -> from+1` pada tabel mentah.
 fn migrate_step(from: u32, table: &mut toml::Table) {
-    // Versi 0 = berkas tanpa schema_version (praskema): struktur sama dengan v1.
-    if from == 0 {
-        table.insert("schema_version".into(), toml::Value::Integer(1));
+    match from {
+        // Versi 0 = berkas tanpa schema_version (praskema): struktur sama dengan v1.
+        0 => {}
+        // v1 -> v2: container "mp4" adalah default yang tidak dapat diubah pengguna di v1 (tidak ada kontrolnya),
+        // jadi bukan pilihan eksplisit: jadikan "auto" agar fallback PRD §12.7 berlaku. Bidang baru diisi default.
+        1 => {
+            if let Some(toml::Value::Table(video)) = table.get_mut("video")
+                && video.get("container").and_then(toml::Value::as_str) == Some("mp4")
+            {
+                video.insert("container".into(), toml::Value::String("auto".into()));
+            }
+        }
+        _ => {}
     }
+    table.insert(
+        "schema_version".into(),
+        toml::Value::Integer(i64::from(from) + 1),
+    );
 }
 
 fn now_epoch() -> u64 {
@@ -406,7 +442,7 @@ mod tests {
     fn partial_file_fills_defaults() {
         let (_d, p) = setup();
         std::fs::create_dir_all(p.config_dir()).unwrap();
-        std::fs::write(p.config_file(), "schema_version = 1\n[video]\nfps = 24\n").unwrap();
+        std::fs::write(p.config_file(), "schema_version = 2\n[video]\nfps = 24\n").unwrap();
         let l = load_or_default(&p).unwrap();
         assert_eq!(l.outcome, LoadOutcome::Loaded);
         assert_eq!(l.config.video.fps, 24);
@@ -419,7 +455,7 @@ mod tests {
         std::fs::create_dir_all(p.config_dir()).unwrap();
         std::fs::write(
             p.config_file(),
-            "schema_version = 1\nmasa_depan = true\n[webcam]\nenabled = true\n",
+            "schema_version = 2\nmasa_depan = true\n[webcam]\nenabled = true\n",
         )
         .unwrap();
         assert_eq!(load_or_default(&p).unwrap().outcome, LoadOutcome::Loaded);
@@ -503,7 +539,43 @@ mod tests {
         assert_eq!(l.outcome, LoadOutcome::Migrated { from: 0 });
         assert_eq!(l.config.video.fps, 25);
         let text = std::fs::read_to_string(p.config_file()).unwrap();
-        assert!(text.contains("schema_version = 1"));
+        assert!(text.contains("schema_version = 2"));
+    }
+
+    #[test]
+    fn v1_default_mp4_becomes_auto_but_explicit_mkv_is_kept() {
+        let (_d, p) = setup();
+        std::fs::create_dir_all(p.config_dir()).unwrap();
+        std::fs::write(
+            p.config_file(),
+            "schema_version = 1\n[video]\ncontainer = \"mp4\"\nfps = 60\n[audio]\nmic_device = \"usb\"\n",
+        )
+        .unwrap();
+        let l = load_or_default(&p).unwrap();
+        assert_eq!(l.outcome, LoadOutcome::Migrated { from: 1 });
+        assert_eq!(l.config.video.container, "auto");
+        assert_eq!(l.config.video.fps, 60);
+        assert_eq!(l.config.audio.mic_device, "usb");
+        assert_eq!(l.config.audio.encoder, "auto");
+        assert_eq!(l.config.audio.system_device, "default");
+
+        std::fs::write(
+            p.config_file(),
+            "schema_version = 1\n[video]\ncontainer = \"mkv\"\n",
+        )
+        .unwrap();
+        assert_eq!(load_or_default(&p).unwrap().config.video.container, "mkv");
+    }
+
+    #[test]
+    fn new_value_ranges_are_validated() {
+        let mut c = Config::default();
+        c.video.container = "webm".into();
+        c.video.scale = "720".into();
+        assert!(c.problems().is_empty());
+        c.video.scale = "besar".into();
+        c.audio.encoder = " ".into();
+        assert_eq!(c.problems().len(), 2);
     }
 
     #[test]

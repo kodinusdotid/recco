@@ -2,9 +2,9 @@
 
 use ashpd::desktop::PersistMode;
 use ashpd::desktop::Session;
+pub(crate) use ashpd::desktop::screencast::SourceType;
 use ashpd::desktop::screencast::{
-    CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, SourceType,
-    StartCastOptions,
+    CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, StartCastOptions,
 };
 use recco_platform::CaptureError;
 use std::os::fd::OwnedFd;
@@ -41,13 +41,29 @@ pub(crate) async fn choose(
     session: &Session<Screencast>,
     cursor: bool,
 ) -> Result<Chosen, CaptureError> {
+    choose_sources(
+        proxy,
+        session,
+        cursor,
+        SourceType::MONITOR | SourceType::WINDOW,
+    )
+    .await
+}
+
+/// Seperti `choose`, dengan jenis sumber yang ditawarkan di dialog dibatasi.
+pub(crate) async fn choose_sources(
+    proxy: &Screencast,
+    session: &Session<Screencast>,
+    cursor: bool,
+    sources: SourceType,
+) -> Result<Chosen, CaptureError> {
     let cursor_mode = if cursor {
         CursorMode::EMBEDDED
     } else {
         CursorMode::HIDDEN
     };
     let opts = SelectSourcesOptions::default()
-        .set_sources(SourceType::MONITOR | SourceType::WINDOW)
+        .set_sources(sources)
         .set_cursor_mode(cursor_mode)
         .set_multiple(false)
         .set_persist_mode(PersistMode::DoNot);

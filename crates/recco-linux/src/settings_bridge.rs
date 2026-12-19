@@ -14,11 +14,13 @@ pub fn to_settings(c: &Config) -> Settings {
         video_bitrate_kbps: c.video.bitrate_kbps,
         scale: c.video.scale.clone(),
         container: c.video.container.clone(),
-        codec: c.video.codec.clone(),
         cursor: c.video.cursor,
         system_audio: c.audio.system_enabled,
         mic: c.audio.mic_enabled,
         mic_device: c.audio.mic_device.clone(),
+        system_device: c.audio.system_device.clone(),
+        audio_encoder: c.audio.encoder.clone(),
+        screenshots_dir: c.paths.screenshots.clone(),
         sample_rate: c.audio.sample_rate,
         audio_bitrate_kbps: c.audio.bitrate_kbps,
         countdown_s: c.ui.countdown_s,
@@ -27,7 +29,7 @@ pub fn to_settings(c: &Config) -> Settings {
     }
 }
 
-/// Terapkan nilai UI ke konfigurasi. Bidang yang tidak dikenal UI (mis. screenshot) tidak disentuh.
+/// Terapkan nilai UI ke konfigurasi. Bidang yang tidak dikenal UI tidak disentuh.
 pub fn apply(c: &mut Config, s: &Settings) {
     c.paths.videos.clone_from(&s.output_dir);
     c.video.fps = s.fps;
@@ -35,11 +37,13 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.video.bitrate_kbps = s.video_bitrate_kbps;
     c.video.scale.clone_from(&s.scale);
     c.video.container.clone_from(&s.container);
-    c.video.codec.clone_from(&s.codec);
     c.video.cursor = s.cursor;
     c.audio.system_enabled = s.system_audio;
     c.audio.mic_enabled = s.mic;
     c.audio.mic_device.clone_from(&s.mic_device);
+    c.audio.system_device.clone_from(&s.system_device);
+    c.audio.encoder.clone_from(&s.audio_encoder);
+    c.paths.screenshots.clone_from(&s.screenshots_dir);
     c.audio.sample_rate = s.sample_rate;
     c.audio.bitrate_kbps = s.audio_bitrate_kbps;
     c.ui.countdown_s = s.countdown_s;

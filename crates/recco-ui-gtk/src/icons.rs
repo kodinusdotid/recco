@@ -49,10 +49,16 @@ pub const SCREEN: &str = "recco-display-symbolic";
 pub const WINDOW: &str = "recco-window-restore-regular-symbolic";
 /// Mode wilayah.
 pub const REGION: &str = "recco-crop-simple-symbolic";
+/// Screenshot.
+pub const SCREENSHOT: &str = "recco-camera-symbolic";
+/// Berkas rekaman.
+pub const VIDEO_FILE: &str = "recco-file-video-regular-symbolic";
 
 // Aksi umum
 /// Buka folder.
 pub const FOLDER_OPEN: &str = "recco-folder-open-regular-symbolic";
+/// Periksa ulang.
+pub const REFRESH: &str = "recco-arrow-rotate-right-symbolic";
 /// Kembalikan ke default.
 pub const RESET: &str = "recco-rotate-left-symbolic";
 /// Baris yang dapat dibuka.
@@ -64,7 +70,7 @@ pub const SIDEBAR: &str = "recco-table-columns-symbolic";
 
 /// Semua ikon (untuk uji).
 #[cfg(test)]
-const ALL: [&str; 22] = [
+const ALL: [&str; 25] = [
     HOME,
     GENERAL,
     VIDEO,
@@ -82,7 +88,10 @@ const ALL: [&str; 22] = [
     SCREEN,
     WINDOW,
     REGION,
+    SCREENSHOT,
+    VIDEO_FILE,
     FOLDER_OPEN,
+    REFRESH,
     RESET,
     NEXT,
     MENU,

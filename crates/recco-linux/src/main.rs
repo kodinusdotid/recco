@@ -7,11 +7,17 @@ mod settings_bridge;
 use std::process::ExitCode;
 
 use recco_store::{LoadOutcome, Paths, RecoveryReason};
-use recco_ui_gtk::{Capabilities, UiInit};
+use std::sync::Arc;
+
+use recco_ui_gtk::UiInit;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> ExitCode {
+    // Proses anak probe media (lihat recco_platform_linux::probe_ipc): tanpa UI, logging, atau konfigurasi.
+    if std::env::var_os(recco_platform_linux::PROBE_ENV).is_some() {
+        return recco_platform_linux::media_probe_main();
+    }
     let paths = match Paths::from_env() {
         Ok(p) => p,
         Err(e) => {
@@ -63,7 +69,7 @@ fn main() -> ExitCode {
         diagnostics: env_probe::collect(VERSION),
         startup_notice,
         // Belum ada capture/rekaman yang tersambung: semua kontrol terkait nonaktif dengan alasan (PLAT-02).
-        capabilities: Capabilities::default(),
+        media: Arc::new(recco_platform_linux::LinuxMedia::new()),
         settings,
         save_settings: settings_bridge::saver(paths, loaded.config),
     };

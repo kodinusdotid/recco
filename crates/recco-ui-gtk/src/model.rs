@@ -5,6 +5,9 @@
 use std::time::Duration;
 
 use recco_core::{RecordingState, UiState};
+use recco_platform::media::{
+    AudioDevice, Container, MediaInventory, Preferences, RecordingEvent, Selection, resolve,
+};
 
 use crate::availability::record_availability;
 use crate::icons;
@@ -53,6 +56,8 @@ pub struct Capabilities {
     pub system_audio: Capability,
     /// Menangkap mikrofon.
     pub microphone: Capability,
+    /// Screenshot lewat portal.
+    pub screenshot: Capability,
 }
 
 impl Default for Capabilities {
@@ -68,8 +73,100 @@ impl Default for Capabilities {
             microphone: Capability::unavailable(
                 "Penangkapan mikrofon belum tersedia pada versi ini.",
             ),
+            screenshot: Capability::unavailable("Screenshot belum tersedia pada versi ini."),
         }
     }
+}
+
+const PROBING: &str = "Memeriksa kemampuan media…";
+/// Wilayah dibangun di atas rekaman monitor; tidak tersedia bila rekaman tidak tersedia.
+pub const REGION_UNAVAILABLE: &str = "Perekaman wilayah memerlukan perekaman layar.";
+
+/// Preferensi encoder dari pengaturan; `audio` = ada sumber audio yang benar-benar akan direkam.
+#[must_use]
+pub fn preferences(s: &Settings, audio: bool) -> Preferences<'_> {
+    Preferences {
+        video_encoder: &s.encoder,
+        audio_encoder: &s.audio_encoder,
+        container: &s.container,
+        audio,
+    }
+}
+
+/// Kapabilitas nyata dari inventaris (`None` = probe belum selesai) dan pengaturan, beserta kombinasi encoder
+/// yang akan dipakai. Rekam hanya tersedia bila kombinasi itu dapat dipenuhi.
+pub fn derive_capabilities(
+    inv: Option<&MediaInventory>,
+    s: &Settings,
+) -> (Capabilities, Result<Selection, String>) {
+    let Some(inv) = inv else {
+        let c = Capabilities {
+            recording: Capability::unavailable(PROBING),
+            region: Capability::unavailable(PROBING),
+            pause: Capability::unavailable(PROBING),
+            system_audio: Capability::unavailable(PROBING),
+            microphone: Capability::unavailable(PROBING),
+            screenshot: Capability::Available,
+        };
+        return (c, Err(PROBING.to_owned()));
+    };
+    let system_audio = match &inv.audio_capture {
+        Err(e) => Capability::unavailable(e.clone()),
+        Ok(()) => Capability::Available,
+    };
+    let microphone = match &inv.audio_capture {
+        Err(e) => Capability::unavailable(e.clone()),
+        Ok(()) if inv.microphones.is_empty() => {
+            Capability::unavailable("Tidak ada mikrofon terdeteksi.")
+        }
+        Ok(()) => Capability::Available,
+    };
+    let audio =
+        (s.system_audio && system_audio.is_available()) || (s.mic && microphone.is_available());
+    let selection = match &inv.screen_capture {
+        Err(e) => Err(e.clone()),
+        Ok(()) => resolve(inv, &preferences(s, audio)),
+    };
+    let recording = match &selection {
+        Ok(_) => Capability::Available,
+        Err(e) => Capability::unavailable(e.clone()),
+    };
+    let pause = if recording.is_available() {
+        Capability::Available
+    } else {
+        Capability::unavailable("Perekaman belum dapat dimulai.")
+    };
+    let region = if recording.is_available() {
+        Capability::Available
+    } else {
+        Capability::unavailable(REGION_UNAVAILABLE)
+    };
+    (
+        Capabilities {
+            recording,
+            region,
+            pause,
+            system_audio,
+            microphone,
+            screenshot: Capability::Available,
+        },
+        selection,
+    )
+}
+
+/// Ringkasan kombinasi, mis. "VP9 + Opus → Matroska (MKV)".
+#[must_use]
+pub fn selection_summary(sel: &Selection) -> String {
+    let audio = sel
+        .audio
+        .as_ref()
+        .map_or(String::new(), |a| format!(" + {}", a.codec.label()));
+    format!(
+        "{}{} → {}",
+        sel.video.codec.label(),
+        audio,
+        sel.container.label()
+    )
 }
 
 /// Nilai konfigurasi yang ditampilkan UI. Dipetakan dari/ke `Config` oleh composition root (UI tidak bergantung pada store).
@@ -85,18 +182,22 @@ pub struct Settings {
     pub video_bitrate_kbps: u32,
     /// `native` atau resolusi `LxT`.
     pub scale: String,
-    /// `mp4` | `mkv`.
+    /// `auto` | `mp4` | `mkv` | `webm`.
     pub container: String,
-    /// Codec video.
-    pub codec: String,
     /// Sertakan kursor.
     pub cursor: bool,
     /// Audio sistem aktif.
     pub system_audio: bool,
     /// Mikrofon aktif.
     pub mic: bool,
-    /// Perangkat mikrofon.
+    /// Perangkat mikrofon (`default` = masukan default).
     pub mic_device: String,
+    /// Keluaran yang direkam sebagai audio sistem (`default` = keluaran default).
+    pub system_device: String,
+    /// `auto` atau ID encoder audio.
+    pub audio_encoder: String,
+    /// Folder screenshot; kosong = default platform.
+    pub screenshots_dir: String,
     /// Sample rate audio.
     pub sample_rate: u32,
     /// Bitrate audio (kbps).
@@ -414,23 +515,34 @@ impl Section {
 #[must_use]
 pub fn container_label(c: &str) -> String {
     match c {
-        "mp4" => "MP4".to_owned(),
-        "mkv" => "Matroska (MKV)".to_owned(),
-        other => other.to_uppercase(),
+        "auto" => "Otomatis".to_owned(),
+        other => {
+            Container::from_id(other).map_or_else(|| other.to_uppercase(), |c| c.label().to_owned())
+        }
     }
 }
 
-/// Label tampilan encoder. Tidak pernah mengklaim encoder perangkat keras tersedia.
+/// Label tampilan encoder video/audio dari ID. Encoder perangkat keras hanya muncul bila terdeteksi (inventaris).
 #[must_use]
-pub fn encoder_label(e: &str) -> String {
-    match e {
-        "auto" => "Otomatis".to_owned(),
-        "software" => "Perangkat lunak".to_owned(),
-        other => match other.strip_prefix("hardware:") {
-            Some(id) => format!("Perangkat keras ({id})"),
-            None => other.to_owned(),
-        },
+pub fn encoder_label(inv: Option<&MediaInventory>, id: &str) -> String {
+    if id == "auto" {
+        return "Otomatis".to_owned();
     }
+    let Some(inv) = inv else {
+        return id.to_owned();
+    };
+    if let Some(e) = inv.video_encoders.iter().find(|e| e.id == id) {
+        let kind = if e.hardware {
+            "perangkat keras"
+        } else {
+            "perangkat lunak"
+        };
+        return format!("{} · {kind} ({id})", e.codec.label());
+    }
+    if let Some(e) = inv.audio_encoders.iter().find(|e| e.id == id) {
+        return format!("{} ({id})", e.codec.label());
+    }
+    format!("{id} (tidak terpasang)")
 }
 
 /// Label tampilan skala.
@@ -439,14 +551,357 @@ pub fn scale_label(s: &str) -> String {
     if s == "native" {
         "Asli (sesuai sumber)".to_owned()
     } else {
-        s.replace('x', " × ")
+        format!("Maksimum {s}p")
     }
 }
 
 /// Contoh nama berkas (REC-09: `Recco_YYYY-MM-DD_HH-MM-SS`).
 #[must_use]
-pub fn filename_example(container: &str) -> String {
-    format!("Recco_2026-12-19_14-30-05.{container}")
+pub fn filename_example(ext: &str) -> String {
+    format!("Recco_2026-12-19_14-30-05.{ext}")
+}
+
+/// Satu pilihan dalam daftar (ID tersimpan di konfigurasi, label tampilan).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// Nilai konfigurasi.
+    pub id: String,
+    /// Label.
+    pub label: String,
+}
+
+impl Choice {
+    fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+        }
+    }
+}
+
+/// Pastikan nilai sekarang selalu terlihat, meskipun tidak lagi valid (mis. encoder dicopot): pengguna melihat
+/// apa yang tersimpan dan alasannya, bukan pilihan yang diganti diam-diam.
+fn keep_current(
+    mut v: Vec<Choice>,
+    current: &str,
+    label: impl FnOnce(&str) -> String,
+) -> Vec<Choice> {
+    if !v.iter().any(|c| c.id == current) {
+        v.push(Choice::new(current, label(current)));
+    }
+    v
+}
+
+/// Encoder video yang benar-benar lolos probe, plus Otomatis.
+#[must_use]
+pub fn video_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> {
+    let mut v = vec![Choice::new("auto", "Otomatis")];
+    v.extend(
+        inv.video_encoders
+            .iter()
+            .map(|e| Choice::new(&e.id, encoder_label(Some(inv), &e.id))),
+    );
+    keep_current(v, &s.encoder, |id| encoder_label(Some(inv), id))
+}
+
+/// Encoder audio yang lolos probe, plus Otomatis.
+#[must_use]
+pub fn audio_encoder_choices(inv: &MediaInventory, s: &Settings) -> Vec<Choice> {
+    let mut v = vec![Choice::new("auto", "Otomatis")];
+    v.extend(
+        inv.audio_encoders
+            .iter()
+            .map(|e| Choice::new(&e.id, encoder_label(Some(inv), &e.id))),
+    );
+    keep_current(v, &s.audio_encoder, |id| encoder_label(Some(inv), id))
+}
+
+/// Kontainer yang dapat dipenuhi dengan encoder yang dipilih (kombinasi tidak valid tidak ditawarkan).
+#[must_use]
+pub fn container_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec<Choice> {
+    let mut v = vec![Choice::new("auto", "Otomatis")];
+    for c in &inv.containers {
+        let prefs = Preferences {
+            container: c.id(),
+            ..preferences(s, audio)
+        };
+        if resolve(inv, &prefs).is_ok() {
+            v.push(Choice::new(c.id(), c.label()));
+        }
+    }
+    keep_current(v, &s.container, |id| {
+        format!("{} (tidak dapat dipakai)", container_label(id))
+    })
+}
+
+/// Batas resolusi keluaran.
+#[must_use]
+pub fn scale_choices(s: &Settings) -> Vec<Choice> {
+    let v = ["native", "1440", "1080", "720", "480"]
+        .into_iter()
+        .map(|id| Choice::new(id, scale_label(id)))
+        .collect();
+    keep_current(v, &s.scale, scale_label)
+}
+
+/// Laju frame.
+#[must_use]
+pub fn fps_choices(s: &Settings) -> Vec<Choice> {
+    let v = [15, 24, 30, 60]
+        .into_iter()
+        .map(|f| Choice::new(f.to_string(), format!("{f} fps")))
+        .collect();
+    keep_current(v, &s.fps.to_string(), |f| format!("{f} fps"))
+}
+
+/// Kualitas video sebagai bitrate.
+#[must_use]
+pub fn video_quality_choices(s: &Settings) -> Vec<Choice> {
+    let v = [
+        (2500, "Rendah"),
+        (5000, "Sedang"),
+        (8000, "Tinggi"),
+        (16000, "Sangat tinggi"),
+    ]
+    .into_iter()
+    .map(|(k, l)| {
+        Choice::new(
+            k.to_string(),
+            format!("{l} · {} Mbps", f64::from(k) / 1000.0),
+        )
+    })
+    .collect();
+    keep_current(v, &s.video_bitrate_kbps.to_string(), |k| {
+        format!("Kustom · {k} kbps")
+    })
+}
+
+/// Bitrate audio.
+#[must_use]
+pub fn audio_bitrate_choices(s: &Settings) -> Vec<Choice> {
+    let v = [96, 128, 160, 192, 256]
+        .into_iter()
+        .map(|k| Choice::new(k.to_string(), format!("{k} kbps")))
+        .collect();
+    keep_current(v, &s.audio_bitrate_kbps.to_string(), |k| {
+        format!("{k} kbps")
+    })
+}
+
+/// Perangkat audio dari inventaris, plus default sistem. Perangkat tersimpan yang sedang tidak terhubung tetap
+/// ditampilkan sebagai "tidak terhubung" agar pengguna tahu mengapa rekaman memakai pilihan lain/gagal.
+#[must_use]
+pub fn device_choices(devices: &[AudioDevice], current: &str, default_label: &str) -> Vec<Choice> {
+    let mut v = vec![Choice::new("default", default_label)];
+    v.extend(devices.iter().map(|d| Choice::new(&d.id, &d.name)));
+    keep_current(v, current, |id| format!("{id} (tidak terhubung)"))
+}
+
+/// Apakah perangkat tersimpan tersedia sekarang.
+#[must_use]
+pub fn device_present(devices: &[AudioDevice], current: &str) -> bool {
+    current == "default" || devices.iter().any(|d| d.id == current)
+}
+
+/// Penempatan gambar `iw`x`ih` secara "contain" di area `aw`x`ah`: (skala, offset x, offset y).
+#[must_use]
+pub fn fit_contain(iw: f64, ih: f64, aw: f64, ah: f64) -> (f64, f64, f64) {
+    if iw <= 0.0 || ih <= 0.0 || aw <= 0.0 || ah <= 0.0 {
+        return (1.0, 0.0, 0.0);
+    }
+    let s = (aw / iw).min(ah / ih);
+    (s, (aw - iw * s) / 2.0, (ah - ih * s) / 2.0)
+}
+
+/// Persegi pilihan wilayah dalam piksel gambar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    /// Kiri.
+    pub x: f64,
+    /// Atas.
+    pub y: f64,
+    /// Lebar.
+    pub w: f64,
+    /// Tinggi.
+    pub h: f64,
+}
+
+/// Ukuran minimum wilayah (piksel gambar).
+pub const MIN_REGION: f64 = 16.0;
+
+impl Rect {
+    fn from_points(a: (f64, f64), b: (f64, f64)) -> Self {
+        Self {
+            x: a.0.min(b.0),
+            y: a.1.min(b.1),
+            w: (a.0 - b.0).abs(),
+            h: (a.1 - b.1).abs(),
+        }
+    }
+
+    /// Jepit ke gambar `iw`x`ih`.
+    #[must_use]
+    pub fn clamped(self, iw: f64, ih: f64) -> Self {
+        let x0 = self.x.clamp(0.0, iw);
+        let y0 = self.y.clamp(0.0, ih);
+        let x1 = (self.x + self.w).clamp(0.0, iw);
+        let y1 = (self.y + self.h).clamp(0.0, ih);
+        Self {
+            x: x0,
+            y: y0,
+            w: (x1 - x0).max(0.0),
+            h: (y1 - y0).max(0.0),
+        }
+    }
+
+    /// Wilayah akhir dalam piksel bulat; `None` bila lebih kecil dari minimum.
+    #[must_use]
+    pub fn to_pixels(self) -> Option<(u32, u32, u32, u32)> {
+        if self.w < MIN_REGION || self.h < MIN_REGION {
+            return None;
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let r = |v: f64| v.round().max(0.0) as u32;
+        Some((r(self.x), r(self.y), r(self.w), r(self.h)))
+    }
+}
+
+/// Jenis seret pada pemilih wilayah.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Drag {
+    /// Buat wilayah baru dari titik awal.
+    New,
+    /// Pindahkan wilayah.
+    Move(Rect),
+    /// Ubah ukuran: tepi (kiri, atas, kanan, bawah) yang ikut bergerak.
+    Resize(Rect, [bool; 4]),
+}
+
+/// Tentukan jenis seret dari titik `p` (piksel gambar); `tol` = toleransi tepi (piksel gambar).
+#[must_use]
+pub fn hit_test(sel: Option<Rect>, p: (f64, f64), tol: f64) -> Drag {
+    let Some(r) = sel else { return Drag::New };
+    let (x0, y0, x1, y1) = (r.x, r.y, r.x + r.w, r.y + r.h);
+    let inside_x = p.0 >= x0 - tol && p.0 <= x1 + tol;
+    let inside_y = p.1 >= y0 - tol && p.1 <= y1 + tol;
+    if !(inside_x && inside_y) {
+        return Drag::New;
+    }
+    let edges = [
+        (p.0 - x0).abs() <= tol,
+        (p.1 - y0).abs() <= tol,
+        (p.0 - x1).abs() <= tol,
+        (p.1 - y1).abs() <= tol,
+    ];
+    if edges.iter().any(|e| *e) {
+        Drag::Resize(r, edges)
+    } else {
+        Drag::Move(r)
+    }
+}
+
+/// Nama kursor untuk jenis seret.
+#[must_use]
+pub fn drag_cursor(d: Drag) -> &'static str {
+    match d {
+        Drag::New => "crosshair",
+        Drag::Move(_) => "move",
+        Drag::Resize(_, [l, t, r, b]) => match (l || r, t || b) {
+            (true, true) if (l && t) || (r && b) => "nwse-resize",
+            (true, true) => "nesw-resize",
+            (true, false) => "ew-resize",
+            _ => "ns-resize",
+        },
+    }
+}
+
+/// Wilayah hasil seret dari `start` ke `cur` (piksel gambar), dijepit ke gambar `iw`x`ih`.
+#[must_use]
+pub fn apply_drag(d: Drag, start: (f64, f64), cur: (f64, f64), iw: f64, ih: f64) -> Rect {
+    let (dx, dy) = (cur.0 - start.0, cur.1 - start.1);
+    match d {
+        Drag::New => Rect::from_points(start, cur).clamped(iw, ih),
+        Drag::Move(r) => Rect {
+            x: (r.x + dx).clamp(0.0, (iw - r.w).max(0.0)),
+            y: (r.y + dy).clamp(0.0, (ih - r.h).max(0.0)),
+            ..r
+        },
+        Drag::Resize(r, [l, t, rt, b]) => {
+            let mut x0 = r.x;
+            let mut y0 = r.y;
+            let mut x1 = r.x + r.w;
+            let mut y1 = r.y + r.h;
+            if l {
+                x0 = (x0 + dx).min(x1 - MIN_REGION);
+            }
+            if rt {
+                x1 = (x1 + dx).max(x0 + MIN_REGION);
+            }
+            if t {
+                y0 = (y0 + dy).min(y1 - MIN_REGION);
+            }
+            if b {
+                y1 = (y1 + dy).max(y0 + MIN_REGION);
+            }
+            Rect::from_points((x0.max(0.0), y0.max(0.0)), (x1.min(iw), y1.min(ih)))
+        }
+    }
+}
+
+/// Status berikut setelah kejadian rekaman (`None` = tidak mengubah status).
+#[must_use]
+pub fn next_state(cur: RecordingState, ev: &RecordingEvent) -> Option<RecordingState> {
+    use RecordingState as S;
+    let want = match ev {
+        RecordingEvent::AwaitingSelection => S::Selecting,
+        RecordingEvent::Countdown(_) => S::Countdown,
+        RecordingEvent::Starting => S::Starting,
+        RecordingEvent::Recording | RecordingEvent::Resumed => S::Recording,
+        RecordingEvent::Paused => S::Paused,
+        RecordingEvent::Finalizing => S::Finalizing,
+        RecordingEvent::Finished(_) => S::Idle,
+        // Batal/ditolak saat memilih sumber bukan kegagalan rekaman.
+        RecordingEvent::Failed { cancelled, .. }
+            if *cancelled || matches!(cur, S::Selecting | S::Countdown) =>
+        {
+            S::Idle
+        }
+        RecordingEvent::Failed { .. } => S::Error,
+        RecordingEvent::Levels { .. }
+        | RecordingEvent::Preview(_)
+        | RecordingEvent::SelectRegion(_) => return None,
+    };
+    if want == cur {
+        return None;
+    }
+    if cur.can_transition_to(want) {
+        return Some(want);
+    }
+    // Kejadian melompati status antara (mis. Starting -> Finalizing saat sumber langsung berakhir): kejadian
+    // akhir selalu diterapkan agar UI tidak macet di status sesi.
+    match want {
+        S::Idle | S::Error => Some(want),
+        S::Finalizing if matches!(cur, S::Starting | S::Selecting) => Some(want),
+        _ => None,
+    }
+}
+
+/// Ukuran berkas yang mudah dibaca.
+#[must_use]
+pub fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    #[allow(clippy::cast_precision_loss)]
+    let mut v = bytes as f64;
+    let mut u = 0;
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if u == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{v:.1} {}", UNITS[u])
+    }
 }
 
 #[cfg(test)]
@@ -462,6 +917,7 @@ mod tests {
             pause: Capability::Available,
             system_audio: Capability::Available,
             microphone: Capability::Available,
+            screenshot: Capability::Available,
         }
     }
 
@@ -564,6 +1020,262 @@ mod tests {
         assert_eq!(off.tone, Tone::Off);
     }
 
+    fn settings() -> Settings {
+        Settings {
+            output_dir: String::new(),
+            fps: 30,
+            encoder: "auto".into(),
+            video_bitrate_kbps: 8000,
+            scale: "native".into(),
+            container: "auto".into(),
+            cursor: true,
+            system_audio: true,
+            mic: true,
+            mic_device: "default".into(),
+            system_device: "default".into(),
+            audio_encoder: "auto".into(),
+            screenshots_dir: String::new(),
+            sample_rate: 48000,
+            audio_bitrate_kbps: 160,
+            countdown_s: 0,
+            notifications: true,
+            start_minimized: false,
+        }
+    }
+
+    fn vp9_machine() -> MediaInventory {
+        use recco_platform::media::*;
+        MediaInventory {
+            runtime: "GStreamer".into(),
+            screen_capture: Ok(()),
+            audio_capture: Ok(()),
+            video_encoders: vec![VideoEncoder {
+                id: "vp9enc".into(),
+                codec: VideoCodec::Vp9,
+                hardware: false,
+            }],
+            audio_encoders: vec![AudioEncoder {
+                id: "opusenc".into(),
+                codec: AudioCodec::Opus,
+            }],
+            containers: Container::ALL.to_vec(),
+            microphones: vec![AudioDevice {
+                id: "mic".into(),
+                name: "Mic".into(),
+            }],
+            system_sources: vec![],
+            notes: vec![],
+        }
+    }
+
+    #[test]
+    fn choices_only_offer_what_works_and_keep_current_value() {
+        let inv = vp9_machine();
+        let s = settings();
+        let ids = |v: Vec<Choice>| v.into_iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(ids(video_encoder_choices(&inv, &s)), ["auto", "vp9enc"]);
+        // MP4 tidak dapat dipenuhi dengan VP9 + Opus: tidak ditawarkan.
+        assert_eq!(
+            ids(container_choices(&inv, &s, true)),
+            ["auto", "mkv", "webm"]
+        );
+        let mut s2 = s.clone();
+        s2.container = "mp4".into();
+        let c = container_choices(&inv, &s2, true);
+        assert_eq!(c.last().unwrap().id, "mp4");
+        assert!(c.last().unwrap().label.contains("tidak dapat dipakai"));
+        s2.encoder = "x264enc".into();
+        assert!(
+            video_encoder_choices(&inv, &s2)
+                .last()
+                .unwrap()
+                .label
+                .contains("tidak terpasang")
+        );
+        let d = device_choices(&inv.microphones, "usb-lama", "Default");
+        assert_eq!(ids(d.clone()), ["default", "mic", "usb-lama"]);
+        assert!(!device_present(&inv.microphones, "usb-lama"));
+        assert!(device_present(&inv.microphones, "default"));
+        assert_eq!(ids(fps_choices(&s)), ["15", "24", "30", "60"]);
+        let mut s3 = s;
+        s3.fps = 25;
+        assert_eq!(fps_choices(&s3).last().unwrap().id, "25");
+    }
+
+    #[test]
+    fn recording_events_drive_the_state_machine() {
+        use recco_platform::media::RecordingResult;
+        let fail = |cancelled| RecordingEvent::Failed {
+            message: String::new(),
+            partial: None,
+            cancelled,
+        };
+        assert_eq!(
+            next_state(S::Idle, &RecordingEvent::AwaitingSelection),
+            Some(S::Selecting)
+        );
+        assert_eq!(next_state(S::Selecting, &fail(true)), Some(S::Idle));
+        assert_eq!(
+            next_state(S::Selecting, &fail(false)),
+            Some(S::Idle),
+            "izin ditolak"
+        );
+        assert_eq!(
+            next_state(S::Selecting, &RecordingEvent::Starting),
+            Some(S::Starting)
+        );
+        assert_eq!(
+            next_state(S::Selecting, &RecordingEvent::Countdown(3)),
+            Some(S::Countdown)
+        );
+        assert_eq!(
+            next_state(S::Countdown, &RecordingEvent::Countdown(2)),
+            None
+        );
+        assert_eq!(
+            next_state(S::Countdown, &RecordingEvent::Starting),
+            Some(S::Starting)
+        );
+        assert_eq!(next_state(S::Countdown, &fail(true)), Some(S::Idle));
+        assert_eq!(
+            next_state(S::Starting, &RecordingEvent::Recording),
+            Some(S::Recording)
+        );
+        assert_eq!(
+            next_state(S::Recording, &RecordingEvent::Paused),
+            Some(S::Paused)
+        );
+        assert_eq!(
+            next_state(S::Paused, &RecordingEvent::Resumed),
+            Some(S::Recording)
+        );
+        assert_eq!(
+            next_state(S::Paused, &RecordingEvent::Finalizing),
+            Some(S::Finalizing)
+        );
+        assert_eq!(next_state(S::Recording, &fail(false)), Some(S::Error));
+        let done = RecordingEvent::Finished(RecordingResult {
+            path: "/x.mkv".into(),
+            duration: None,
+            notice: None,
+        });
+        assert_eq!(next_state(S::Finalizing, &done), Some(S::Idle));
+        assert_eq!(
+            next_state(S::Starting, &RecordingEvent::Finalizing),
+            Some(S::Finalizing)
+        );
+        assert_eq!(
+            next_state(
+                S::Recording,
+                &RecordingEvent::Levels {
+                    system: None,
+                    microphone: None
+                }
+            ),
+            None
+        );
+        assert_eq!(next_state(S::Recording, &RecordingEvent::Recording), None);
+    }
+
+    #[test]
+    fn region_geometry() {
+        // Gambar 1920x1080 di area 960x600: skala 0,5, pita atas/bawah 30 px.
+        assert_eq!(fit_contain(1920.0, 1080.0, 960.0, 600.0), (0.5, 0.0, 30.0));
+        let iw = 1920.0;
+        let ih = 1080.0;
+        // Seret baru ke arah mana pun menghasilkan persegi ternormalisasi dan terjepit.
+        let r = apply_drag(Drag::New, (500.0, 400.0), (100.0, -50.0), iw, ih);
+        assert_eq!((r.x, r.y, r.w, r.h), (100.0, 0.0, 400.0, 400.0));
+        let base = Rect {
+            x: 100.0,
+            y: 100.0,
+            w: 400.0,
+            h: 300.0,
+        };
+        let sel = Some(base);
+        assert!(matches!(hit_test(sel, (300.0, 250.0), 8.0), Drag::Move(_)));
+        assert!(matches!(hit_test(sel, (900.0, 900.0), 8.0), Drag::New));
+        let d = hit_test(sel, (500.0, 400.0), 8.0);
+        assert!(matches!(d, Drag::Resize(_, [false, false, true, true])));
+        assert_eq!(drag_cursor(d), "nwse-resize");
+        // Ubah ukuran dari sudut kanan-bawah.
+        let r = apply_drag(d, (500.0, 400.0), (700.0, 450.0), iw, ih);
+        assert_eq!((r.x, r.y, r.w, r.h), (100.0, 100.0, 600.0, 350.0));
+        // Tidak dapat dibalik/menyusut di bawah minimum.
+        let r = apply_drag(d, (500.0, 400.0), (0.0, 0.0), iw, ih);
+        assert_eq!((r.w, r.h), (MIN_REGION, MIN_REGION));
+        // Pindah dijepit ke tepi gambar, ukuran tetap.
+        let r = apply_drag(Drag::Move(base), (300.0, 250.0), (5000.0, 5000.0), iw, ih);
+        assert_eq!((r.x, r.y, r.w, r.h), (1520.0, 780.0, 400.0, 300.0));
+        assert_eq!(r.to_pixels(), Some((1520, 780, 400, 300)));
+        assert_eq!(
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 10.0,
+                h: 300.0
+            }
+            .to_pixels(),
+            None
+        );
+    }
+
+    #[test]
+    fn sizes_are_readable() {
+        assert_eq!(format_size(512), "512 B");
+        assert_eq!(format_size(1536), "1.5 KB");
+        assert_eq!(format_size(3 * 1024 * 1024 * 1024), "3.0 GB");
+    }
+
+    #[test]
+    fn capabilities_while_probing_disable_recording() {
+        let (c, sel) = derive_capabilities(None, &settings());
+        assert!(!c.recording.is_available() && sel.is_err());
+        assert!(!c.region.is_available());
+    }
+
+    #[test]
+    fn capabilities_follow_real_inventory_and_selection() {
+        let inv = vp9_machine();
+        let (c, sel) = derive_capabilities(Some(&inv), &settings());
+        assert!(c.recording.is_available() && c.pause.is_available());
+        assert!(c.system_audio.is_available() && c.microphone.is_available());
+        let sel = sel.unwrap();
+        assert_eq!(selection_summary(&sel), "VP9 + Opus → Matroska (MKV)");
+        assert!(sel.notice.is_some(), "fallback Auto harus terlihat");
+
+        // Pilihan eksplisit yang tidak mungkin: rekam nonaktif dengan alasan, tidak diganti diam-diam.
+        let mut s = settings();
+        s.container = "mp4".into();
+        let (c, _) = derive_capabilities(Some(&inv), &s);
+        assert!(c.recording.reason().unwrap_or_default().contains("MP4"));
+
+        // Tanpa mikrofon terdeteksi.
+        let mut inv2 = vp9_machine();
+        inv2.microphones.clear();
+        let (c, _) = derive_capabilities(Some(&inv2), &settings());
+        assert!(!c.microphone.is_available() && c.recording.is_available());
+
+        // Tanpa encoder audio, tetapi audio dimatikan: tetap dapat merekam video saja.
+        let mut inv3 = vp9_machine();
+        inv3.audio_encoders.clear();
+        let mut s = settings();
+        s.system_audio = false;
+        s.mic = false;
+        assert!(
+            derive_capabilities(Some(&inv3), &s)
+                .0
+                .recording
+                .is_available()
+        );
+        assert!(
+            !derive_capabilities(Some(&inv3), &settings())
+                .0
+                .recording
+                .is_available()
+        );
+    }
+
     #[test]
     fn elapsed_format() {
         assert_eq!(format_elapsed(Duration::ZERO), "00:00:00");
@@ -583,10 +1295,19 @@ mod tests {
 
     #[test]
     fn labels() {
-        assert_eq!(encoder_label("auto"), "Otomatis");
-        assert_eq!(encoder_label("hardware:vaapi"), "Perangkat keras (vaapi)");
+        assert_eq!(encoder_label(None, "auto"), "Otomatis");
+        let inv = vp9_machine();
+        assert_eq!(
+            encoder_label(Some(&inv), "vp9enc"),
+            "VP9 · perangkat lunak (vp9enc)"
+        );
+        assert_eq!(
+            encoder_label(Some(&inv), "vah264enc"),
+            "vah264enc (tidak terpasang)"
+        );
         assert_eq!(container_label("mkv"), "Matroska (MKV)");
-        assert_eq!(scale_label("1920x1080"), "1920 × 1080");
+        assert_eq!(scale_label("1080"), "Maksimum 1080p");
+        assert_eq!(container_label("auto"), "Otomatis");
         assert!(
             filename_example("mp4").starts_with("Recco_")
                 && filename_example("mp4").ends_with(".mp4")

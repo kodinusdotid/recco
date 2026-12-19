@@ -1,20 +1,59 @@
 //! Jendela utama (toolbar rekam, navigasi samping, halaman), konteks UI bersama, dialog diagnostik dan tentang.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, Ref, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::{DiagnosticsReport, RecordingState};
+use recco_platform::VideoFrame;
+use recco_platform::media::{MediaInventory, RecordingControl, Selection, SourceKind};
 
 use crate::app::{APP_ID, UiInit};
 use crate::icons;
-use crate::model::{Capabilities, Section, Settings, ToolbarModel, toolbar_model};
+use crate::model::{
+    Capabilities, Section, Settings, ToolbarModel, derive_capabilities, toolbar_model,
+};
 use crate::pages;
+use crate::session::{self, LibraryState};
 use crate::toolbar::RecordingToolbar;
 
-type Listener<T> = RefCell<Vec<Box<dyn Fn(&T)>>>;
+thread_local! {
+    /// Inventaris terakhir, untuk laporan diagnostik tingkat aplikasi.
+    static LAST_INVENTORY: RefCell<Option<Rc<MediaInventory>>> = const { RefCell::new(None) };
+}
+
+type Handler<T> = Box<dyn Fn(&T)>;
+
+/// Daftar pengamat sederhana (hanya main loop GTK).
+pub(crate) struct Signal<T>(RefCell<Vec<Handler<T>>>);
+
+impl<T> Default for Signal<T> {
+    fn default() -> Self {
+        Self(RefCell::default())
+    }
+}
+
+impl<T> Signal<T> {
+    pub(crate) fn connect(&self, f: impl Fn(&T) + 'static) {
+        self.0.borrow_mut().push(Box::new(f));
+    }
+    pub(crate) fn emit(&self, v: &T) {
+        for f in self.0.borrow().iter() {
+            f(v);
+        }
+    }
+}
+
+/// Level audio terakhir (dBFS puncak) selama merekam.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Levels {
+    pub system: Option<f64>,
+    pub microphone: Option<f64>,
+}
 
 /// Status UI bersama satu jendela. Hanya diakses dari main loop GTK.
 pub(crate) struct Ctx {
@@ -22,42 +61,135 @@ pub(crate) struct Ctx {
     pub(crate) window: adw::ApplicationWindow,
     toasts: adw::ToastOverlay,
     settings: RefCell<Settings>,
-    settings_listeners: Listener<Settings>,
+    settings_changed: Signal<Settings>,
     saving: Cell<bool>,
     state: Cell<RecordingState>,
-    state_listeners: Listener<ToolbarModel>,
+    state_changed: Signal<ToolbarModel>,
+    inventory: RefCell<Option<Rc<MediaInventory>>>,
+    probing: Cell<bool>,
+    caps: RefCell<Capabilities>,
+    selection: RefCell<Result<Selection, String>>,
+    /// Sesi rekaman aktif.
+    pub(crate) session: RefCell<Option<Box<dyn RecordingControl>>>,
+    /// Jenis sumber yang ditawarkan di dialog portal.
+    pub(crate) mode: Cell<SourceKind>,
+    /// Waktu rekaman (dipancarkan selama sesi berjalan).
+    pub(crate) elapsed: Signal<Duration>,
+    /// Detik hitung mundur tersisa.
+    pub(crate) countdown: Signal<u32>,
+    pub(crate) levels: Signal<Levels>,
+    /// Frame pratinjau; `None` = sesi berakhir.
+    pub(crate) preview: Signal<Option<VideoFrame>>,
+    pub(crate) library: RefCell<LibraryState>,
+    pub(crate) library_changed: Signal<LibraryState>,
+    /// Tutup jendela setelah rekaman selesai difinalisasi.
+    pub(crate) close_when_idle: Cell<bool>,
 }
 
 impl Ctx {
-    pub(crate) fn caps(&self) -> &Capabilities {
-        &self.init.capabilities
+    /// Kapabilitas sekarang (berubah setelah probe dan saat pengaturan berubah).
+    pub(crate) fn caps(&self) -> Ref<'_, Capabilities> {
+        self.caps.borrow()
+    }
+
+    /// Kombinasi encoder yang akan dipakai, atau alasan tidak dapat merekam.
+    pub(crate) fn selection(&self) -> Ref<'_, Result<Selection, String>> {
+        self.selection.borrow()
+    }
+
+    /// Inventaris media (`None` = probe belum selesai).
+    pub(crate) fn inventory(&self) -> Option<Rc<MediaInventory>> {
+        self.inventory.borrow().clone()
     }
 
     pub(crate) fn settings(&self) -> Settings {
         self.settings.borrow().clone()
     }
 
-    /// Daftarkan pengamat pengaturan; langsung dipanggil sekali dengan nilai sekarang.
+    pub(crate) fn state(&self) -> RecordingState {
+        self.state.get()
+    }
+
+    /// Daftarkan pengamat pengaturan/kapabilitas; langsung dipanggil sekali dengan nilai sekarang.
     pub(crate) fn on_settings(&self, f: impl Fn(&Settings) + 'static) {
         f(&self.settings.borrow());
-        self.settings_listeners.borrow_mut().push(Box::new(f));
+        self.settings_changed.connect(f);
     }
 
     /// Daftarkan pengamat status rekaman; langsung dipanggil sekali dengan nilai sekarang.
     pub(crate) fn on_state(&self, f: impl Fn(&ToolbarModel) + 'static) {
         f(&self.model());
-        self.state_listeners.borrow_mut().push(Box::new(f));
+        self.state_changed.connect(f);
+    }
+
+    /// Daftarkan pengamat pustaka rekaman; langsung dipanggil sekali.
+    pub(crate) fn on_library(&self, f: impl Fn(&LibraryState) + 'static) {
+        f(&self.library.borrow());
+        self.library_changed.connect(f);
     }
 
     fn model(&self) -> ToolbarModel {
-        toolbar_model(self.state.get(), self.caps())
+        toolbar_model(self.state.get(), &self.caps())
+    }
+
+    /// Ubah status rekaman dan perbarui semua tampilan.
+    pub(crate) fn set_state(&self, s: RecordingState) {
+        if self.state.get() == s {
+            return;
+        }
+        tracing::info!(from = ?self.state.get(), to = ?s, "status rekaman");
+        self.state.set(s);
+        self.emit_state();
     }
 
     fn emit_state(&self) {
-        let m = self.model();
-        for f in self.state_listeners.borrow().iter() {
-            f(&m);
+        self.state_changed.emit(&self.model());
+    }
+
+    /// Hitung ulang kapabilitas dari inventaris + pengaturan, lalu perbarui semua tampilan.
+    pub(crate) fn refresh(&self) {
+        let inv = self.inventory();
+        let (caps, sel) = derive_capabilities(inv.as_deref(), &self.settings.borrow());
+        *self.caps.borrow_mut() = caps;
+        *self.selection.borrow_mut() = sel;
+        let s = self.settings();
+        self.settings_changed.emit(&s);
+        self.emit_state();
+    }
+
+    /// Periksa encoder dan perangkat di thread pekerja (tidak memblokir UI).
+    pub(crate) fn probe_media(self: &Rc<Self>) {
+        if self.probing.replace(true) {
+            return;
         }
+        let ctx = Rc::clone(self);
+        let media = Arc::clone(&self.init.media);
+        glib::spawn_future_local(async move {
+            let t = std::time::Instant::now();
+            let res = gio::spawn_blocking(move || media.inventory()).await;
+            ctx.probing.set(false);
+            match res {
+                Ok(inv) => {
+                    tracing::info!(
+                        ms = t.elapsed().as_millis(),
+                        video = ?inv.video_encoders.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+                        audio = ?inv.audio_encoders.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+                        microphones = inv.microphones.len(),
+                        outputs = inv.system_sources.len(),
+                        screen = ?inv.screen_capture,
+                        "kemampuan media diperiksa"
+                    );
+                    let inv = Rc::new(inv);
+                    LAST_INVENTORY.with(|l| *l.borrow_mut() = Some(Rc::clone(&inv)));
+                    *ctx.inventory.borrow_mut() = Some(inv);
+                }
+                Err(_) => {
+                    tracing::error!("pemeriksaan media berakhir dengan panic");
+                    ctx.toast("Kemampuan media tidak dapat diperiksa.");
+                }
+            }
+            ctx.refresh();
+        });
     }
 
     pub(crate) fn toast(&self, msg: &str) {
@@ -65,10 +197,24 @@ impl Ctx {
             .add_toast(adw::Toast::builder().title(msg).timeout(5).build());
     }
 
+    /// Toast dengan tombol aksi (`action` = nama aksi, `target` = parameter string).
+    pub(crate) fn toast_with(&self, msg: &str, button: &str, action: &str, target: &str) {
+        let t = adw::Toast::builder()
+            .title(msg)
+            .timeout(8)
+            .button_label(button)
+            .action_name(action)
+            .action_target(&target.to_variant())
+            .build();
+        self.toasts.add_toast(t);
+    }
+
     /// Simpan pengaturan di thread pekerja; UI diperbarui hanya bila penyimpanan berhasil.
     pub(crate) fn save_settings(self: &Rc<Self>, new: Settings, ok_msg: &'static str) {
         if self.saving.replace(true) {
             self.toast("Penyimpanan sebelumnya belum selesai; coba lagi sebentar.");
+            // Kembalikan kontrol ke nilai tersimpan.
+            self.refresh();
             return;
         }
         let ctx = Rc::clone(self);
@@ -81,11 +227,9 @@ impl Ctx {
                 Ok(Ok(())) => {
                     tracing::info!("pengaturan disimpan");
                     *ctx.settings.borrow_mut() = new;
-                    let s = ctx.settings();
-                    for f in ctx.settings_listeners.borrow().iter() {
-                        f(&s);
+                    if !ok_msg.is_empty() {
+                        ctx.toast(ok_msg);
                     }
-                    ctx.toast(ok_msg);
                 }
                 Ok(Err(e)) => {
                     tracing::warn!(error = %e, "pengaturan gagal disimpan");
@@ -96,7 +240,58 @@ impl Ctx {
                     ctx.toast("Pengaturan gagal disimpan (kesalahan internal).");
                 }
             }
+            // Berhasil: nilai baru; gagal: kontrol kembali ke nilai tersimpan.
+            ctx.refresh();
         });
+    }
+
+    /// Ubah satu nilai pengaturan dan simpan (tanpa toast; kontrol sudah menunjukkan nilainya).
+    pub(crate) fn update_settings(self: &Rc<Self>, f: impl FnOnce(&mut Settings)) {
+        let mut s = self.settings();
+        f(&mut s);
+        if s != *self.settings.borrow() {
+            self.save_settings(s, "");
+        }
+    }
+
+    /// Folder keluaran efektif.
+    pub(crate) fn output_dir(&self) -> PathBuf {
+        pages::effective_output_dir(&self.settings.borrow())
+    }
+}
+
+/// Ukuran panel kontrol (piksel logis).
+const PANEL_SIZE: (i32, i32) = (1000, 680);
+/// Ruang yang disisakan untuk panel shell dan dekorasi saat jendela harus diperkecil.
+const SCREEN_MARGIN: (i32, i32) = (48, 96);
+
+/// Ukuran jendela untuk monitor berukuran logis `monitor`: ukuran tetap, atau diperkecil agar muat.
+pub(crate) fn fitted_size(monitor: (i32, i32)) -> (i32, i32) {
+    let fit = |want: i32, have: i32, margin: i32| want.min((have - margin).max(1));
+    (
+        fit(PANEL_SIZE.0, monitor.0, SCREEN_MARGIN.0),
+        fit(PANEL_SIZE.1, monitor.1, SCREEN_MARGIN.1),
+    )
+}
+
+fn fit_to_monitor(window: &adw::ApplicationWindow) {
+    let Some(surface) = window.surface() else {
+        return;
+    };
+    let Some(monitor) = WidgetExt::display(window).monitor_at_surface(&surface) else {
+        return;
+    };
+    let g = monitor.geometry();
+    let (w, h) = fitted_size((g.width(), g.height()));
+    if (w, h) != PANEL_SIZE {
+        tracing::info!(
+            monitor_w = g.width(),
+            monitor_h = g.height(),
+            w,
+            h,
+            "layar lebih kecil dari panel; jendela diperkecil"
+        );
+        window.set_default_size(w, h);
     }
 }
 
@@ -111,21 +306,38 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Recco")
-        .default_width(980)
-        .default_height(660)
+        .default_width(PANEL_SIZE.0)
+        .default_height(PANEL_SIZE.1)
         .width_request(360)
-        .height_request(420)
+        .height_request(400)
+        .resizable(false)
         .build();
+    // Panel kontrol berukuran tetap; diperkecil hanya bila layar (logis, setelah skala) lebih kecil.
+    window.connect_realize(fit_to_monitor);
     let toasts = adw::ToastOverlay::new();
+    let (caps, selection) = derive_capabilities(None, &init.settings);
     let ctx = Rc::new(Ctx {
         init: Rc::clone(init),
         window: window.clone(),
         toasts: toasts.clone(),
         settings: RefCell::new(init.settings.clone()),
-        settings_listeners: RefCell::default(),
+        settings_changed: Signal::default(),
         saving: Cell::new(false),
         state: Cell::new(RecordingState::Idle),
-        state_listeners: RefCell::default(),
+        state_changed: Signal::default(),
+        inventory: RefCell::default(),
+        probing: Cell::new(false),
+        caps: RefCell::new(caps),
+        selection: RefCell::new(selection),
+        session: RefCell::default(),
+        mode: Cell::new(SourceKind::Monitor),
+        elapsed: Signal::default(),
+        countdown: Signal::default(),
+        levels: Signal::default(),
+        preview: Signal::default(),
+        library: RefCell::default(),
+        library_changed: Signal::default(),
+        close_when_idle: Cell::new(false),
     });
 
     // Toolbar rekam.
@@ -133,12 +345,20 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     {
         let t = Rc::clone(&toolbar);
         let c = Rc::clone(&ctx);
-        ctx.on_state(move |m| t.apply(m, c.caps()));
+        ctx.on_state(move |m| t.apply(m, &c.caps()));
     }
     {
         let t = Rc::clone(&toolbar);
         let c = Rc::clone(&ctx);
-        ctx.on_settings(move |s| t.apply_audio(s, c.caps()));
+        ctx.on_settings(move |s| t.apply_audio(s, &c.caps()));
+    }
+    {
+        let t = Rc::clone(&toolbar);
+        ctx.elapsed.connect(move |d| t.set_elapsed(*d));
+    }
+    {
+        let t = Rc::clone(&toolbar);
+        ctx.countdown.connect(move |n| t.set_countdown(*n));
     }
 
     // Halaman dan navigasi.
@@ -181,8 +401,10 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     }
 
     install_actions(&ctx, &nav);
+    session::install(&ctx);
 
     // Header bar.
+    // Pada layar sangat kecil (breakpoint) navigasi menjadi panel overlay; tombol ini hanya tampil saat itu.
     let sidebar_toggle = gtk::ToggleButton::builder()
         .icon_name(icons::SIDEBAR)
         .tooltip_text("Tampilkan navigasi")
@@ -236,6 +458,8 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     if let Some(msg) = &init.startup_notice {
         toasts.add_toast(adw::Toast::builder().title(msg.as_str()).timeout(8).build());
     }
+    ctx.probe_media();
+    session::scan_library(&ctx);
 }
 
 /// Aksi jendela: `win.navigate(s)`, `win.toggle-record`, `win.pause`. Status aktifnya mengikuti model toolbar.
@@ -257,36 +481,7 @@ fn install_actions(ctx: &Rc<Ctx>, nav: &gtk::ListBox) {
         });
     }
 
-    let record = gio::SimpleAction::new("toggle-record", None);
-    {
-        let c = Rc::clone(ctx);
-        record.connect_activate(move |_, _| {
-            // Aksi ini hanya aktif bila kapabilitas rekam tersedia; pengendali rekaman dipasang bersama pipeline (Slice 3).
-            tracing::warn!(state = ?c.state.get(), "aksi rekam diaktifkan tetapi pengendali rekaman belum ada");
-            c.toast("Perekaman belum tersedia pada versi ini.");
-        });
-    }
-    let pause = gio::SimpleAction::new("pause", None);
-    {
-        let c = Rc::clone(ctx);
-        pause.connect_activate(move |_, _| {
-            tracing::warn!(state = ?c.state.get(), "aksi jeda diaktifkan tetapi pengendali rekaman belum ada");
-        });
-    }
-    {
-        let record = record.clone();
-        let pause = pause.clone();
-        ctx.on_state(move |m| {
-            record.set_enabled(m.primary_enabled);
-            pause.set_enabled(m.pause.as_ref().is_some_and(|p| p.enabled));
-        });
-    }
-    // State saat ini hanya berubah lewat pengendali rekaman (belum ada); emit_state dipakai olehnya.
-    ctx.emit_state();
-
     ctx.window.add_action(&navigate);
-    ctx.window.add_action(&record);
-    ctx.window.add_action(&pause);
 }
 
 fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
@@ -355,7 +550,8 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
     (pane, nav)
 }
 
-/// Lebar sempit: navigasi menjadi panel overlay dan label toolbar disembunyikan bertahap.
+/// Hanya berlaku bila jendela tetap harus diperkecil agar muat di layar kecil/skala besar (lihat `fitted_size`):
+/// navigasi menjadi panel overlay dan label toolbar disembunyikan bertahap. Pengguna tidak dapat mengubah ukuran.
 fn add_breakpoints(
     window: &adw::ApplicationWindow,
     split: &adw::OverlaySplitView,
@@ -412,16 +608,80 @@ pub(crate) fn full_report(init: &UiInit) -> DiagnosticsReport {
             adw::micro_version()
         ),
     );
-    r.not_checked("Media", "xdg-desktop-portal", "Slice 2");
-    r.not_checked("Media", "PipeWire", "Slice 2");
-    r.not_checked("Media", "GStreamer", "Slice 3");
-    r.not_checked("Media", "Encoder H.264/AAC/VP9", "Slice 3");
-    r.not_checked("Perangkat", "Audio (sistem/mikrofon)", "Slice 3");
     r
 }
 
+/// Tambahkan hasil probe media ke laporan.
+pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventory>) {
+    let Some(inv) = inv else {
+        r.not_checked(
+            "Media",
+            "Encoder dan perangkat",
+            "pemeriksaan belum selesai",
+        );
+        return;
+    };
+    r.value("Media", "Runtime", inv.runtime.clone());
+    let res = |x: &Result<(), String>| match x {
+        Ok(()) => "tersedia".to_owned(),
+        Err(e) => format!("tidak tersedia: {e}"),
+    };
+    r.value(
+        "Media",
+        "Tangkap layar (portal + PipeWire)",
+        res(&inv.screen_capture),
+    );
+    r.value(
+        "Media",
+        "Tangkap audio (PulseAudio/PipeWire)",
+        res(&inv.audio_capture),
+    );
+    let list = |v: Vec<String>| {
+        if v.is_empty() {
+            "tidak ada".to_owned()
+        } else {
+            v.join(", ")
+        }
+    };
+    r.value(
+        "Media",
+        "Encoder video (lolos uji encode)",
+        list(
+            inv.video_encoders
+                .iter()
+                .map(|e| format!("{} ({})", e.id, if e.hardware { "HW" } else { "SW" }))
+                .collect(),
+        ),
+    );
+    r.value(
+        "Media",
+        "Encoder audio",
+        list(inv.audio_encoders.iter().map(|e| e.id.clone()).collect()),
+    );
+    r.value(
+        "Media",
+        "Kontainer",
+        list(inv.containers.iter().map(|c| c.id().to_owned()).collect()),
+    );
+    r.value(
+        "Perangkat",
+        "Mikrofon",
+        list(inv.microphones.iter().map(|d| d.name.clone()).collect()),
+    );
+    r.value(
+        "Perangkat",
+        "Keluaran audio",
+        list(inv.system_sources.iter().map(|d| d.name.clone()).collect()),
+    );
+    for n in &inv.notes {
+        r.value("Media", "Catatan", n.clone());
+    }
+}
+
 pub(crate) fn show_diagnostics(app: &adw::Application, init: &Rc<UiInit>) {
-    let text = full_report(init).to_text();
+    let mut report = full_report(init);
+    LAST_INVENTORY.with(|l| media_report(&mut report, l.borrow().as_deref()));
+    let text = report.to_text();
     let view = gtk::TextView::builder()
         .editable(false)
         .cursor_visible(false)
@@ -485,4 +745,19 @@ pub(crate) fn show_about(app: &adw::Application, init: &Rc<UiInit>) {
         ),
     );
     dialog.present(app.active_window().as_ref());
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixed_size_on_normal_screens_and_fits_small_ones() {
+        assert_eq!(fitted_size((1920, 1080)), PANEL_SIZE);
+        assert_eq!(fitted_size((1280, 800)), PANEL_SIZE);
+        // 1366x768 pada skala 200% = 683x384 logis
+        assert_eq!(fitted_size((683, 384)), (635, 288));
+        assert_eq!(fitted_size((1024, 768)), (976, 672));
+    }
 }

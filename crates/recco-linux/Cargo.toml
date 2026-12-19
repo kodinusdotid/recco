@@ -16,6 +16,7 @@ path = "src/main.rs"
 recco-core.workspace = true
 recco-store.workspace = true
 recco-ui-gtk.workspace = true
+recco-platform-linux.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

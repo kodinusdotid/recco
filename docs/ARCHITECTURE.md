@@ -32,10 +32,14 @@ Hanya crate yang dibutuhkan slice berjalan yang dibuat. Crate lain pada PRD §10
 
 ```
 recco-linux (bin "recco", composition root)
-  ├── recco-ui-gtk   (GTK4 + libadwaita)
+  ├── recco-ui-gtk          (GTK4 + libadwaita)
+  │     ├── recco-core
+  │     └── recco-platform  (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto)
+  ├── recco-platform-linux  (portal ScreenCast/Screenshot, PipeWire, GStreamer)
+  │     ├── recco-platform
   │     └── recco-core
-  ├── recco-store    (config, path XDG)
-  └── recco-core     (error, state machine, diagnostics; std + thiserror)
+  ├── recco-store           (config, path XDG)
+  └── recco-core            (error, state machine, diagnostics, penamaan berkas; std + thiserror)
 ```
 
 | Crate | Tanggung jawab (Slice 1) | Dependensi eksternal |
@@ -43,6 +47,8 @@ recco-linux (bin "recco", composition root)
 | `recco-core` | `RecordingState` + transisi legal (REC-08), `DiagnosticsReport` (PLAT-01, tipe + render teks), tipe error bersama | `thiserror` |
 | `recco-store` | Path XDG; `Config` TOML ber-versi skema, migrasi, fallback+backup bila korup (SET-09), tulis atomik | `serde`, `toml`, `thiserror` |
 | `recco-ui-gtk` | `adw::Application` (ID `id.kodinus.recco`), siklus hidup, jendela panel kontrol (toolbar rekam, navigasi samping, halaman), dialog diagnostik dan tentang, aksi; model tampilan murni (`model.rs`: kapabilitas → status kontrol) yang diuji tanpa display. Tidak bergantung pada `recco-store`: pengaturan diterima sebagai struct `Settings` + callback simpan dari composition root | `gtk4`, `libadwaita`, `tracing` |
+| `recco-platform` | Kontrak tanpa dependensi toolkit/media: `MediaPlatform` (inventaris, mulai rekam, finalisasi, inspeksi, screenshot), `RecordingRequest`/`RecordingEvent`/`RecordingControl`, `VideoCodec`/`AudioCodec`/`Container` + matriks kompatibilitas, `resolve()` (rantai Auto PRD §12.7) | `thiserror`, `async-channel` |
+| `recco-platform-linux` | Penemuan encoder dengan uji encode nyata (di proses anak), perangkat audio (penyedia perangkat PipeWire), perekam (portal → `pipewiresrc` video + audio → crop/encoder → MKV kerja; frame pemilihan wilayah), finalisasi/remux + validasi (`Discoverer`), screenshot portal | `gstreamer*`, `ashpd`, `async-io` |
 | `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), jalankan UI | `tracing`, `tracing-subscriber` |
 
 ## 3. Batas slice 1–5
@@ -107,6 +113,32 @@ Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni
 - **Tema:** palet grafit untuk mode gelap (variabel warna libadwaita + kelas `recco-*`); aplikasi meminta `PreferDark`. Ini menyimpang dari PRD §15.1 ("mengikuti sistem") atas arahan desain pemilik produk; pilihan terang eksplisit dari sistem (`prefer-light`) tetap dihormati dan memakai Adwaita terang dengan aksen Recco.
 - **Ikon:** Font Awesome Free 7.3.1 (Solid untuk navigasi dan aksi utama, Regular untuk jendela, buka folder, dan berkas rekaman), satu pustaka saja. SVG di `crates/recco-ui-gtk/data/icons` (dibuat ulang dengan `scripts/import-fa-icons.py`: hanya `viewBox` + data path, viewBox persegi, tanpa `fill`) dikompilasi `build.rs` menjadi GResource yang disematkan dan didaftarkan ke tema ikon. Nama `recco-*-symbolic` sehingga GTK mewarnainya dengan warna teks (terang dan gelap). `icons.rs` adalah satu-satunya tempat nama ikon; uji memastikan setiap konstanta tersemat dan tidak ada nama ikon tema di modul lain. Ikon internal widget toolkit (tombol jendela, panah daftar/dropdown, centang) dan ikon aplikasi (Phase 4) tidak termasuk. Atribusi CC BY 4.0 ada di halaman Tentang, dialog kredit, dan setiap berkas SVG.
 - **Idle:** tidak ada timer atau animasi saat diam; diukur 0,0–0,13% CPU (sama dengan UI Slice 1, 0,03–0,1%) bila jendela tidak disentuh. Interaksi penunjuk selama pengukuran S1-AC10 menaikkan angka dan bukan regresi.
+
+### 4.5 Perekaman (Slice 3 dan sebagian Slice 4–5)
+
+**Alur.** REC → `RecordingRequest` dari pengaturan + kombinasi yang sudah di-resolve → `MediaPlatform::start_recording` (thread `recco-record`) → kejadian lewat kanal berbatas (32) → `next_state()` (fungsi murni, diuji) → status UI. Main loop tidak pernah memanggil GStreamer, sistem berkas, atau Discoverer secara langsung (`gio::spawn_blocking`).
+
+**Pipeline** (`recorder.rs`). `pipewiresrc fd=… path=<node> do-timestamp` → `videocrop` → `queue` → `videoconvert ! videorate ! videoscale add-borders=true ! capsfilter` (format per encoder, fps, PAR 1/1) → `tee` → encoder → `matroskamux` → berkas kerja `.<nama>.<ext>.recco-part.mkv`. Cabang pratinjau: `queue leaky=downstream max-size-buffers=1 ! videorate max-rate=5 ! … BGRx ≤480 px ! appsink drop=true max-buffers=1`. Audio: `pipewiresrc` per sumber (`target-object` eksplisit; sistem = monitor sink dengan `stream.capture.sink=true`; `node.dont-fallback=true` dan `node.dont-reconnect=true` agar perangkat yang hilang menghentikan rekaman alih-alih diam-diam pindah ke perangkat lain) → `audioconvert ! audioresample ! F32LE 48 kHz stereo ! level` → `audiomixer` (bila dua sumber) → encoder → mux. Semua sumber memakai jam sistem sehingga timestamp video dan audio berada pada satu garis waktu. Semua antrean berbatas waktu (2–3 s).
+
+**Ukuran dan crop.** Elemen GStreamer di hilir mengabaikan `VideoCropMeta` (diuji), padahal Mutter memakainya untuk menandai bagian buffer yang berisi jendela. Probe di sink `videocrop` membaca meta itu per frame (atau wilayah pilihan pengguna, yang didahulukan), menerapkannya ke `videocrop`, lalu membuang meta. Ukuran keluaran ditetapkan sekali dari frame nyata pertama setelah crop (genap, skala turun ke batas tinggi), saat frame itu masuk `queue`, sebelum mencapai `videoscale`; perubahan ukuran sumber berikutnya diskalakan ke ukuran itu dengan bingkai hitam, sehingga encoder tidak pernah dinegosiasi ulang dan isi tidak diregangkan atau dipotong.
+
+**Wilayah.** Portal GNOME tidak menyediakan pemilihan wilayah. Mode Wilayah meminta monitor di portal, mengambil satu frame resolusi penuh dari stream itu (pipeline sementara), mengirim `RecordingEvent::SelectRegion(frame)`, lalu menunggu `RecordingControl::set_region`. UI (`region.rs`) menampilkan frame layar penuh dengan seleksi yang dapat dibuat, dipindah, dan diubah ukurannya; geometri adalah fungsi murni di `model.rs`. Wilayah dalam piksel frame diteruskan sebagai `RecordingRequest::region` ke `videocrop`.
+
+**Jeda (PRD REC-07).** Pipeline tetap PLAYING. `PauseGate` di sink `queue` video dan sink `audioconvert` (setelah mixer) membuang buffer yang running time-nya jatuh di dalam interval jeda dan menggeser PTS/DTS buffer sesudahnya mundur sebesar total jeda sebelumnya; berkas tidak berisi waktu jeda dan timer UI = running time − total jeda. (State PAUSED tidak dipakai: `pipewiresrc` macet pada READY→NULL saat STOP setelah PAUSED.)
+
+**Hitung mundur (REC-11).** Setelah sumber dipilih di portal dan sebelum pipeline dibangun; tidak ada yang direkam; STOP membatalkan tanpa berkas.
+
+**Berhenti dan finalisasi.** STOP → EOS, tunggu ≤ 10 s → NULL → remux stream-copy ke kontainer pilihan (antrean tak terbatas + batas waktu, temuan S-7) → validasi (`Discoverer`: ada video, durasi > 0) → rename atomik → hapus berkas kerja. Remux gagal → simpan sebagai MKV dengan pemberitahuan; berkas kerja tidak pernah dihapus sebelum berkas akhir tervalidasi. Galat (perangkat dicabut, sumber berakhir, disk penuh) → NULL segera → bagian yang sudah terekam difinalisasi dengan pemberitahuan. Berbagi layar dihentikan dari GNOME (sinyal portal `Closed`) diperlakukan sebagai STOP. Tidak ada frame dalam 10 s → gagal dengan alasan.
+
+**Pemulihan.** Berkas kerja MKV tetap dapat dibaca setelah proses dibunuh (S-7: 60/60). Saat start dan setelah setiap sesi, folder keluaran dipindai (`naming::find_unfinished`); Beranda menampilkan banner "Pulihkan" yang memfinalisasi berkas itu tanpa menimpa berkas yang ada.
+
+**Penutupan.** Menutup jendela, Ctrl+Q, `app.quit` (D-Bus), dan SIGTERM/SIGINT semuanya menutup jendela; selama sesi, close-request menghentikan rekaman, menunggu finalisasi, lalu menutup.
+
+**Encoder dan kontainer.** Encoder ditawarkan hanya bila lolos uji encode 5 frame di runtime (kandidat: `vah264enc`/`vah265enc`/`nvh264enc`… (HW), `x264enc`, `openh264enc`, `x265enc`, `vp9enc`, `vp8enc`; audio `fdkaacenc`/`avenc_aac`/`voaacenc`, `opusenc`, `vorbisenc`). Kontainer ditawarkan hanya bila kombinasinya dapat dipenuhi (`container_choices`); pilihan eksplisit yang tidak lagi mungkin tetap terlihat dengan alasan dan REC dinonaktifkan, tidak diganti diam-diam. Auto mengikuti PRD §12.7 dan menampilkan pemberitahuan saat jatuh ke alternatif. Probe berjalan di **proses anak** (biner yang sama, `RECCO_MEDIA_PROBE=1`, keluaran baris lewat stdout): di proses UI, uji encode VP8/VP9 menaikkan RSS idle dari ~115 MB ke ~206 MB secara permanen (melanggar S1-AC10); dengan proses anak RSS idle ~132 MB. Durasi untuk daftar rekaman terbaru juga dibaca di proses anak (`RECCO_MEDIA_PROBE=durations`): `Discoverer` di proses UI menahan ~18 MB (terukur 150 MB dengan 5 rekaman, melanggar S1-AC10). Penemuan perangkat audio hanya memakai penyedia perangkat PipeWire (penyedia ALSA/OSS membuka PCM perangkat keras langsung).
+
+**Konfigurasi skema 2.** `video.container` = `auto|mp4|mkv|webm` (v1 `mp4` dimigrasi ke `auto` karena v1 tidak punya kontrol untuk memilihnya; `mkv` eksplisit dipertahankan), `video.encoder` = `auto` atau ID factory, `video.scale` = `native` atau batas tinggi, baru `audio.encoder`, `audio.system_device`. `video.codec` tidak lagi dipakai (codec mengikuti encoder) tetapi tetap sah.
+
+**Keterbatasan yang diketahui (lihat `docs/evidence/slice-3/README.md`).** Wilayah dipilih pada tangkapan beku, bukan desktop langsung. Pintasan hanya saat jendela aktif (GlobalShortcuts belum). Level audio hanya saat merekam (Recco tidak membuka mikrofon saat diam).
 
 ## 5. Pengujian dan definisi selesai
 

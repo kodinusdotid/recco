@@ -120,14 +120,13 @@ impl RecordingToolbar {
             let b = gtk::ToggleButton::builder()
                 .child(&content)
                 .css_classes(["recco-mode-button"])
-                .active(id == "screen")
                 .build();
+            // Terikat aksi stateful `win.capture-mode` (radio otomatis).
+            b.set_action_name(Some("win.capture-mode"));
+            b.set_action_target_value(Some(&id.to_variant()));
             b.update_property(&[gtk::accessible::Property::Label(&format!(
                 "Mode rekam: {label}"
             ))]);
-            if let Some(first) = modes.first() {
-                b.set_group(Some(first));
-            }
             mode_box.append(&b);
             modes.push(b);
             mode_labels.push(l);
@@ -159,6 +158,15 @@ impl RecordingToolbar {
             .visible(false)
             .build();
 
+        let shot = gtk::Button::builder()
+            .icon_name(icons::SCREENSHOT)
+            .css_classes(["circular", "flat"])
+            .action_name("win.screenshot")
+            .tooltip_text("Ambil screenshot (Ctrl+Shift+S)")
+            .valign(gtk::Align::Center)
+            .build();
+        shot.update_property(&[gtk::accessible::Property::Label("Ambil screenshot")]);
+
         let rec_icon = gtk::Image::from_icon_name(icons::RECORD);
         let rec_label = gtk::Label::new(Some("REC"));
         let rec_content = gtk::Box::builder().spacing(6).build();
@@ -180,6 +188,7 @@ impl RecordingToolbar {
         row.append(&spacer);
         row.append(&status);
         row.append(&pause);
+        row.append(&shot);
         row.append(&rec);
 
         let root = gtk::Box::builder().css_classes(["recco-toolbar"]).build();
@@ -239,7 +248,9 @@ impl RecordingToolbar {
             } else {
                 m.sources_reason.as_deref()
             };
-            b.set_sensitive(reason.is_none());
+            if id == "region" {
+                b.set_sensitive(reason.is_none());
+            }
             let tip = match reason {
                 Some(r) => format!("{label}: {r}"),
                 None => format!("Rekam {}", label.to_lowercase()),
@@ -259,7 +270,14 @@ impl RecordingToolbar {
         } else {
             self.state_dot.add_css_class("unavailable");
         }
-        self.timer.set_visible(m.show_timer);
+        self.timer
+            .set_visible(m.show_timer || m.ui_state == recco_core::UiState::Preparing);
+        if !m.show_timer && m.ui_state != recco_core::UiState::Preparing {
+            self.timer.set_label(&format_elapsed(Duration::ZERO));
+        }
+        if m.ui_state == recco_core::UiState::Preparing {
+            self.timer.set_label("…");
+        }
 
         match &m.pause {
             Some(p) => {
@@ -299,6 +317,24 @@ impl RecordingToolbar {
         self.rec.set_tooltip_text(Some(&tip));
         self.rec
             .update_property(&[gtk::accessible::Property::Label(a11y)]);
+    }
+
+    /// Waktu rekaman berjalan.
+    pub(crate) fn set_elapsed(&self, d: Duration) {
+        let t = format_elapsed(d);
+        if self.timer.label() != t {
+            self.timer.set_label(&t);
+            self.timer
+                .update_property(&[gtk::accessible::Property::Label(&format!(
+                    "Waktu rekaman {t}"
+                ))]);
+        }
+    }
+
+    /// Hitung mundur sebelum rekaman dimulai.
+    pub(crate) fn set_countdown(&self, n: u32) {
+        self.timer.set_visible(true);
+        self.timer.set_label(&format!("Mulai dalam {n}"));
     }
 
     /// Perbarui indikator audio dari preferensi dan kapabilitas.

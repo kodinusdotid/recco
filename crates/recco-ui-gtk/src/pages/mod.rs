@@ -15,8 +15,12 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use std::cell::{Cell, RefCell};
+
+use recco_core::UiState;
+
 use crate::icons;
-use crate::model::{Capability, Section, Settings};
+use crate::model::{Capability, Choice, Section, Settings};
 use crate::window::Ctx;
 
 /// Bangun halaman untuk satu bagian navigasi.
@@ -121,21 +125,6 @@ fn pill(text: &str, ok: bool) -> gtk::Label {
     l
 }
 
-/// Baris kapabilitas: status tersedia/belum, dengan alasan sebagai subjudul.
-fn capability_row(title: &str, available_text: &str, cap: &Capability) -> adw::ActionRow {
-    let row = adw::ActionRow::builder()
-        .title(title)
-        .use_markup(false)
-        .subtitle(cap.reason().unwrap_or(available_text))
-        .build();
-    row.add_suffix(&if cap.is_available() {
-        pill("Tersedia", true)
-    } else {
-        pill("Belum tersedia", false)
-    });
-    row
-}
-
 /// Baris yang membuka bagian lain. `status` (opsional) diletakkan sebelum panah.
 fn link_row(
     title: &str,
@@ -161,8 +150,8 @@ fn link_row(
     row
 }
 
-/// Pemberitahuan informatif di atas grup.
-fn notice(text: &str) -> gtk::Widget {
+/// Pemberitahuan yang teksnya dapat diubah.
+fn notice_label(text: &str) -> (gtk::Box, gtk::Label) {
     let b = gtk::Box::builder()
         .spacing(12)
         .css_classes(["recco-notice"])
@@ -173,18 +162,206 @@ fn notice(text: &str) -> gtk::Widget {
             .valign(gtk::Align::Start)
             .build(),
     );
-    b.append(
-        &gtk::Label::builder()
-            .label(text)
-            .wrap(true)
-            .xalign(0.0)
-            .hexpand(true)
-            .build(),
-    );
-    b.upcast()
+    let l = gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .xalign(0.0)
+        .hexpand(true)
+        .build();
+    b.append(&l);
+    (b, l)
 }
 
-const NOT_WIRED_NOTICE: &str = "Recco versi ini belum memiliki pipeline perekaman. Nilai di bawah berasal dari berkas konfigurasi dan baru dipakai setelah perekaman tersedia, sehingga belum dapat diubah di sini.";
+/// Penjelasan saat pengaturan dikunci selama sesi.
+const LOCKED: &str = "Tidak dapat diubah selama rekaman berjalan.";
+
+type Options = Rc<dyn Fn(&Ctx, &Settings) -> Result<Vec<Choice>, String>>;
+
+/// Baris pilihan yang tersimpan langsung ke konfigurasi. Daftar dibangun ulang dari inventaris nyata setiap kali
+/// pengaturan/kapabilitas berubah; `Err` = belum dapat dipilih (alasan ditampilkan). Dikunci selama sesi.
+fn choice_row(
+    ctx: &Rc<Ctx>,
+    title: &str,
+    subtitle: Option<&str>,
+    options: impl Fn(&Ctx, &Settings) -> Result<Vec<Choice>, String> + 'static,
+    current: impl Fn(&Settings) -> String + 'static,
+    apply: impl Fn(&mut Settings, &str) + 'static,
+) -> adw::ComboRow {
+    let model = gtk::StringList::new(&[]);
+    let row = adw::ComboRow::builder()
+        .title(title)
+        .use_markup(false)
+        .model(&model)
+        .build();
+    let base_subtitle = subtitle.map(str::to_owned);
+    if let Some(s) = &base_subtitle {
+        row.set_subtitle(s);
+    }
+    let choices: Rc<RefCell<Vec<Choice>>> = Rc::default();
+    let updating = Rc::new(Cell::new(false));
+    let available = Rc::new(Cell::new(false));
+    let idle = Rc::new(Cell::new(true));
+    let options: Options = Rc::new(options);
+
+    let sync_sensitive = {
+        let row = row.clone();
+        let available = Rc::clone(&available);
+        let idle = Rc::clone(&idle);
+        move || row.set_sensitive(available.get() && idle.get())
+    };
+    {
+        let c = Rc::downgrade(ctx);
+        let row = row.clone();
+        let choices = Rc::clone(&choices);
+        let updating = Rc::clone(&updating);
+        let available = Rc::clone(&available);
+        let sync = sync_sensitive.clone();
+        ctx.on_settings(move |s| {
+            let Some(c) = c.upgrade() else { return };
+            updating.set(true);
+            match options(&c, s) {
+                Ok(list) => {
+                    if *choices.borrow() != list {
+                        let labels: Vec<&str> = list.iter().map(|c| c.label.as_str()).collect();
+                        model.splice(0, model.n_items(), &labels);
+                        *choices.borrow_mut() = list;
+                    }
+                    let cur = current(s);
+                    if let Some(i) = choices.borrow().iter().position(|c| c.id == cur)
+                        && let Ok(i) = u32::try_from(i)
+                    {
+                        row.set_selected(i);
+                    }
+                    available.set(true);
+                    row.set_subtitle(base_subtitle.as_deref().unwrap_or(""));
+                    row.set_tooltip_text(None);
+                }
+                Err(why) => {
+                    available.set(false);
+                    row.set_subtitle(&why);
+                }
+            }
+            updating.set(false);
+            sync();
+        });
+    }
+    {
+        let row2 = row.clone();
+        let sync = sync_sensitive;
+        ctx.on_state(move |m| {
+            idle.set(m.ui_state == UiState::Idle);
+            sync();
+            row2.set_tooltip_text((!idle.get()).then_some(LOCKED));
+        });
+    }
+    {
+        let c = Rc::downgrade(ctx);
+        row.connect_selected_notify(move |r| {
+            if updating.get() {
+                return;
+            }
+            let Some(c) = c.upgrade() else { return };
+            let id = usize::try_from(r.selected())
+                .ok()
+                .and_then(|i| choices.borrow().get(i).map(|c| c.id.clone()));
+            if let Some(id) = id {
+                c.update_settings(|s| apply(s, &id));
+            }
+        });
+    }
+    row
+}
+
+/// Sakelar yang tersimpan langsung. `cap` = kapabilitas yang harus tersedia agar dapat diubah.
+fn switch_row(
+    ctx: &Rc<Ctx>,
+    title: &str,
+    subtitle: &str,
+    cap: impl Fn(&Ctx) -> Capability + 'static,
+    get: impl Fn(&Settings) -> bool + 'static,
+    set: impl Fn(&mut Settings, bool) + 'static,
+) -> adw::SwitchRow {
+    let row = adw::SwitchRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .use_markup(false)
+        .build();
+    let updating = Rc::new(Cell::new(false));
+    let available = Rc::new(Cell::new(false));
+    let idle = Rc::new(Cell::new(true));
+    let base = subtitle.to_owned();
+    {
+        let c = Rc::downgrade(ctx);
+        let row = row.clone();
+        let updating = Rc::clone(&updating);
+        let available = Rc::clone(&available);
+        let idle = Rc::clone(&idle);
+        ctx.on_settings(move |s| {
+            let Some(c) = c.upgrade() else { return };
+            updating.set(true);
+            row.set_active(get(s));
+            updating.set(false);
+            let cap = cap(&c);
+            available.set(cap.is_available());
+            row.set_subtitle(cap.reason().unwrap_or(&base));
+            row.set_sensitive(available.get() && idle.get());
+        });
+    }
+    {
+        let row2 = row.clone();
+        ctx.on_state(move |m| {
+            idle.set(m.ui_state == UiState::Idle);
+            row2.set_sensitive(available.get() && idle.get());
+            row2.set_tooltip_text((!idle.get()).then_some(LOCKED));
+        });
+    }
+    {
+        let c = Rc::downgrade(ctx);
+        row.connect_active_notify(move |r| {
+            if updating.get() {
+                return;
+            }
+            if let Some(c) = c.upgrade() {
+                let v = r.is_active();
+                c.update_settings(|s| set(s, v));
+            }
+        });
+    }
+    row
+}
+
+/// Baris kapabilitas yang mengikuti status nyata.
+fn live_capability_row(
+    ctx: &Rc<Ctx>,
+    title: &str,
+    available_text: &'static str,
+    cap: impl Fn(&Ctx) -> Capability + 'static,
+) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .use_markup(false)
+        .build();
+    let p = pill("", false);
+    row.add_suffix(&p);
+    let c = Rc::downgrade(ctx);
+    let row2 = row.clone();
+    ctx.on_settings(move |_| {
+        let Some(c) = c.upgrade() else { return };
+        let cap = cap(&c);
+        row2.set_subtitle(cap.reason().unwrap_or(available_text));
+        p.set_label(if cap.is_available() {
+            "Tersedia"
+        } else {
+            "Tidak tersedia"
+        });
+        if cap.is_available() {
+            p.add_css_class("ok");
+        } else {
+            p.remove_css_class("ok");
+        }
+    });
+    row
+}
 
 /// Folder keluaran efektif: nilai konfigurasi, atau `~/Videos/Recco` (direktori XDG Videos) bila kosong.
 pub(crate) fn effective_output_dir(s: &Settings) -> PathBuf {

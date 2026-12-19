@@ -20,9 +20,12 @@
     <file alias="scalable/actions/recco-pause-symbolic.svg">recco-pause-symbolic.svg</file>
     <file alias="scalable/actions/recco-play-symbolic.svg">recco-play-symbolic.svg</file>
     <file alias="scalable/actions/recco-stop-symbolic.svg">recco-stop-symbolic.svg</file>
+    <file alias="scalable/actions/recco-camera-symbolic.svg">recco-camera-symbolic.svg</file>
+    <file alias="scalable/actions/recco-arrow-rotate-right-symbolic.svg">recco-arrow-rotate-right-symbolic.svg</file>
     <file alias="scalable/actions/recco-rotate-left-symbolic.svg">recco-rotate-left-symbolic.svg</file>
     <file alias="scalable/actions/recco-chevron-right-symbolic.svg">recco-chevron-right-symbolic.svg</file>
     <file alias="scalable/actions/recco-bars-symbolic.svg">recco-bars-symbolic.svg</file>
     <file alias="scalable/actions/recco-table-columns-symbolic.svg">recco-table-columns-symbolic.svg</file>
+    <file alias="scalable/actions/recco-file-video-regular-symbolic.svg">recco-file-video-regular-symbolic.svg</file>
   </gresource>
 </gresources>

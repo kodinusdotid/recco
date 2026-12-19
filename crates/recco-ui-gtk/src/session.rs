@@ -1,0 +1,648 @@
+//! Pengendali sesi rekaman di sisi UI: aksi rekam/jeda/screenshot, kejadian backend -> status, timer, penutupan
+//! aman, pustaka rekaman, dan pemulihan rekaman yang belum selesai.
+//!
+//! Semua kerja yang dapat memblokir (backend, sistem berkas, Discoverer) berjalan di `gio::spawn_blocking` atau di
+//! thread backend; main loop hanya menerima kejadian lewat kanal berbatas.
+
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+use recco_core::RecordingState;
+use recco_core::naming::{self, LocalStamp};
+use recco_platform::media::{Container, RecordingEvent, RecordingRequest, SourceKind};
+
+use crate::model::{format_size, next_state};
+use crate::window::{Ctx, Levels};
+
+/// Batas peringatan ruang kosong (REC-09).
+pub(crate) const LOW_SPACE: u64 = 1024 * 1024 * 1024;
+/// Di bawah ini perekaman tidak dimulai: berkas hampir pasti terpotong.
+const MIN_START_SPACE: u64 = 200 * 1024 * 1024;
+const LIBRARY_LIMIT: usize = 8;
+const EVENT_QUEUE: usize = 32;
+
+/// Satu rekaman di folder keluaran.
+#[derive(Debug, Clone)]
+pub(crate) struct LibraryItem {
+    pub path: PathBuf,
+    pub name: String,
+    pub size: u64,
+    pub modified: Option<SystemTime>,
+    pub duration: Option<Duration>,
+}
+
+/// Isi folder keluaran.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LibraryState {
+    /// Sudah dipindai setidaknya sekali.
+    pub scanned: bool,
+    pub recent: Vec<LibraryItem>,
+    /// Pasangan (berkas kerja, berkas akhir) dari rekaman yang tidak selesai (mis. crash).
+    pub unfinished: Vec<(PathBuf, PathBuf)>,
+    /// Ruang kosong pada sistem berkas folder keluaran.
+    pub free_bytes: Option<u64>,
+}
+
+/// Pasang aksi jendela: `win.toggle-record`, `win.pause`, `win.capture-mode`, `win.screenshot`,
+/// `win.open-file(s)`, `win.show-file(s)`, `win.recover`, `win.reprobe`.
+pub(crate) fn install(ctx: &Rc<Ctx>) {
+    let record = gio::SimpleAction::new("toggle-record", None);
+    {
+        let c = Rc::clone(ctx);
+        record.connect_activate(move |_, _| toggle_record(&c));
+    }
+    let pause = gio::SimpleAction::new("pause", None);
+    {
+        let c = Rc::clone(ctx);
+        pause.connect_activate(move |_, _| toggle_pause(&c));
+    }
+    {
+        let record = record.clone();
+        let pause = pause.clone();
+        ctx.on_state(move |m| {
+            record.set_enabled(m.primary_enabled);
+            pause.set_enabled(m.pause.as_ref().is_some_and(|p| p.enabled));
+        });
+    }
+
+    let mode = gio::SimpleAction::new_stateful(
+        "capture-mode",
+        Some(glib::VariantTy::STRING),
+        &"screen".to_variant(),
+    );
+    {
+        let c = Rc::clone(ctx);
+        mode.connect_change_state(move |a, v| {
+            let Some(id) = v.and_then(glib::Variant::str) else {
+                return;
+            };
+            let kind = match id {
+                "screen" => SourceKind::Monitor,
+                "window" => SourceKind::Window,
+                "region" => SourceKind::Region,
+                _ => return,
+            };
+            c.mode.set(kind);
+            a.set_state(&id.to_variant());
+            c.refresh();
+        });
+    }
+    {
+        let mode = mode.clone();
+        ctx.on_state(move |m| mode.set_enabled(m.sources_reason.is_none()));
+    }
+
+    let shot = gio::SimpleAction::new("screenshot", None);
+    {
+        let c = Rc::clone(ctx);
+        shot.connect_activate(move |a, _| screenshot(&c, a));
+    }
+    let open_file = gio::SimpleAction::new("open-file", Some(glib::VariantTy::STRING));
+    {
+        let c = Rc::clone(ctx);
+        open_file.connect_activate(move |_, v| {
+            if let Some(p) = v.and_then(glib::Variant::str) {
+                launch(&c, PathBuf::from(p), false);
+            }
+        });
+    }
+    let show_file = gio::SimpleAction::new("show-file", Some(glib::VariantTy::STRING));
+    {
+        let c = Rc::clone(ctx);
+        show_file.connect_activate(move |_, v| {
+            if let Some(p) = v.and_then(glib::Variant::str) {
+                launch(&c, PathBuf::from(p), true);
+            }
+        });
+    }
+    let recover = gio::SimpleAction::new("recover", None);
+    {
+        let c = Rc::clone(ctx);
+        recover.connect_activate(move |a, _| recover_unfinished(&c, a));
+    }
+    {
+        let recover = recover.clone();
+        ctx.on_state(move |m| recover.set_enabled(m.ui_state == recco_core::UiState::Idle));
+    }
+    let reprobe = gio::SimpleAction::new("reprobe", None);
+    {
+        let c = Rc::clone(ctx);
+        reprobe.connect_activate(move |_, _| {
+            c.probe_media();
+            scan_library(&c);
+        });
+    }
+
+    for a in [
+        &record, &pause, &shot, &open_file, &show_file, &recover, &reprobe,
+    ] {
+        ctx.window.add_action(a);
+    }
+    ctx.window.add_action(&mode);
+
+    // Menutup jendela selama sesi: hentikan, tunggu finalisasi, baru tutup (berkas tidak ditinggalkan setengah jadi).
+    {
+        let c = Rc::clone(ctx);
+        ctx.window.connect_close_request(move |_| {
+            if c.session.borrow().is_none() {
+                return glib::Propagation::Proceed;
+            }
+            if !c.close_when_idle.replace(true) {
+                tracing::info!(
+                    "jendela ditutup saat merekam; rekaman dihentikan dan difinalisasi dulu"
+                );
+                c.toast("Menyelesaikan rekaman sebelum keluar…");
+                if let Some(s) = c.session.borrow().as_ref() {
+                    s.stop();
+                }
+            }
+            glib::Propagation::Stop
+        });
+    }
+    // Folder keluaran berubah: pindai ulang.
+    {
+        let c = Rc::downgrade(ctx);
+        let last = std::cell::RefCell::new(String::new());
+        ctx.on_settings(move |s| {
+            if *last.borrow() != s.output_dir {
+                *last.borrow_mut() = s.output_dir.clone();
+                if let Some(c) = c.upgrade()
+                    && c.library.borrow().scanned
+                {
+                    scan_library(&c);
+                }
+            }
+        });
+    }
+}
+
+fn now_stamp() -> LocalStamp {
+    let fallback = LocalStamp {
+        year: 1970,
+        month: 1,
+        day: 1,
+        hour: 0,
+        minute: 0,
+        second: 0,
+    };
+    let Ok(t) = glib::DateTime::now_local() else {
+        return fallback;
+    };
+    let u = |v: i32| u32::try_from(v).unwrap_or(0);
+    LocalStamp {
+        year: t.year(),
+        month: u(t.month()),
+        day: u(t.day_of_month()),
+        hour: u(t.hour()),
+        minute: u(t.minute()),
+        second: u(t.second()),
+    }
+}
+
+fn free_space(dir: &Path) -> Option<u64> {
+    // Folder mungkin belum ada: periksa leluhur terdekat yang ada.
+    let existing = dir.ancestors().find(|p| p.exists())?;
+    gio::File::for_path(existing)
+        .query_filesystem_info("filesystem::free", gio::Cancellable::NONE)
+        .ok()
+        .map(|i| i.attribute_uint64("filesystem::free"))
+}
+
+/// Susun permintaan rekaman dari pengaturan dan kombinasi yang sudah di-resolve.
+fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
+    let s = ctx.settings();
+    let selection = ctx.selection().clone()?;
+    let caps = ctx.caps();
+    let inv = ctx.inventory();
+    let dir = ctx.output_dir();
+    let stem = naming::base_stem("Recco", &now_stamp());
+    let final_path =
+        naming::unique_final_path(&dir, &stem, selection.container.extension(), Path::exists);
+    let system_audio =
+        (s.system_audio && caps.system_audio.is_available() && selection.audio.is_some())
+            .then(|| s.system_device.clone());
+    let microphone = (s.mic && caps.microphone.is_available() && selection.audio.is_some())
+        .then(|| s.mic_device.clone());
+    // Perangkat tersimpan yang tidak terhubung: gagal jelas, bukan diam-diam merekam perangkat lain.
+    if let Some(inv) = &inv {
+        if let Some(d) = &microphone
+            && !crate::model::device_present(&inv.microphones, d)
+        {
+            return Err(format!(
+                "Mikrofon \"{d}\" tidak terhubung. Pilih perangkat lain di halaman Audio."
+            ));
+        }
+        if let Some(d) = &system_audio
+            && !crate::model::device_present(&inv.system_sources, d)
+        {
+            return Err(format!(
+                "Keluaran audio \"{d}\" tidak terhubung. Pilih perangkat lain di halaman Audio."
+            ));
+        }
+    }
+    Ok(RecordingRequest {
+        source: ctx.mode.get(),
+        cursor: s.cursor,
+        fps: s.fps,
+        max_height: s.scale.parse().ok(),
+        video_bitrate_kbps: s.video_bitrate_kbps,
+        audio_bitrate_kbps: s.audio_bitrate_kbps,
+        selection,
+        system_audio,
+        microphone,
+        working_path: naming::working_path_for(&final_path),
+        final_path,
+        preview: true,
+        region: None,
+        countdown_s: s.countdown_s,
+    })
+}
+
+fn toggle_record(ctx: &Rc<Ctx>) {
+    if let Some(s) = ctx.session.borrow().as_ref() {
+        tracing::info!(state = ?ctx.state(), "rekaman dihentikan oleh pengguna");
+        s.stop();
+        return;
+    }
+    if ctx.state() != RecordingState::Idle {
+        return;
+    }
+    let req = match build_request(ctx) {
+        Ok(r) => r,
+        Err(e) => {
+            ctx.toast(&e);
+            return;
+        }
+    };
+    // Ruang disk diperiksa di thread pekerja; perekaman dimulai setelahnya.
+    let ctx = Rc::clone(ctx);
+    ctx.set_state(RecordingState::Selecting);
+    glib::spawn_future_local(async move {
+        let dir = ctx.output_dir();
+        let free = gio::spawn_blocking(move || free_space(&dir))
+            .await
+            .ok()
+            .flatten();
+        if let Some(f) = free
+            && f < MIN_START_SPACE
+        {
+            ctx.set_state(RecordingState::Idle);
+            ctx.toast(&format!(
+                "Ruang kosong di folder keluaran tinggal {}. Kosongkan ruang atau pilih folder lain.",
+                format_size(f)
+            ));
+            return;
+        }
+        if let Some(f) = free
+            && f < LOW_SPACE
+        {
+            ctx.toast(&format!(
+                "Ruang kosong tinggal {}; rekaman panjang dapat terpotong.",
+                format_size(f)
+            ));
+        }
+        start(&ctx, req);
+    });
+}
+
+fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
+    let (tx, rx) = recco_platform::bounded(EVENT_QUEUE);
+    tracing::info!(
+        source = ?req.source,
+        encoder = %req.selection.video.id,
+        audio = ?req.selection.audio.as_ref().map(|a| a.id.as_str()),
+        container = req.selection.container.id(),
+        system_audio = req.system_audio.is_some(),
+        microphone = req.microphone.is_some(),
+        countdown = req.countdown_s,
+        path = %req.final_path.display(),
+        "memulai rekaman"
+    );
+    match ctx.init.media.start_recording(req, tx) {
+        Ok(control) => *ctx.session.borrow_mut() = Some(control),
+        Err(e) => {
+            ctx.set_state(RecordingState::Idle);
+            ctx.toast(&format!("Perekaman tidak dapat dimulai: {e}"));
+            return;
+        }
+    }
+    let c = Rc::clone(ctx);
+    glib::spawn_future_local(async move {
+        while let Ok(ev) = rx.recv().await {
+            let terminal = matches!(
+                ev,
+                RecordingEvent::Finished(_) | RecordingEvent::Failed { .. }
+            );
+            handle(&c, ev);
+            if terminal {
+                break;
+            }
+        }
+        // Backend selalu mengirim kejadian akhir; kanal tertutup tanpa itu = thread backend mati.
+        if c.session.borrow_mut().take().is_some() {
+            tracing::error!("sesi rekaman berakhir tanpa kejadian akhir");
+            c.set_state(RecordingState::Idle);
+            c.toast("Sesi rekaman berakhir tidak terduga.");
+        }
+        finish_session(&c);
+    });
+}
+
+fn finish_session(ctx: &Rc<Ctx>) {
+    ctx.preview.emit(&None);
+    ctx.levels.emit(&Levels::default());
+    scan_library(ctx);
+    if ctx.close_when_idle.get() {
+        ctx.window.close();
+    }
+}
+
+fn start_ticker(ctx: &Rc<Ctx>) {
+    let weak = Rc::downgrade(ctx);
+    // Hanya selama sesi berjalan: idle tidak punya timer (S1-AC10).
+    glib::timeout_add_local(Duration::from_millis(250), move || {
+        let Some(c) = weak.upgrade() else {
+            return glib::ControlFlow::Break;
+        };
+        let elapsed = c.session.borrow().as_ref().and_then(|s| s.elapsed());
+        if !matches!(
+            c.state(),
+            RecordingState::Recording | RecordingState::Paused | RecordingState::Interrupted
+        ) {
+            return glib::ControlFlow::Break;
+        }
+        if let Some(d) = elapsed {
+            c.elapsed.emit(&d);
+        }
+        glib::ControlFlow::Continue
+    });
+}
+
+fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
+    let before = ctx.state();
+    if let Some(next) = next_state(before, &ev) {
+        ctx.set_state(next);
+        if next == RecordingState::Recording && before != RecordingState::Paused {
+            ctx.elapsed.emit(&Duration::ZERO);
+            start_ticker(ctx);
+        }
+    }
+    match ev {
+        RecordingEvent::Countdown(n) => ctx.countdown.emit(&n),
+        RecordingEvent::Levels { system, microphone } => {
+            ctx.levels.emit(&Levels { system, microphone })
+        }
+        RecordingEvent::Preview(f) => ctx.preview.emit(&Some(f)),
+        RecordingEvent::SelectRegion(frame) => {
+            let c = Rc::clone(ctx);
+            crate::region::select(&ctx.window, &frame, move |r| {
+                tracing::info!(region = ?r, "pemilihan wilayah selesai");
+                if let Some(s) = c.session.borrow().as_ref() {
+                    s.set_region(r);
+                }
+            });
+        }
+        RecordingEvent::Finished(r) => {
+            ctx.session.borrow_mut().take();
+            let name = r
+                .path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let msg = match &r.notice {
+                Some(n) => format!("Rekaman disimpan: {name}. {n}"),
+                None => format!("Rekaman disimpan: {name}"),
+            };
+            tracing::info!(path = %r.path.display(), duration = ?r.duration, notice = ?r.notice, "rekaman selesai");
+            ctx.toast_with(&msg, "Buka", "win.open-file", &r.path.to_string_lossy());
+        }
+        RecordingEvent::Failed {
+            message,
+            partial,
+            cancelled,
+        } => {
+            ctx.session.borrow_mut().take();
+            tracing::warn!(%message, ?partial, cancelled, "rekaman tidak berhasil");
+            if cancelled {
+                ctx.toast(&message);
+            } else {
+                let body = match &partial {
+                    Some(p) => format!(
+                        "{message}\n\nBagian yang sudah terekam disimpan di {} dan dapat dipulihkan dari Beranda.",
+                        p.display()
+                    ),
+                    None => message,
+                };
+                let dialog = adw::AlertDialog::new(Some("Rekaman gagal"), Some(&body));
+                dialog.add_response("ok", "Tutup");
+                let c = Rc::clone(ctx);
+                dialog.connect_response(None, move |_, _| {
+                    if c.state() == RecordingState::Error {
+                        c.set_state(RecordingState::Idle);
+                    }
+                });
+                dialog.present(Some(&ctx.window));
+                if ctx.close_when_idle.get() && ctx.state() == RecordingState::Error {
+                    ctx.set_state(RecordingState::Idle);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn toggle_pause(ctx: &Rc<Ctx>) {
+    let st = ctx.state();
+    if let Some(s) = ctx.session.borrow().as_ref() {
+        match st {
+            RecordingState::Recording => s.pause(),
+            RecordingState::Paused => s.resume(),
+            _ => {}
+        }
+    }
+}
+
+/// Folder screenshot efektif: pengaturan, atau `~/Pictures/Recco`.
+pub(crate) fn screenshots_dir(ctx: &Ctx) -> PathBuf {
+    let s = ctx.settings();
+    if !s.screenshots_dir.is_empty() {
+        return PathBuf::from(s.screenshots_dir);
+    }
+    glib::user_special_dir(glib::UserDirectory::Pictures)
+        .unwrap_or_else(|| glib::home_dir().join("Pictures"))
+        .join("Recco")
+}
+
+fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
+    let dir = screenshots_dir(ctx);
+    let stem = naming::base_stem("Recco", &now_stamp());
+    let dest = naming::unique_final_path(&dir, &stem, "png", Path::exists);
+    let media = Arc::clone(&ctx.init.media);
+    let ctx = Rc::clone(ctx);
+    let action = action.clone();
+    action.set_enabled(false);
+    glib::spawn_future_local(async move {
+        let d = dest.clone();
+        let res = gio::spawn_blocking(move || media.screenshot(&d)).await;
+        action.set_enabled(true);
+        match res {
+            Ok(Ok((w, h))) => ctx.toast_with(
+                &format!(
+                    "Screenshot disimpan: {} ({w} × {h})",
+                    dest.file_name()
+                        .map(|n| n.to_string_lossy())
+                        .unwrap_or_default()
+                ),
+                "Buka",
+                "win.open-file",
+                &dest.to_string_lossy(),
+            ),
+            Ok(Err(e)) => ctx.toast(&e),
+            Err(_) => ctx.toast("Screenshot gagal (kesalahan internal)."),
+        }
+    });
+}
+
+/// Buka berkas dengan aplikasi default, atau tampilkan di pengelola berkas.
+fn launch(ctx: &Rc<Ctx>, path: PathBuf, show_in_folder: bool) {
+    let ctx = Rc::clone(ctx);
+    glib::spawn_future_local(async move {
+        let file = gio::File::for_path(&path);
+        let launcher = gtk::FileLauncher::new(Some(&file));
+        let res = if show_in_folder {
+            launcher
+                .open_containing_folder_future(Some(&ctx.window))
+                .await
+        } else {
+            launcher.launch_future(Some(&ctx.window)).await
+        };
+        if let Err(e) = res
+            && !e.matches(gtk::DialogError::Dismissed)
+        {
+            ctx.toast(&format!("Tidak dapat dibuka: {e}"));
+        }
+    });
+}
+
+fn scan(dir: &Path, media: &dyn recco_platform::media::MediaPlatform) -> LibraryState {
+    let mut recent: Vec<LibraryItem> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .filter_map(|e| {
+                    let path = e.path();
+                    let name = path.file_name()?.to_str()?.to_owned();
+                    let ext = path.extension()?.to_str()?;
+                    if name.starts_with('.') || Container::from_id(ext).is_none() {
+                        return None;
+                    }
+                    let meta = e.metadata().ok().filter(std::fs::Metadata::is_file)?;
+                    Some(LibraryItem {
+                        path,
+                        name,
+                        size: meta.len(),
+                        modified: meta.modified().ok(),
+                        duration: None,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    recent.sort_by_key(|i| std::cmp::Reverse(i.modified));
+    recent.truncate(LIBRARY_LIMIT);
+    // Dibaca di proses anak (LinuxMedia): Discoverer di proses UI menahan ~18 MB RSS secara permanen (S1-AC10).
+    let paths: Vec<PathBuf> = recent.iter().map(|i| i.path.clone()).collect();
+    for (item, d) in recent.iter_mut().zip(media.durations(&paths)) {
+        item.duration = d;
+    }
+    LibraryState {
+        scanned: true,
+        recent,
+        unfinished: naming::find_unfinished(dir),
+        free_bytes: free_space(dir),
+    }
+}
+
+/// Pindai folder keluaran di thread pekerja.
+pub(crate) fn scan_library(ctx: &Rc<Ctx>) {
+    let dir = ctx.output_dir();
+    let media = Arc::clone(&ctx.init.media);
+    let ctx = Rc::clone(ctx);
+    glib::spawn_future_local(async move {
+        let Ok(mut state) = gio::spawn_blocking(move || scan(&dir, media.as_ref())).await else {
+            return;
+        };
+        // Berkas kerja milik sesi yang sedang berjalan bukan rekaman yang perlu dipulihkan.
+        if ctx.session.borrow().is_some() {
+            state.unfinished.clear();
+        }
+        tracing::debug!(
+            recent = state.recent.len(),
+            unfinished = state.unfinished.len(),
+            free = ?state.free_bytes,
+            "pustaka rekaman dipindai"
+        );
+        *ctx.library.borrow_mut() = state.clone();
+        ctx.library_changed.emit(&state);
+    });
+}
+
+fn recover_unfinished(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
+    if ctx.session.borrow().is_some() {
+        return;
+    }
+    let items = ctx.library.borrow().unfinished.clone();
+    if items.is_empty() {
+        return;
+    }
+    action.set_enabled(false);
+    let media = Arc::clone(&ctx.init.media);
+    let ctx = Rc::clone(ctx);
+    let action = action.clone();
+    glib::spawn_future_local(async move {
+        let res = gio::spawn_blocking(move || {
+            items
+                .into_iter()
+                .map(|(working, wanted)| {
+                    let c = wanted
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .and_then(Container::from_id)
+                        .unwrap_or(Container::Mkv);
+                    // Jangan menimpa berkas yang sudah ada dengan nama yang sama.
+                    let dir = wanted.parent().map(Path::to_path_buf).unwrap_or_default();
+                    let stem = wanted
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "Recco".into());
+                    let dest = naming::unique_final_path(&dir, &stem, c.extension(), Path::exists);
+                    let r = media.finalize(&working, c, &dest);
+                    tracing::info!(working = %working.display(), result = ?r, "pemulihan rekaman");
+                    r
+                })
+                .collect::<Vec<_>>()
+        })
+        .await;
+        action.set_enabled(true);
+        match res {
+            Ok(results) => {
+                let ok = results.iter().filter(|r| r.is_ok()).count();
+                let failed: Vec<String> = results.into_iter().filter_map(Result::err).collect();
+                if failed.is_empty() {
+                    ctx.toast(&format!("{ok} rekaman dipulihkan."));
+                } else {
+                    ctx.toast(&format!(
+                        "{ok} rekaman dipulihkan; {} gagal: {}",
+                        failed.len(),
+                        failed.join("; ")
+                    ));
+                }
+            }
+            Err(_) => ctx.toast("Pemulihan gagal (kesalahan internal)."),
+        }
+        scan_library(&ctx);
+    });
+}

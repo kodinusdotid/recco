@@ -2,10 +2,12 @@
 //!
 //! Tidak ada tipe GPU, GStreamer, GTK, atau D-Bus di API publik (OR-1, NFR-M1, AC-29).
 
+pub mod media;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use async_channel::{Receiver, Sender, TrySendError};
+pub use async_channel::{Receiver, Sender, TrySendError, bounded};
 
 /// Format piksel frame CPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -7,7 +7,9 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::DiagnosticsReport;
 
-use crate::model::{Capabilities, Section, Settings};
+use recco_platform::media::MediaPlatform;
+
+use crate::model::{Section, Settings};
 use crate::{style, window};
 
 /// ID aplikasi (PRD §2).
@@ -24,8 +26,8 @@ pub struct UiInit {
     pub diagnostics: DiagnosticsReport,
     /// Pesan untuk ditampilkan sebagai toast saat jendela muncul (mis. config dipulihkan).
     pub startup_notice: Option<String>,
-    /// Kapabilitas runtime: menentukan kontrol mana yang aktif.
-    pub capabilities: Capabilities,
+    /// Backend media (penemuan encoder, rekaman, finalisasi, screenshot). Kapabilitas UI diturunkan dari hasilnya.
+    pub media: Arc<dyn MediaPlatform>,
     /// Pengaturan awal (dari konfigurasi).
     pub settings: Settings,
     /// Menyimpan pengaturan yang diubah pengguna.
@@ -37,7 +39,6 @@ impl std::fmt::Debug for UiInit {
         f.debug_struct("UiInit")
             .field("version", &self.version)
             .field("startup_notice", &self.startup_notice)
-            .field("capabilities", &self.capabilities)
             .field("settings", &self.settings)
             .finish_non_exhaustive()
     }
@@ -80,7 +81,7 @@ fn watch_signals() {
                 tracing::info!(signal = sig, "sinyal diterima; keluar");
                 glib::MainContext::default().invoke(|| {
                     if let Some(app) = gio::Application::default() {
-                        app.quit();
+                        app.activate_action("quit", None);
                     }
                 });
             }
@@ -96,7 +97,15 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     let quit = gio::ActionEntry::builder("quit")
         .activate(|app: &adw::Application, _, _| {
             tracing::info!("aksi app.quit");
-            app.quit();
+            // Tutup jendela (bukan app.quit): jendela yang sedang merekam menyelesaikan berkasnya dulu, lalu menutup
+            // dirinya; aplikasi berhenti saat jendela terakhir tertutup.
+            let windows = app.windows();
+            if windows.is_empty() {
+                app.quit();
+            }
+            for w in windows {
+                w.close();
+            }
         })
         .build();
     let about = {
@@ -115,6 +124,8 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
     app.set_accels_for_action("win.toggle-record", &["<Primary>r"]);
+    app.set_accels_for_action("win.pause", &["<Primary>p"]);
+    app.set_accels_for_action("win.screenshot", &["<Primary><Shift>s"]);
     for (i, s) in Section::ALL.iter().enumerate() {
         app.set_accels_for_action(
             &format!("win.navigate::{}", s.id()),
