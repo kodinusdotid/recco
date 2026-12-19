@@ -5,6 +5,25 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.2.2] - 2026-12-20
+
+### Ditambahkan
+- Halaman Tentang memuat catatan perubahan tiap versi, ditulis sebagai paragraf. Versi terbaru langsung terbuka;
+  versi lama dibuka dengan mengeklik barisnya.
+
+### Diubah
+- Keterangan di Beranda ditulis sebagai kalimat, bukan deretan nilai bertitik. Kartu mode menyebut format, frame
+  rate, dan suara yang ikut direkam, misalnya "Disimpan sebagai MP4 dengan 30 fps. Audio sistem dan mikrofon ikut
+  direkam." Daftar Video dan Screenshot menyebut durasi, ukuran, dan waktunya, misalnya "1 menit 27 detik, 608 ×
+  1080, 44.1 MB. Direkam hari ini pukul 02.00."
+- Nama encoder di halaman Video kini dibaca seperti kalimat, misalnya "VP9 lewat perangkat lunak (vp9enc)".
+- Recco mengembalikan memori yang sudah tidak terpakai ke sistem setelah rekaman, pemulihan, dan screenshot. Pada
+  rekaman uji 480p, memori setelah rekaman WebM turun dari 138 MB menjadi 70 MB, dan setelah MP4 dari 88 MB menjadi
+  73 MB. Saat diam, Recco tetap memakai sekitar 135 MB.
+
+### Diperbaiki
+- Gambar mini di tab Video kembali sama lebar walau keterangannya terbungkus dua baris.
+
 ## [0.2.1] - 2026-12-20
 
 ### Ditambahkan
@@ -113,7 +132,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.1...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.2
 [0.2.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.0
 [0.1.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.1.0
