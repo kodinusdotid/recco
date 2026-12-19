@@ -61,6 +61,8 @@ impl AudioCodec {
 pub enum Container {
     /// MP4 (ISO BMFF).
     Mp4,
+    /// QuickTime MOV.
+    Mov,
     /// Matroska.
     Mkv,
     /// WebM.
@@ -69,13 +71,14 @@ pub enum Container {
 
 impl Container {
     /// Semua container, urutan tampilan.
-    pub const ALL: [Container; 3] = [Self::Mp4, Self::Mkv, Self::WebM];
+    pub const ALL: [Container; 4] = [Self::Mp4, Self::Mov, Self::Mkv, Self::WebM];
 
     /// ID konfigurasi.
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
             Self::Mp4 => "mp4",
+            Self::Mov => "mov",
             Self::Mkv => "mkv",
             Self::WebM => "webm",
         }
@@ -98,6 +101,7 @@ impl Container {
     pub fn label(self) -> &'static str {
         match self {
             Self::Mp4 => "MP4",
+            Self::Mov => "MOV",
             Self::Mkv => "MKV",
             Self::WebM => "WebM",
         }
@@ -106,7 +110,7 @@ impl Container {
 
 /// Matriks container × codec yang diizinkan untuk berkas akhir (PRD §12.7, ADR-0002 §3).
 ///
-/// MP4 hanya untuk H.264/H.265 dengan AAC atau tanpa audio: Opus/VP9 di MP4 tidak dijamin terputar, dan Recco
+/// MP4 dan MOV hanya untuk H.264/H.265 dengan AAC atau tanpa audio: Opus/VP9 di MP4 tidak dijamin terputar, dan Recco
 /// tidak pernah mentranskode diam-diam. WebM hanya VP8/VP9 dengan Opus/Vorbis. MKV menerima semuanya.
 pub fn container_supports(
     c: Container,
@@ -117,7 +121,9 @@ pub fn container_supports(
     use VideoCodec as V;
     let ok = match c {
         Container::Mkv => true,
-        Container::Mp4 => matches!(v, V::H264 | V::H265) && matches!(a, None | Some(A::Aac)),
+        Container::Mp4 | Container::Mov => {
+            matches!(v, V::H264 | V::H265) && matches!(a, None | Some(A::Aac))
+        }
         Container::WebM => {
             matches!(v, V::Vp8 | V::Vp9) && matches!(a, None | Some(A::Opus | A::Vorbis))
         }
@@ -377,8 +383,8 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
             }
         }
     }
-    if containers == [Container::Mp4] {
-        return Err(mp4_unavailable(inv, p));
+    if let [c @ (Container::Mp4 | Container::Mov)] = containers[..] {
+        return Err(mp4_unavailable(inv, p, c));
     }
     Err(first_err.unwrap_or_else(|| {
         "Encoder dan format video yang dipilih tidak dapat dipakai bersama. Pilih Otomatis di halaman Video."
@@ -386,8 +392,9 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
     }))
 }
 
-/// Alasan MP4 (dipilih eksplisit) tidak dapat dipakai, dengan langkah yang dapat diambil pengguna.
-fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>) -> String {
+/// Alasan MP4/MOV (dipilih eksplisit) tidak dapat dipakai, dengan langkah yang dapat diambil pengguna.
+fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>, c: Container) -> String {
+    let f = c.label();
     let h264 = inv
         .video_encoders
         .iter()
@@ -397,18 +404,22 @@ fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>) -> String {
         .iter()
         .any(|e| e.codec == AudioCodec::Aac);
     match (h264, aac || !p.audio) {
-        (false, false) => "MP4 belum bisa dipakai karena komputer ini belum punya encoder video H.264 dan \
-             audio AAC. Pilih WebM, atau pasang paket gstreamer1.0-plugins-ugly dan gstreamer1.0-libav."
-            .into(),
-        (false, true) => "MP4 belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih \
-             WebM, atau pasang paket gstreamer1.0-plugins-ugly."
-            .into(),
-        (true, false) => "MP4 dengan suara belum bisa dipakai karena komputer ini belum punya encoder audio AAC. \
-             Pilih WebM, matikan audio, atau pasang paket gstreamer1.0-libav."
-            .into(),
-        (true, true) => "Pilihan encoder saat ini tidak dapat disimpan sebagai MP4. Pilih encoder video \
-             Otomatis atau H.264."
-            .into(),
+        (false, false) => format!(
+            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264 dan audio AAC. Pilih \
+             WebM, atau pasang paket gstreamer1.0-plugins-ugly dan gstreamer1.0-libav."
+        ),
+        (false, true) => format!(
+            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih WebM, atau \
+             pasang paket gstreamer1.0-plugins-ugly."
+        ),
+        (true, false) => format!(
+            "{f} dengan suara belum bisa dipakai karena komputer ini belum punya encoder audio AAC. Pilih \
+             WebM, matikan audio, atau pasang paket gstreamer1.0-libav."
+        ),
+        (true, true) => format!(
+            "Pilihan encoder saat ini tidak dapat disimpan sebagai {f}. Pilih encoder video Otomatis atau \
+             H.264."
+        ),
     }
 }
 
@@ -470,6 +481,8 @@ pub struct RecordingRequest {
     pub region: Option<(u32, u32, u32, u32)>,
     /// Hitung mundur setelah sumber dipilih dan sebelum frame pertama direkam (REC-11; 0 = tanpa).
     pub countdown_s: u32,
+    /// Audio sistem dan mikrofon sebagai dua trek berlabel (bukan satu trek campuran). Berlaku bila keduanya aktif.
+    pub separate_audio: bool,
 }
 
 /// Hasil rekaman yang selesai.
@@ -605,7 +618,43 @@ pub trait MediaPlatform: Send + Sync {
     /// Screenshot interaktif lewat portal; simpan ke `dest` (memblokir sampai pengguna selesai). Mengembalikan
     /// dimensi gambar yang benar-benar tersimpan.
     fn screenshot(&self, dest: &Path) -> Result<(u32, u32), String>;
+    /// Minta pintasan yang berlaku di luar jendela aplikasi. Sistem dapat menampilkan dialog persetujuan dan
+    /// pengguna dapat mengganti tombolnya di sana; hasil dan pemicu dilaporkan lewat `events`. Kembali segera.
+    /// Sesi berakhir saat nilai kembalian di-drop. Bawaan: tidak didukung.
+    fn global_shortcuts(
+        &self,
+        shortcuts: Vec<GlobalShortcut>,
+        events: Sender<GlobalShortcutEvent>,
+    ) -> Result<Box<dyn GlobalShortcutSession>, String> {
+        let _ = (shortcuts, events);
+        Err("Pintasan di luar jendela tidak didukung di sistem ini.".into())
+    }
 }
+
+/// Pintasan yang diminta dari sistem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GlobalShortcut {
+    /// ID aksi.
+    pub id: String,
+    /// Deskripsi untuk dialog sistem.
+    pub description: String,
+    /// Tombol yang diusulkan (format spesifikasi XDG "shortcuts", mis. `SHIFT+F12`).
+    pub trigger: Option<String>,
+}
+
+/// Kejadian pintasan global.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GlobalShortcutEvent {
+    /// Sistem menyetujui; `(id, tombol yang berlaku menurut sistem)`. Tombol kosong = belum ditetapkan.
+    Bound(Vec<(String, String)>),
+    /// Pintasan ditekan.
+    Activated(String),
+    /// Gagal atau ditolak; pesan untuk pengguna.
+    Failed(String),
+}
+
+/// Sesi pintasan global; berakhir saat di-drop.
+pub trait GlobalShortcutSession {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -648,6 +697,11 @@ mod tests {
         use VideoCodec as V;
         assert!(container_supports(Container::Mp4, V::H264, Some(A::Aac)).is_ok());
         assert!(container_supports(Container::Mp4, V::H264, None).is_ok());
+        assert!(container_supports(Container::Mov, V::H264, Some(A::Aac)).is_ok());
+        assert!(container_supports(Container::Mov, V::Vp9, Some(A::Opus)).is_err());
+        for c in Container::ALL {
+            assert_eq!(Container::from_id(c.id()), Some(c));
+        }
         assert!(container_supports(Container::Mp4, V::H264, Some(A::Opus)).is_err());
         assert!(container_supports(Container::Mp4, V::Vp9, None).is_err());
         assert!(container_supports(Container::WebM, V::Vp9, Some(A::Opus)).is_ok());

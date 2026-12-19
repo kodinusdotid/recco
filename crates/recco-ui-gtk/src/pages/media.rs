@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use super::{choice_row, group, live_capability_row, notice_label, switch_row, value_row};
+use super::{choice_row, group, live_capability_row, notice_label, switch_row};
 use crate::icons;
 use crate::model::{
-    Choice, Settings, audio_bitrate_choices, audio_encoder_choices, container_choices,
+    Capability, Choice, Settings, audio_bitrate_choices, audio_encoder_choices, container_choices,
     device_choices, fps_choices, scale_choices, video_encoder_choices, video_quality_choices,
 };
 use crate::window::Ctx;
@@ -200,7 +200,7 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let mic_switch = switch_row(
         ctx,
         "Rekam mikrofon",
-        "Digabung dengan audio sistem dalam satu trek.",
+        "Direkam bersama audio sistem. Atur pemisahannya di Trek audio di bawah.",
         |c| c.caps().microphone.clone(),
         |s| s.mic,
         |s, v| s.mic = v,
@@ -248,6 +248,31 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         }
     });
 
+    let tracks = group("Trek audio", None);
+    tracks.add(&switch_row(
+        ctx,
+        "Pisahkan audio sistem dan mikrofon",
+        "Disimpan sebagai dua trek, \"Suara sistem\" dan \"Mikrofon\", agar volumenya dapat diatur sendiri di \
+         aplikasi penyunting. Bila mati, keduanya digabung dalam satu trek.",
+        |c| {
+            let s = c.settings();
+            let caps = c.caps();
+            let both = s.system_audio
+                && s.mic
+                && caps.system_audio.is_available()
+                && caps.microphone.is_available();
+            if both {
+                Capability::Available
+            } else {
+                Capability::unavailable(
+                    "Nyalakan audio sistem dan mikrofon untuk merekamnya sebagai dua trek.",
+                )
+            }
+        },
+        |s| s.separate_tracks,
+        |s, v| s.separate_tracks = v,
+    ));
+
     let quality = group("Kualitas", None);
     quality.add(&choice_row(
         ctx,
@@ -275,7 +300,12 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     );
     quality.add(&advanced(&[&encoder]));
 
-    vec![system.upcast(), mic.upcast(), quality.upcast()]
+    vec![
+        system.upcast(),
+        mic.upcast(),
+        tracks.upcast(),
+        quality.upcast(),
+    ]
 }
 
 fn countdown_choices(s: &Settings) -> Vec<Choice> {
@@ -304,7 +334,7 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     session.add(&live_capability_row(
         ctx,
         "Jeda dan lanjutkan",
-        "Bagian yang dijeda tidak ikut terekam, dan hasilnya tetap satu berkas (Ctrl+P).",
+        "Bagian yang dijeda tidak ikut terekam, dan hasilnya tetap satu berkas.",
         |c| c.caps().pause.clone(),
     ));
     session.add(&choice_row(
@@ -332,21 +362,6 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             .build(),
     );
 
-    let keys = group(
-        "Pintasan keyboard",
-        Some("Berlaku saat jendela Recco aktif."),
-    );
-    for (title, accel) in [
-        ("Mulai atau hentikan rekaman", "Ctrl+R"),
-        ("Jeda atau lanjutkan", "Ctrl+P"),
-        ("Ambil screenshot", "Ctrl+Shift+S"),
-        ("Pindah halaman", "Alt+1 sampai Alt+7"),
-        ("Informasi sistem", "Ctrl+D"),
-        ("Keluar", "Ctrl+Q"),
-    ] {
-        keys.add(&value_row(title, None, accel));
-    }
-
     let pending = group(
         "Belum tersedia",
         Some("Fitur ini belum ada di versi ini, jadi belum ada pengaturannya."),
@@ -359,5 +374,8 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         pending.add(&adw::ActionRow::builder().title(t).use_markup(false).build());
     }
 
-    vec![session.upcast(), keys.upcast(), pending.upcast()]
+    let mut v = vec![session.upcast()];
+    v.extend(super::keys::build(ctx));
+    v.push(pending.upcast());
+    v
 }

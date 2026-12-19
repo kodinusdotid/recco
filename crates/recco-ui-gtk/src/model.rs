@@ -4,6 +4,8 @@
 
 use std::time::Duration;
 
+use recco_core::naming::{self, FilenamePreset, LocalStamp};
+use recco_core::shortcuts::ShortcutAction;
 use recco_core::{RecordingState, UiState};
 use recco_platform::media::{
     AudioDevice, Container, MediaInventory, Preferences, RecordingEvent, Selection, SourceKind,
@@ -216,6 +218,101 @@ pub struct Settings {
     pub notifications: bool,
     /// Mulai diminimalkan.
     pub start_minimized: bool,
+    /// Audio sistem dan mikrofon sebagai dua trek terpisah.
+    pub separate_tracks: bool,
+    /// `system` | `dark` | `light`.
+    pub theme: String,
+    /// Mode rekam terakhir: `screen` | `window` | `region`.
+    pub mode: String,
+    /// Pola nama berkas (`datetime` | `date` | `time` | `custom`).
+    pub filename_preset: String,
+    /// Awalan nama berkas.
+    pub filename_prefix: String,
+    /// Pola nama khusus.
+    pub filename_template: String,
+    /// Pintasan keyboard aktif.
+    pub shortcuts_enabled: bool,
+    /// Pintasan juga di luar jendela (portal).
+    pub global_shortcuts: bool,
+    /// Tombol mulai/hentikan (akselerator GTK; kosong = tanpa).
+    pub shortcut_toggle_record: String,
+    /// Tombol jeda/lanjutkan.
+    pub shortcut_pause: String,
+    /// Tombol screenshot.
+    pub shortcut_screenshot: String,
+}
+
+impl Settings {
+    /// Tombol untuk satu aksi.
+    #[must_use]
+    pub fn shortcut(&self, a: ShortcutAction) -> &str {
+        match a {
+            ShortcutAction::ToggleRecord => &self.shortcut_toggle_record,
+            ShortcutAction::Pause => &self.shortcut_pause,
+            ShortcutAction::Screenshot => &self.shortcut_screenshot,
+        }
+    }
+
+    /// Ubah tombol satu aksi.
+    pub fn set_shortcut(&mut self, a: ShortcutAction, accel: &str) {
+        let slot = match a {
+            ShortcutAction::ToggleRecord => &mut self.shortcut_toggle_record,
+            ShortcutAction::Pause => &mut self.shortcut_pause,
+            ShortcutAction::Screenshot => &mut self.shortcut_screenshot,
+        };
+        accel.clone_into(slot);
+    }
+
+    /// Semua tombol, untuk deteksi bentrok.
+    #[must_use]
+    pub fn shortcut_list(&self) -> Vec<(ShortcutAction, String)> {
+        ShortcutAction::ALL
+            .iter()
+            .map(|a| (*a, self.shortcut(*a).to_owned()))
+            .collect()
+    }
+
+    /// Batang nama berkas untuk waktu `t` menurut pola pengguna.
+    #[must_use]
+    pub fn file_stem(&self, t: &LocalStamp) -> String {
+        naming::stem_for(
+            FilenamePreset::from_id(&self.filename_preset),
+            &self.filename_prefix,
+            &self.filename_template,
+            t,
+        )
+    }
+
+    /// Mode rekam tersimpan.
+    #[must_use]
+    pub fn source_kind(&self) -> SourceKind {
+        mode_from_id(&self.mode).unwrap_or(SourceKind::Monitor)
+    }
+}
+
+/// Mode rekam dari ID tindakan/konfigurasi.
+#[must_use]
+pub fn mode_from_id(id: &str) -> Option<SourceKind> {
+    match id {
+        "screen" => Some(SourceKind::Monitor),
+        "window" => Some(SourceKind::Window),
+        "region" => Some(SourceKind::Region),
+        _ => None,
+    }
+}
+
+/// Contoh nama berkas untuk pengaturan sekarang (waktu contoh tetap, agar mudah dibaca).
+#[must_use]
+pub fn filename_preview(s: &Settings, ext: &str) -> String {
+    let t = LocalStamp {
+        year: 2026,
+        month: 12,
+        day: 19,
+        hour: 17,
+        minute: 30,
+        second: 0,
+    };
+    format!("{}.{ext}", s.file_stem(&t))
 }
 
 /// Tombol utama toolbar.
@@ -506,7 +603,7 @@ impl Section {
     pub fn description(self) -> &'static str {
         match self {
             Self::Home => "Mulai merekam dan buka rekaman terbaru.",
-            Self::General => "Folder penyimpanan dan perilaku aplikasi.",
+            Self::General => "Tampilan aplikasi dan bantuan.",
             Self::Video => "Format, kualitas, dan area rekaman.",
             Self::Audio => "Suara yang ikut direkam.",
             Self::Recording => "Jeda, hitung mundur, dan pintasan keyboard.",
@@ -575,12 +672,6 @@ pub fn scale_label(s: &str) -> String {
     } else {
         format!("Hingga {s}p")
     }
-}
-
-/// Contoh nama berkas (REC-09: `Recco_YYYY-MM-DD_HH-MM-SS`).
-#[must_use]
-pub fn filename_example(ext: &str) -> String {
-    format!("Recco_2026-12-19_14-30-05.{ext}")
 }
 
 /// Satu pilihan dalam daftar (ID tersimpan di konfigurasi, label tampilan).
@@ -675,7 +766,12 @@ pub fn container_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec
         "auto",
         auto_label(auto.as_ref().map(|a| a.container.label())),
     )];
-    let ordered = [Container::Mp4, Container::WebM, Container::Mkv];
+    let ordered = [
+        Container::Mp4,
+        Container::Mov,
+        Container::WebM,
+        Container::Mkv,
+    ];
     for c in ordered.iter().filter(|c| inv.containers.contains(c)) {
         let prefs = Preferences {
             container: c.id(),
@@ -1067,26 +1163,7 @@ mod tests {
     }
 
     fn settings() -> Settings {
-        Settings {
-            output_dir: String::new(),
-            fps: 30,
-            encoder: "auto".into(),
-            video_bitrate_kbps: 8000,
-            scale: "native".into(),
-            container: "auto".into(),
-            cursor: true,
-            system_audio: true,
-            mic: true,
-            mic_device: "default".into(),
-            system_device: "default".into(),
-            audio_encoder: "auto".into(),
-            screenshots_dir: String::new(),
-            sample_rate: 48000,
-            audio_bitrate_kbps: 160,
-            countdown_s: 0,
-            notifications: true,
-            start_minimized: false,
-        }
+        tests_support::settings()
     }
 
     fn vp9_machine() -> MediaInventory {
@@ -1417,9 +1494,55 @@ mod tests {
         assert_eq!(scale_label("1080"), "Hingga 1080p");
         assert_eq!(scale_label("native"), "Sama dengan layar");
         assert_eq!(container_label("auto"), "Otomatis");
-        assert!(
-            filename_example("mp4").starts_with("Recco_")
-                && filename_example("mp4").ends_with(".mp4")
-        );
+        let mut s = settings();
+        assert_eq!(filename_preview(&s, "mp4"), "Recco_2026-12-19_17-30-00.mp4");
+        s.filename_preset = "date".into();
+        assert_eq!(filename_preview(&s, "mov"), "Recco_2026-12-19.mov");
+        s.filename_preset = "time".into();
+        s.filename_prefix = "Kelas".into();
+        assert_eq!(filename_preview(&s, "mkv"), "Kelas_17-30-00.mkv");
+        s.filename_preset = "custom".into();
+        s.filename_template = "{DD}-{MM} {prefix}".into();
+        assert_eq!(filename_preview(&s, "webm"), "19-12 Kelas.webm");
+    }
+}
+
+/// Pengaturan contoh untuk uji modul lain.
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use super::Settings;
+
+    pub(crate) fn settings() -> Settings {
+        Settings {
+            output_dir: String::new(),
+            fps: 30,
+            encoder: "auto".into(),
+            video_bitrate_kbps: 8000,
+            scale: "native".into(),
+            container: "auto".into(),
+            cursor: true,
+            system_audio: true,
+            mic: true,
+            mic_device: "default".into(),
+            system_device: "default".into(),
+            audio_encoder: "auto".into(),
+            screenshots_dir: String::new(),
+            sample_rate: 48000,
+            audio_bitrate_kbps: 160,
+            countdown_s: 0,
+            notifications: true,
+            start_minimized: false,
+            separate_tracks: false,
+            theme: "system".into(),
+            mode: "screen".into(),
+            filename_preset: "datetime".into(),
+            filename_prefix: "Recco".into(),
+            filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
+            shortcuts_enabled: true,
+            global_shortcuts: false,
+            shortcut_toggle_record: "F12".into(),
+            shortcut_pause: "<Shift>F12".into(),
+            shortcut_screenshot: "<Control><Shift>s".into(),
+        }
     }
 }

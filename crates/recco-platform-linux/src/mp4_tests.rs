@@ -66,6 +66,7 @@ fn request(dir: &Path, container: &str) -> RecordingRequest {
         preview: false,
         region: None,
         countdown_s: 0,
+        separate_audio: false,
     }
 }
 
@@ -96,8 +97,17 @@ fn sleep_pumping(rx: &Receiver<RecordingEvent>, d: Duration) {
 
 /// Rekam: `segments` = durasi rekam, dengan jeda `pause` di antara segmen. Mengembalikan berkas akhir.
 fn record(req: RecordingRequest, segments: &[Duration], pause: Duration) -> PathBuf {
+    record_with(req, audio(), segments, pause)
+}
+
+fn record_with(
+    req: RecordingRequest,
+    audio: Vec<(Role, AudioInput)>,
+    segments: &[Duration],
+    pause: Duration,
+) -> PathBuf {
     let (tx, rx) = recco_platform::bounded(64);
-    let s = recorder::start(req, VideoInput::Synthetic, audio(), tx).unwrap();
+    let s = recorder::start(req, VideoInput::Synthetic, audio, tx).unwrap();
     wait(&rx, |e| *e == RecordingEvent::Recording);
     for (i, seg) in segments.iter().enumerate() {
         if i > 0 {
@@ -270,9 +280,9 @@ fn mp4_is_h264_aac_in_iso_mp4_with_a_standard_profile_and_decodes_fully() {
 #[test]
 fn audio_and_video_tracks_stay_aligned_across_pause_in_every_format() {
     gst::init().unwrap();
-    let formats: Vec<&str> = ["mp4", "webm", "mkv"]
+    let formats: Vec<&str> = ["mp4", "mov", "webm", "mkv"]
         .into_iter()
-        .filter(|c| *c != "mp4" || has_mp4())
+        .filter(|c| !matches!(*c, "mp4" | "mov") || has_mp4())
         .collect();
     for c in formats {
         let dir = tmpdir(&format!("sync-{c}"));
@@ -347,4 +357,96 @@ fn interrupted_mp4_recording_is_recovered_as_mp4() {
         "{v:?} {a:?}"
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// MOV: H.264 + AAC dalam container QuickTime (varian apple), dapat didekode penuh.
+#[test]
+fn mov_is_quicktime_with_h264_and_aac() {
+    gst::init().unwrap();
+    if !has_mp4() || !inv().containers.contains(&Container::Mov) {
+        let why = resolve(
+            inv(),
+            &Preferences {
+                video_encoder: "auto",
+                audio_encoder: "auto",
+                container: "mov",
+                audio: true,
+            },
+        )
+        .unwrap_err();
+        assert!(why.contains("MOV"), "{why}");
+        eprintln!("H.264/AAC atau qtmux tidak tersedia: hanya jalur penolakan MOV yang diuji");
+        return;
+    }
+    let dir = tmpdir("mov");
+    let req = request(&dir, "mov");
+    assert_eq!(req.selection.container, Container::Mov);
+    let path = record(req, &[Duration::from_secs(2)], Duration::ZERO);
+    assert_eq!(path.extension().and_then(|e| e.to_str()), Some("mov"));
+    let (top, streams) = discover(&path);
+    let top = top.structure(0).unwrap();
+    assert_eq!(top.name(), "video/quicktime", "{top}");
+    assert_ne!(
+        top.get::<&str>("variant").ok(),
+        Some("iso"),
+        "QuickTime, bukan MP4 ISO: {top}"
+    );
+    assert!(
+        streams
+            .iter()
+            .any(|c| c.structure(0).is_some_and(|s| s.name() == "video/x-h264"))
+    );
+    assert!(
+        streams
+            .iter()
+            .any(|c| c.structure(0).is_some_and(|s| s.name() == "audio/mpeg"))
+    );
+    let (v, a) = decode_spans(&path);
+    assert!(v.buffers >= 40 && a.buffers > 0, "{v:?} {a:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Audio sistem dan mikrofon sebagai dua trek berjudul di tiap format; tanpa opsi itu tetap satu trek campuran.
+#[test]
+fn separate_audio_tracks_are_kept_apart_and_labelled_in_every_format() {
+    gst::init().unwrap();
+    let formats: Vec<&str> = ["mp4", "mov", "mkv", "webm"]
+        .into_iter()
+        .filter(|c| !matches!(*c, "mp4" | "mov") || has_mp4())
+        .collect();
+    for c in formats {
+        for separate in [true, false] {
+            let dir = tmpdir(&format!("tracks-{c}-{separate}"));
+            let mut req = request(&dir, c);
+            req.separate_audio = separate;
+            let sources = vec![
+                (Role::System, AudioInput::Synthetic(440.0)),
+                (Role::Microphone, AudioInput::Synthetic(880.0)),
+            ];
+            let path = record_with(req, sources, &[Duration::from_secs(2)], Duration::ZERO);
+            let uri = gst::glib::filename_to_uri(&path, None).unwrap();
+            let d = gst_pbutils::Discoverer::new(gst::ClockTime::from_seconds(10)).unwrap();
+            let info = d.discover_uri(&uri).unwrap();
+            let audio = info.audio_streams();
+            let want = if separate { 2 } else { 1 };
+            assert_eq!(
+                audio.len(),
+                want,
+                "{c} separate={separate}: jumlah trek audio"
+            );
+            if separate {
+                let titles: Vec<String> = audio
+                    .iter()
+                    .filter_map(|a| {
+                        a.tags()
+                            .and_then(|t| t.get::<gst::tags::Title>().map(|v| v.get().to_owned()))
+                    })
+                    .collect();
+                assert_eq!(titles, ["Suara sistem", "Mikrofon"], "{c}: judul trek");
+            }
+            let (v, a) = decode_spans(&path);
+            assert!(v.buffers > 30 && a.buffers > 0, "{c}: {v:?} {a:?}");
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
 }

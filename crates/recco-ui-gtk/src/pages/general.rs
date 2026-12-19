@@ -1,41 +1,37 @@
-//! Umum: folder rekaman, perilaku jendela/startup, informasi sistem.
+//! Umum: tampilan aplikasi dan bantuan. Folder rekaman ada di Keluaran.
 
 use std::rc::Rc;
 
 use adw::prelude::*;
 
-use super::{group, link_row, output_folder_row};
+use super::{choice_row, group, link_row};
+use crate::model::Choice;
 use crate::window::Ctx;
 
-const UNSUPPORTED: &str = "Belum dapat diubah di versi ini.";
+const THEMES: [(&str, &str); 3] = [
+    ("system", "Ikuti sistem"),
+    ("dark", "Gelap"),
+    ("light", "Terang"),
+];
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let storage = group("Penyimpanan", None);
-    storage.add(&output_folder_row(ctx, true));
-
-    let s = ctx.settings();
-    let behaviour = group("Jendela dan startup", Some(UNSUPPORTED));
-    for (title, subtitle, value) in [
-        (
-            "Mulai dalam keadaan diminimalkan",
-            "Jendela tidak ditampilkan saat Recco dibuka.",
-            s.start_minimized,
-        ),
-        (
-            "Notifikasi",
-            "Pemberitahuan saat rekaman dimulai dan selesai.",
-            s.notifications,
-        ),
-    ] {
-        let row = adw::SwitchRow::builder()
-            .title(title)
-            .subtitle(subtitle)
-            .active(value)
-            .sensitive(false)
-            .build();
-        row.set_tooltip_text(Some(UNSUPPORTED));
-        behaviour.add(&row);
-    }
+    let look = group("Tampilan", None);
+    look.add(&choice_row(
+        ctx,
+        "Tema",
+        Some("Ikuti sistem memakai pilihan terang atau gelap di Pengaturan GNOME."),
+        |_, _| {
+            Ok(THEMES
+                .iter()
+                .map(|(id, label)| Choice {
+                    id: (*id).to_owned(),
+                    label: (*label).to_owned(),
+                })
+                .collect())
+        },
+        |s| s.theme.clone(),
+        |s, v| v.clone_into(&mut s.theme),
+    ));
 
     let help = group("Bantuan", None);
     help.add(&link_row(
@@ -46,5 +42,5 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         None,
     ));
 
-    vec![storage.upcast(), behaviour.upcast(), help.upcast()]
+    vec![look.upcast(), help.upcast()]
 }

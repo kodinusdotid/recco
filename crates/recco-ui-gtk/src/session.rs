@@ -13,7 +13,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::RecordingState;
 use recco_core::naming::{self, LocalStamp};
-use recco_platform::media::{Container, RecordingEvent, RecordingRequest, SourceKind};
+use recco_platform::media::{Container, RecordingEvent, RecordingRequest};
 
 use crate::model::{format_size, next_state};
 use crate::window::{Ctx, Levels};
@@ -78,7 +78,7 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
     let mode = gio::SimpleAction::new_stateful(
         "capture-mode",
         Some(glib::VariantTy::STRING),
-        &"screen".to_variant(),
+        &ctx.settings().mode.to_variant(),
     );
     {
         let c = Rc::clone(ctx);
@@ -86,15 +86,17 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
             let Some(id) = v.and_then(glib::Variant::str) else {
                 return;
             };
-            let kind = match id {
-                "screen" => SourceKind::Monitor,
-                "window" => SourceKind::Window,
-                "region" => SourceKind::Region,
-                _ => return,
+            let Some(kind) = crate::model::mode_from_id(id) else {
+                return;
             };
             c.mode.set(kind);
             a.set_state(&id.to_variant());
-            c.refresh();
+            // Mode diingat untuk rekaman berikutnya; pengaturan lain tidak tersentuh.
+            if c.settings().mode == id {
+                c.refresh();
+            } else {
+                c.update_settings(|s| id.clone_into(&mut s.mode));
+            }
         });
     }
     {
@@ -225,7 +227,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
     let caps = ctx.caps();
     let inv = ctx.inventory();
     let dir = ctx.output_dir();
-    let stem = naming::base_stem("Recco", &now_stamp());
+    let stem = s.file_stem(&now_stamp());
     let final_path =
         naming::unique_final_path(&dir, &stem, selection.container.extension(), Path::exists);
     let system_audio =
@@ -265,6 +267,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
         preview: true,
         region: None,
         countdown_s: s.countdown_s,
+        separate_audio: s.separate_tracks,
     })
 }
 
@@ -510,18 +513,12 @@ fn toggle_pause(ctx: &Rc<Ctx>) {
 
 /// Folder screenshot efektif: pengaturan, atau `~/Pictures/Recco`.
 pub(crate) fn screenshots_dir(ctx: &Ctx) -> PathBuf {
-    let s = ctx.settings();
-    if !s.screenshots_dir.is_empty() {
-        return PathBuf::from(s.screenshots_dir);
-    }
-    glib::user_special_dir(glib::UserDirectory::Pictures)
-        .unwrap_or_else(|| glib::home_dir().join("Pictures"))
-        .join("Recco")
+    crate::pages::Folder::Screenshots.effective(&ctx.settings())
 }
 
 fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
     let dir = screenshots_dir(ctx);
-    let stem = naming::base_stem("Recco", &now_stamp());
+    let stem = ctx.settings().file_stem(&now_stamp());
     let dest = naming::unique_final_path(&dir, &stem, "png", Path::exists);
     let media = Arc::clone(&ctx.init.media);
     let ctx = Rc::clone(ctx);

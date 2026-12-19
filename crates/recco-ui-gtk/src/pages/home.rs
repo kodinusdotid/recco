@@ -149,11 +149,7 @@ fn readiness(ctx: &Rc<Ctx>) -> gtk::Box {
         state_reason.set_label(&r);
         state_reason.set_visible(!r.is_empty());
         hero.set_visible(m.primary == PrimaryAction::Record);
-        hero.set_tooltip_text(Some(
-            m.primary_reason
-                .as_deref()
-                .unwrap_or("Mulai merekam (Ctrl+R)"),
-        ));
+        hero.set_tooltip_text(Some(m.primary_reason.as_deref().unwrap_or("Mulai merekam")));
     });
     ctx.countdown.connect(move |n| {
         reason.set_visible(true);
@@ -401,7 +397,7 @@ fn recent(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         let c = Rc::downgrade(ctx);
         open.connect_clicked(move |_| {
             if let Some(c) = c.upgrade() {
-                super::open_folder(&c);
+                super::open_folder(&c, super::Folder::Videos);
             }
         });
     }

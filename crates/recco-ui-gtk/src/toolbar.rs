@@ -1,48 +1,93 @@
-//! Toolbar rekam: mode sumber, status audio, indikator status/waktu, jeda, dan tombol Rekam/Berhenti.
+//! Bilah rekam: pemilih mode, sumber audio dengan meter level, waktu rekaman, jeda, screenshot, dan Rekam/Berhenti.
 
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use adw::prelude::*;
+use recco_core::UiState;
+use recco_platform::media::SourceKind;
 
 use crate::icons;
 use crate::model::{
     AudioIndicator, AudioKind, Capabilities, PrimaryAction, Settings, Tone, ToolbarModel,
-    audio_indicator, format_elapsed,
+    audio_indicator, format_elapsed, mode_label,
 };
 
-/// Mode sumber. Di Wayland, sumber konkret tetap dipilih pengguna di dialog portal; mode hanya membatasi jenisnya.
-const MODES: [(&str, &str, &str); 3] = [
-    ("screen", icons::SCREEN, "Layar"),
-    ("window", icons::WINDOW, "Jendela"),
-    ("region", icons::REGION, "Wilayah"),
+/// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
+const MODES: [(&str, &str, &str, &str); 3] = [
+    (
+        "screen",
+        icons::SCREEN,
+        "Layar",
+        "Seluruh layar yang dipilih",
+    ),
+    (
+        "region",
+        icons::REGION,
+        "Wilayah",
+        "Area persegi yang Anda tandai",
+    ),
+    ("window", icons::WINDOW, "Jendela", "Satu jendela aplikasi"),
 ];
 
-/// Tombol status audio yang membuka halaman Audio.
+/// Alasan Sekitar Tetikus belum dapat dipilih (lihat ADR-0003).
+const MOUSE_UNAVAILABLE: &str =
+    "Belum tersedia. Recco belum dapat membaca posisi tetikus dengan andal di GNOME.";
+
+/// Batas bawah meter (dBFS); di bawahnya dianggap senyap.
+const METER_FLOOR_DB: f64 = -60.0;
+/// Penurunan meter per pembaruan (~10 kali per detik), agar puncak sesaat tetap terlihat.
+const METER_DECAY: f64 = 0.08;
+
+/// Level dBFS -> 0..1 untuk meter.
+fn meter_value(db: Option<f64>) -> f64 {
+    db.filter(|d| !d.is_nan()).map_or(0.0, |d| {
+        ((d - METER_FLOOR_DB) / -METER_FLOOR_DB).clamp(0.0, 1.0)
+    })
+}
+
+/// Tombol sumber audio yang membuka halaman Audio; menampilkan status, atau meter saat merekam.
 struct Chip {
     button: gtk::Button,
     icon: gtk::Image,
     state: gtk::Label,
+    meter: gtk::LevelBar,
+    labels: gtk::Box,
     dot: gtk::Box,
+    active: Cell<bool>,
 }
 
 impl Chip {
     fn new(short: &str) -> Self {
         let icon = gtk::Image::new();
-        let name = gtk::Label::new(Some(short));
+        let name = gtk::Label::builder().label(short).xalign(0.0).build();
         let state = gtk::Label::builder()
+            .xalign(0.0)
             .css_classes(["recco-chip-state", "dim-label"])
             .build();
+        let meter = gtk::LevelBar::builder()
+            .min_value(0.0)
+            .max_value(1.0)
+            .css_classes(["recco-meter"])
+            .valign(gtk::Align::Center)
+            .visible(false)
+            .build();
+        meter.add_offset_value("low", 0.70);
+        meter.add_offset_value("high", 0.92);
+        meter.add_offset_value("full", 1.0);
         let labels = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .valign(gtk::Align::Center)
+            .spacing(4)
             .build();
         labels.append(&name);
         labels.append(&state);
+        labels.append(&meter);
         let dot = gtk::Box::builder()
             .css_classes(["recco-dot"])
             .valign(gtk::Align::Center)
             .build();
-        let content = gtk::Box::builder().spacing(6).build();
+        let content = gtk::Box::builder().spacing(8).build();
         content.append(&icon);
         content.append(&labels);
         content.append(&dot);
@@ -56,17 +101,17 @@ impl Chip {
             button,
             icon,
             state,
+            meter,
+            labels,
             dot,
+            active: Cell::new(false),
         }
-    }
-
-    fn label_box(&self) -> Option<gtk::Widget> {
-        self.state.parent()
     }
 
     fn apply(&self, kind: AudioKind, ind: &AudioIndicator) {
         self.icon.set_icon_name(Some(ind.icon));
         self.state.set_label(ind.state_label);
+        self.active.set(ind.tone == Tone::Ok);
         self.button
             .set_tooltip_text(Some(&format!("{}: {}", kind.title(), ind.detail)));
         self.button
@@ -76,6 +121,27 @@ impl Chip {
                 ind.state_label
             ))]);
         set_tone(&self.dot, ind.tone);
+    }
+
+    /// Meter tampil hanya selama sesi berjalan dan sumbernya aktif; selain itu status teks, bukan meter nol yang
+    /// menyesatkan untuk sumber mati atau tidak tersedia.
+    fn show_meter(&self, running: bool) {
+        let on = running && self.active.get();
+        self.meter.set_visible(on);
+        self.state.set_visible(!on);
+        self.dot.set_visible(!on);
+        if !on {
+            self.meter.set_value(0.0);
+        }
+    }
+
+    fn set_level(&self, db: Option<f64>) {
+        let v = meter_value(db)
+            .max(self.meter.value() - METER_DECAY)
+            .max(0.0);
+        if (v - self.meter.value()).abs() > f64::EPSILON {
+            self.meter.set_value(v);
+        }
     }
 }
 
@@ -90,50 +156,106 @@ fn set_tone(dot: &gtk::Box, tone: Tone) {
     });
 }
 
-/// Widget toolbar beserta referensi yang diperbarui saat status berubah.
+/// Satu baris di daftar mode.
+fn mode_item(icon: &str, title: &str, subtitle: &str) -> (gtk::Button, gtk::Image, gtk::Label) {
+    let sub = gtk::Label::builder()
+        .label(subtitle)
+        .xalign(0.0)
+        .wrap(true)
+        .max_width_chars(32)
+        .css_classes(["caption", "dim-label"])
+        .build();
+    let text = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(2)
+        .hexpand(true)
+        .build();
+    text.append(&gtk::Label::builder().label(title).xalign(0.0).build());
+    text.append(&sub);
+    let check = gtk::Image::builder()
+        .icon_name(icons::CHECK)
+        .css_classes(["recco-mode-check"])
+        .opacity(0.0)
+        .build();
+    let content = gtk::Box::builder().spacing(12).build();
+    content.append(&gtk::Image::from_icon_name(icon));
+    content.append(&text);
+    content.append(&check);
+    let b = gtk::Button::builder()
+        .child(&content)
+        .css_classes(["flat", "recco-mode-item"])
+        .build();
+    b.update_property(&[gtk::accessible::Property::Label(&format!(
+        "{title}: {subtitle}"
+    ))]);
+    (b, check, sub)
+}
+
+/// Widget bilah rekam beserta referensi yang diperbarui saat status berubah.
 pub(crate) struct RecordingToolbar {
     root: gtk::Box,
     row: gtk::Box,
-    modes: Vec<gtk::ToggleButton>,
-    mode_labels: Vec<gtk::Label>,
+    mode_button: gtk::MenuButton,
+    mode_icon: gtk::Image,
+    mode_name: gtk::Label,
+    mode_items: Vec<(&'static str, gtk::Button, gtk::Image, gtk::Label)>,
     system: Chip,
     mic: Chip,
+    clock: gtk::Box,
     state_dot: gtk::Box,
     state_label: gtk::Label,
     timer: gtk::Label,
     pause: gtk::Button,
+    shot: gtk::Button,
     rec: gtk::Button,
     rec_icon: gtk::Image,
     rec_label: gtk::Label,
+    /// Tombol pintasan per aksi untuk tooltip: (rekam, jeda).
+    hints: RefCell<(Option<String>, Option<String>)>,
 }
 
 impl RecordingToolbar {
     pub(crate) fn new() -> Self {
-        let mode_box = gtk::Box::builder().css_classes(["linked"]).build();
-        let mut modes: Vec<gtk::ToggleButton> = Vec::new();
-        let mut mode_labels = Vec::new();
-        for (id, icon, label) in MODES {
-            let l = gtk::Label::new(Some(label));
-            let content = gtk::Box::builder().spacing(6).build();
-            content.append(&gtk::Image::from_icon_name(icon));
-            content.append(&l);
-            let b = gtk::ToggleButton::builder()
-                .child(&content)
-                .css_classes(["recco-mode-button"])
-                .build();
-            // Terikat aksi stateful `win.capture-mode` (radio otomatis).
+        // Pemilih mode: tombol menampilkan mode aktif; daftar memuat semua mode, yang belum siap nonaktif.
+        let list = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(2)
+            .build();
+        let popover = gtk::Popover::builder().child(&list).build();
+        let mut mode_items = Vec::new();
+        for (id, icon, title, subtitle) in MODES {
+            let (b, check, sub) = mode_item(icon, title, subtitle);
             b.set_action_name(Some("win.capture-mode"));
             b.set_action_target_value(Some(&id.to_variant()));
-            b.update_property(&[gtk::accessible::Property::Label(&format!(
-                "Mode rekam: {label}"
-            ))]);
-            mode_box.append(&b);
-            modes.push(b);
-            mode_labels.push(l);
+            let p = popover.clone();
+            b.connect_clicked(move |_| p.popdown());
+            list.append(&b);
+            mode_items.push((id, b, check, sub));
         }
+        let (mouse, _, _) = mode_item(icons::MOUSE, "Sekitar Tetikus", MOUSE_UNAVAILABLE);
+        mouse.set_sensitive(false);
+        list.append(&mouse);
+
+        let mode_icon = gtk::Image::from_icon_name(icons::SCREEN);
+        let mode_name = gtk::Label::builder()
+            .label("Layar")
+            .xalign(0.0)
+            .hexpand(true)
+            .build();
+        let mode_content = gtk::Box::builder().spacing(8).build();
+        mode_content.append(&mode_icon);
+        mode_content.append(&mode_name);
+        mode_content.append(&gtk::Image::from_icon_name(icons::EXPAND));
+        let mode_button = gtk::MenuButton::builder()
+            .child(&mode_content)
+            .popover(&popover)
+            .css_classes(["recco-mode"])
+            .width_request(140)
+            .valign(gtk::Align::Center)
+            .build();
 
         let system = Chip::new("Sistem");
-        let mic = Chip::new("Mik");
+        let mic = Chip::new("Mikrofon");
 
         let state_dot = gtk::Box::builder()
             .css_classes(["recco-dot"])
@@ -143,33 +265,38 @@ impl RecordingToolbar {
         let timer = gtk::Label::builder()
             .label(format_elapsed(Duration::ZERO))
             .css_classes(["recco-timer"])
-            .visible(false)
+            .width_chars(8)
             .build();
-        timer.update_property(&[gtk::accessible::Property::Label("Waktu rekaman")]);
-        let status = gtk::Box::builder().spacing(8).build();
-        status.append(&state_dot);
-        status.append(&state_label);
-        status.append(&timer);
+        timer.update_property(&[gtk::accessible::Property::Label("Waktu rekaman 00:00:00")]);
+        let clock = gtk::Box::builder()
+            .spacing(8)
+            .css_classes(["recco-clock", "idle"])
+            .valign(gtk::Align::Center)
+            .build();
+        clock.append(&state_dot);
+        clock.append(&timer);
+        clock.append(&state_label);
 
         let pause = gtk::Button::builder()
             .icon_name(icons::PAUSE)
-            .css_classes(["circular", "flat"])
+            .css_classes(["recco-round"])
             .action_name("win.pause")
+            .valign(gtk::Align::Center)
             .visible(false)
             .build();
 
         let shot = gtk::Button::builder()
             .icon_name(icons::SCREENSHOT)
-            .css_classes(["circular", "flat"])
+            .css_classes(["recco-round", "flat"])
             .action_name("win.screenshot")
-            .tooltip_text("Ambil screenshot (Ctrl+Shift+S)")
+            .tooltip_text("Ambil screenshot")
             .valign(gtk::Align::Center)
             .build();
         shot.update_property(&[gtk::accessible::Property::Label("Ambil screenshot")]);
 
         let rec_icon = gtk::Image::from_icon_name(icons::RECORD);
         let rec_label = gtk::Label::new(Some("REC"));
-        let rec_content = gtk::Box::builder().spacing(6).build();
+        let rec_content = gtk::Box::builder().spacing(8).build();
         rec_content.append(&rec_icon);
         rec_content.append(&rec_label);
         let rec = gtk::Button::builder()
@@ -179,38 +306,41 @@ impl RecordingToolbar {
             .valign(gtk::Align::Center)
             .build();
 
-        let spacer = gtk::Box::builder().hexpand(true).build();
-        let row = gtk::Box::builder().spacing(8).build();
-        row.append(&mode_box);
+        let row = gtk::Box::builder().spacing(8).hexpand(true).build();
+        row.append(&mode_button);
         row.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         row.append(&system.button);
         row.append(&mic.button);
-        row.append(&spacer);
-        row.append(&status);
+        row.append(&gtk::Box::builder().hexpand(true).build());
+        row.append(&clock);
         row.append(&pause);
         row.append(&shot);
         row.append(&rec);
 
         let root = gtk::Box::builder().css_classes(["recco-toolbar"]).build();
         root.append(&row);
-        row.set_hexpand(true);
         root.update_property(&[gtk::accessible::Property::Label("Kontrol perekaman")]);
         root.set_accessible_role(gtk::AccessibleRole::Toolbar);
 
         Self {
             root,
             row,
-            modes,
-            mode_labels,
+            mode_button,
+            mode_icon,
+            mode_name,
+            mode_items,
             system,
             mic,
+            clock,
             state_dot,
             state_label,
             timer,
             pause,
+            shot,
             rec,
             rec_icon,
             rec_label,
+            hints: RefCell::default(),
         }
     }
 
@@ -218,67 +348,94 @@ impl RecordingToolbar {
         &self.root
     }
 
-    /// Baris kontrol (jaraknya dirapatkan pada lebar sangat sempit).
+    /// Baris kontrol (jaraknya dirapatkan pada layar sangat kecil).
     pub(crate) fn row(&self) -> &gtk::Box {
         &self.row
     }
 
-    /// Label yang disembunyikan pada lebar sempit (mode, lalu audio/status).
-    pub(crate) fn mode_label_widgets(&self) -> Vec<gtk::Widget> {
-        self.mode_labels
-            .iter()
-            .map(|l| l.clone().upcast())
-            .collect()
-    }
-
+    /// Label yang disembunyikan bila jendela harus diperkecil agar muat di layar kecil.
     pub(crate) fn compact_hidden_widgets(&self) -> Vec<gtk::Widget> {
-        let mut v: Vec<gtk::Widget> = [&self.system, &self.mic]
-            .iter()
-            .filter_map(|c| c.label_box())
-            .collect();
-        v.push(self.state_label.clone().upcast());
-        v
+        vec![
+            self.system.labels.clone().upcast(),
+            self.mic.labels.clone().upcast(),
+            self.state_label.clone().upcast(),
+        ]
     }
 
-    /// Terapkan status rekaman dan kapabilitas.
-    pub(crate) fn apply(&self, m: &ToolbarModel, caps: &Capabilities) {
-        for (b, (id, _, label)) in self.modes.iter().zip(MODES) {
-            let reason = if id == "region" {
-                caps.region.reason().or(m.sources_reason.as_deref())
-            } else {
-                m.sources_reason.as_deref()
-            };
-            if id == "region" {
-                b.set_sensitive(reason.is_none());
+    /// Terapkan status rekaman, kapabilitas, dan mode aktif.
+    pub(crate) fn apply(&self, m: &ToolbarModel, caps: &Capabilities, mode: SourceKind) {
+        let current = match mode {
+            SourceKind::Monitor => "screen",
+            SourceKind::Window => "window",
+            SourceKind::Region => "region",
+        };
+        for (id, b, check, sub) in &self.mode_items {
+            let reason = (*id == "region").then(|| caps.region.reason()).flatten();
+            b.set_sensitive(reason.is_none());
+            let default_sub = MODES
+                .iter()
+                .find(|(i, ..)| i == id)
+                .map_or("", |(.., s)| *s);
+            sub.set_label(reason.unwrap_or(default_sub));
+            check.set_opacity(if *id == current { 1.0 } else { 0.0 });
+            if *id == current
+                && let Some((_, icon, title, _)) = MODES.iter().find(|(i, ..)| i == id)
+            {
+                self.mode_icon.set_icon_name(Some(icon));
+                self.mode_name.set_label(title);
             }
-            let tip = match reason {
-                Some(r) => format!("{label}: {r}"),
-                None => format!("Rekam {}", label.to_lowercase()),
-            };
-            b.set_tooltip_text(Some(&tip));
         }
+        self.mode_button.set_sensitive(m.sources_reason.is_none());
+        let tip = m.sources_reason.as_deref().map_or_else(
+            || format!("Area rekaman: {}. Klik untuk mengganti", mode_label(mode)),
+            str::to_owned,
+        );
+        self.mode_button.set_tooltip_text(Some(&tip));
+        self.mode_button
+            .update_property(&[gtk::accessible::Property::Label(&format!(
+                "Area rekaman: {}",
+                mode_label(mode)
+            ))]);
 
         let recording = matches!(m.primary, PrimaryAction::Stop);
+        let running = matches!(m.ui_state, UiState::Recording | UiState::Paused);
+        self.system.show_meter(running);
+        self.mic.show_meter(running);
+
         self.state_label.set_label(m.status_label);
         for c in ["ok", "off", "unavailable", "recording"] {
             self.state_dot.remove_css_class(c);
         }
-        if recording {
-            self.state_dot.add_css_class("recording");
+        self.state_dot.add_css_class(if recording {
+            "recording"
         } else if m.primary_enabled {
-            self.state_dot.add_css_class("ok");
+            "ok"
         } else {
-            self.state_dot.add_css_class("unavailable");
+            "unavailable"
+        });
+        for c in ["idle", "recording", "paused"] {
+            self.clock.remove_css_class(c);
         }
-        self.timer
-            .set_visible(m.show_timer || m.ui_state == recco_core::UiState::Preparing);
-        if !m.show_timer && m.ui_state != recco_core::UiState::Preparing {
-            self.timer.set_label(&format_elapsed(Duration::ZERO));
-        }
-        if m.ui_state == recco_core::UiState::Preparing {
-            self.timer.set_label("…");
+        self.clock
+            .add_css_class(if m.ui_state == UiState::Recording {
+                "recording"
+            } else if m.show_timer {
+                "paused"
+            } else {
+                "idle"
+            });
+        self.clock.set_tooltip_text(m.primary_reason.as_deref());
+        if m.ui_state == UiState::Preparing {
+            self.timer.set_label("--:--:--");
+        } else if !m.show_timer {
+            self.set_elapsed(Duration::ZERO);
         }
 
+        let hints = self.hints.borrow();
+        let with = |base: &str, k: Option<&String>| match k {
+            Some(k) => format!("{base} ({k})"),
+            None => base.to_owned(),
+        };
         match &m.pause {
             Some(p) => {
                 self.pause.set_visible(true);
@@ -288,10 +445,10 @@ impl RecordingToolbar {
                     (icons::PAUSE, "Jeda rekaman")
                 };
                 self.pause.set_icon_name(icon);
-                let tip = p
-                    .reason
-                    .as_deref()
-                    .map_or_else(|| label.to_owned(), |r| format!("{label}: {r}"));
+                let tip = p.reason.as_deref().map_or_else(
+                    || with(label, hints.1.as_ref()),
+                    |r| format!("{label}: {r}"),
+                );
                 self.pause.set_tooltip_text(Some(&tip));
                 self.pause
                     .update_property(&[gtk::accessible::Property::Label(label)]);
@@ -310,16 +467,42 @@ impl RecordingToolbar {
         } else {
             self.rec.remove_css_class("recco-stop");
         }
-        let tip = match &m.primary_reason {
-            Some(r) => format!("{a11y}: {r}"),
-            None => format!("{a11y} (Ctrl+R)"),
-        };
+        let tip = m
+            .primary_reason
+            .as_deref()
+            .map_or_else(|| with(a11y, hints.0.as_ref()), |r| format!("{a11y}: {r}"));
         self.rec.set_tooltip_text(Some(&tip));
         self.rec
             .update_property(&[gtk::accessible::Property::Label(a11y)]);
     }
 
-    /// Waktu rekaman berjalan.
+    /// Tombol pintasan yang berlaku (teks tampilan), untuk tooltip dan teknologi bantu. `None` = tanpa pintasan.
+    pub(crate) fn set_shortcut_hints(
+        &self,
+        record: Option<String>,
+        pause: Option<String>,
+        shot: Option<String>,
+    ) {
+        self.rec
+            .update_property(&[gtk::accessible::Property::KeyShortcuts(
+                record.as_deref().unwrap_or(""),
+            )]);
+        self.pause
+            .update_property(&[gtk::accessible::Property::KeyShortcuts(
+                pause.as_deref().unwrap_or(""),
+            )]);
+        self.shot
+            .update_property(&[gtk::accessible::Property::KeyShortcuts(
+                shot.as_deref().unwrap_or(""),
+            )]);
+        self.shot.set_tooltip_text(Some(&match &shot {
+            Some(k) => format!("Ambil screenshot ({k})"),
+            None => "Ambil screenshot".to_owned(),
+        }));
+        *self.hints.borrow_mut() = (record, pause);
+    }
+
+    /// Waktu rekaman berjalan (`JJ:MM:DD`, tanpa waktu jeda).
     pub(crate) fn set_elapsed(&self, d: Duration) {
         let t = format_elapsed(d);
         if self.timer.label() != t {
@@ -333,8 +516,13 @@ impl RecordingToolbar {
 
     /// Hitung mundur sebelum rekaman dimulai.
     pub(crate) fn set_countdown(&self, n: u32) {
-        self.timer.set_visible(true);
-        self.timer.set_label(&format!("Mulai dalam {n}"));
+        self.timer.set_label(&format!("Mulai {n}"));
+    }
+
+    /// Level audio nyata dari pipeline (dBFS puncak). `None` = tidak ada pesan baru untuk sumber itu.
+    pub(crate) fn set_levels(&self, system: Option<f64>, mic: Option<f64>) {
+        self.system.set_level(system);
+        self.mic.set_level(mic);
     }
 
     /// Perbarui indikator audio dari preferensi dan kapabilitas.
@@ -347,5 +535,22 @@ impl RecordingToolbar {
             AudioKind::Microphone,
             &audio_indicator(AudioKind::Microphone, s.mic, &caps.microphone),
         );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::float_cmp)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meter_maps_dbfs_to_fraction() {
+        assert!((meter_value(Some(0.0)) - 1.0).abs() < 1e-9);
+        assert!((meter_value(Some(-30.0)) - 0.5).abs() < 1e-9);
+        assert_eq!(meter_value(Some(-90.0)), 0.0);
+        assert_eq!(meter_value(Some(f64::NEG_INFINITY)), 0.0);
+        assert_eq!(meter_value(Some(f64::NAN)), 0.0);
+        assert_eq!(meter_value(None), 0.0);
+        assert_eq!(meter_value(Some(6.0)), 1.0);
     }
 }

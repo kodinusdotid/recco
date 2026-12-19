@@ -6,6 +6,7 @@ pub mod follow;
 pub mod image;
 pub mod naming;
 pub mod preview;
+pub mod shortcuts;
 pub mod state;
 
 pub use diagnostics::{DiagnosticsReport, Entry, Status};

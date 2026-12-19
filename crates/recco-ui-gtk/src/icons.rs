@@ -72,10 +72,22 @@ pub const NEXT: &str = "recco-chevron-right-symbolic";
 pub const MENU: &str = "recco-bars-symbolic";
 /// Tampilkan navigasi.
 pub const SIDEBAR: &str = "recco-table-columns-symbolic";
+/// Buka daftar pilihan.
+pub const EXPAND: &str = "recco-chevron-down-symbolic";
+/// Pilihan aktif.
+pub const CHECK: &str = "recco-check-symbolic";
+/// Mode Sekitar Tetikus.
+pub const MOUSE: &str = "recco-arrow-pointer-symbolic";
+/// Pintasan keyboard.
+pub const KEYBOARD: &str = "recco-keyboard-regular-symbolic";
 
 /// Semua ikon (untuk uji).
 #[cfg(test)]
-const ALL: [&str; 25] = [
+const ALL: [&str; 29] = [
+    EXPAND,
+    CHECK,
+    MOUSE,
+    KEYBOARD,
     HOME,
     GENERAL,
     VIDEO,

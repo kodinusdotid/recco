@@ -10,6 +10,7 @@
 mod backend;
 mod discovery;
 mod finalize;
+mod global_shortcuts;
 mod host_app;
 mod pipeline;
 mod portal;
@@ -89,6 +90,13 @@ impl MediaPlatform for LinuxMedia {
 
     fn screenshot(&self, dest: &Path) -> Result<(u32, u32), String> {
         async_io::block_on(screenshot(dest))
+    }
+    fn global_shortcuts(
+        &self,
+        shortcuts: Vec<recco_platform::media::GlobalShortcut>,
+        events: recco_platform::Sender<recco_platform::media::GlobalShortcutEvent>,
+    ) -> Result<Box<dyn recco_platform::media::GlobalShortcutSession>, String> {
+        global_shortcuts::start(shortcuts, events)
     }
 }
 

@@ -35,6 +35,148 @@ pub fn base_stem(prefix: &str, t: &LocalStamp) -> String {
     )
 }
 
+/// Pola nama berkas yang dapat dipilih pengguna.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilenamePreset {
+    /// `Recco_2026-12-19_17-30-00` (bawaan).
+    DateTime,
+    /// `Recco_2026-12-19`; rekaman kedua di hari yang sama menjadi `Recco_2026-12-19_2`.
+    Date,
+    /// `Recco_17-30-00`.
+    Time,
+    /// Pola buatan pengguna dengan token di [`TOKENS`].
+    Custom,
+}
+
+impl FilenamePreset {
+    /// Semua pola, urutan tampilan.
+    pub const ALL: [Self; 4] = [Self::DateTime, Self::Date, Self::Time, Self::Custom];
+
+    /// ID konfigurasi.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::DateTime => "datetime",
+            Self::Date => "date",
+            Self::Time => "time",
+            Self::Custom => "custom",
+        }
+    }
+
+    /// Dari ID konfigurasi; ID tidak dikenal = bawaan.
+    #[must_use]
+    pub fn from_id(id: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|p| p.id() == id)
+            .unwrap_or(Self::DateTime)
+    }
+
+    /// Pola token untuk pola bawaan (`Custom` memakai pola pengguna).
+    #[must_use]
+    pub fn template(self) -> Option<&'static str> {
+        match self {
+            Self::DateTime => Some("{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}"),
+            Self::Date => Some("{prefix}_{YYYY}-{MM}-{DD}"),
+            Self::Time => Some("{prefix}_{hh}-{mm}-{ss}"),
+            Self::Custom => None,
+        }
+    }
+}
+
+/// Token pola nama berkas dan artinya (waktu lokal saat rekaman dimulai).
+pub const TOKENS: [(&str, &str); 7] = [
+    ("{prefix}", "awalan nama"),
+    ("{YYYY}", "tahun"),
+    ("{MM}", "bulan"),
+    ("{DD}", "tanggal"),
+    ("{hh}", "jam"),
+    ("{mm}", "menit"),
+    ("{ss}", "detik"),
+];
+
+/// Panjang maksimum batang nama (byte), menyisakan ruang untuk sufiks, ekstensi, dan nama berkas kerja.
+const MAX_STEM_BYTES: usize = 180;
+
+/// Periksa pola buatan pengguna: tidak kosong, kurung kurawal berpasangan, dan hanya token yang dikenal.
+pub fn validate_template(template: &str) -> Result<(), String> {
+    if template.trim().is_empty() {
+        return Err("Pola nama tidak boleh kosong.".into());
+    }
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        if rest[..open].contains('}') {
+            return Err("Ada tanda } tanpa pasangan {.".into());
+        }
+        let after = &rest[open..];
+        let Some(close) = after.find('}') else {
+            return Err("Ada tanda { tanpa pasangan }.".into());
+        };
+        let token = &after[..=close];
+        if !TOKENS.iter().any(|(t, _)| *t == token) {
+            return Err(format!("{token} bukan token yang dikenal."));
+        }
+        rest = &after[close + 1..];
+    }
+    if rest.contains('}') {
+        return Err("Ada tanda } tanpa pasangan {.".into());
+    }
+    Ok(())
+}
+
+/// Isi token pola. Token tidak dikenal dibiarkan apa adanya (pola sudah divalidasi sebelum disimpan).
+#[must_use]
+pub fn render_template(template: &str, prefix: &str, t: &LocalStamp) -> String {
+    template
+        .replace("{prefix}", prefix)
+        .replace("{YYYY}", &format!("{:04}", t.year))
+        .replace("{MM}", &format!("{:02}", t.month))
+        .replace("{DD}", &format!("{:02}", t.day))
+        .replace("{hh}", &format!("{:02}", t.hour))
+        .replace("{mm}", &format!("{:02}", t.minute))
+        .replace("{ss}", &format!("{:02}", t.second))
+}
+
+/// Jadikan teks aman sebagai batang nama berkas di Linux maupun di media FAT/NTFS: karakter terlarang dan
+/// kontrol menjadi `-`, titik dan pemisah di awal/akhir dibuang (nama berawalan titik tersembunyi dan bentrok
+/// dengan nama berkas kerja), panjang dibatasi. Hasil kosong menjadi `Recco`.
+#[must_use]
+pub fn sanitize_stem(s: &str) -> String {
+    let mapped: String = s
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = mapped.trim_matches(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | '-'));
+    let mut out = String::new();
+    for c in trimmed.chars() {
+        if out.len() + c.len_utf8() > MAX_STEM_BYTES {
+            break;
+        }
+        out.push(c);
+    }
+    let out = out
+        .trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | '-'))
+        .to_owned();
+    if out.is_empty() { "Recco".into() } else { out }
+}
+
+/// Batang nama dari pengaturan pengguna. Pola khusus yang tidak sah jatuh ke pola bawaan (tidak pernah gagal).
+#[must_use]
+pub fn stem_for(preset: FilenamePreset, prefix: &str, custom: &str, t: &LocalStamp) -> String {
+    let template = match preset.template() {
+        Some(t) => t,
+        None if validate_template(custom).is_ok() => custom,
+        None => FilenamePreset::DateTime.template().unwrap_or_default(),
+    };
+    sanitize_stem(&render_template(template, prefix.trim(), t))
+}
+
 /// Path akhir unik di `dir`: berkas akhir maupun berkas kerjanya belum ada.
 pub fn unique_final_path(
     dir: &Path,
@@ -139,6 +281,88 @@ mod tests {
         assert_eq!(
             final_path_for_working(Path::new("/r/.recco-part.mkv")),
             None
+        );
+    }
+
+    #[test]
+    fn presets_render_expected_names() {
+        assert_eq!(
+            stem_for(FilenamePreset::DateTime, "Recco", "", &T),
+            "Recco_2026-01-09_07-05-03"
+        );
+        assert_eq!(
+            stem_for(FilenamePreset::Date, "Recco", "", &T),
+            "Recco_2026-01-09"
+        );
+        assert_eq!(
+            stem_for(FilenamePreset::Time, "Kelas", "", &T),
+            "Kelas_07-05-03"
+        );
+        assert_eq!(
+            stem_for(
+                FilenamePreset::Custom,
+                "Recco",
+                "{YYYY}{MM}{DD} rapat {prefix}",
+                &T
+            ),
+            "20260109 rapat Recco"
+        );
+        // Awalan kosong tidak meninggalkan garis bawah di depan.
+        assert_eq!(stem_for(FilenamePreset::Date, "  ", "", &T), "2026-01-09");
+        // Pola khusus tidak sah jatuh ke bawaan.
+        assert_eq!(
+            stem_for(FilenamePreset::Custom, "Recco", "{tahun}", &T),
+            "Recco_2026-01-09_07-05-03"
+        );
+        for p in FilenamePreset::ALL {
+            assert_eq!(FilenamePreset::from_id(p.id()), p);
+        }
+        assert_eq!(FilenamePreset::from_id("x"), FilenamePreset::DateTime);
+    }
+
+    #[test]
+    fn template_validation() {
+        assert!(validate_template("{prefix}_{YYYY}").is_ok());
+        assert!(validate_template("biasa").is_ok());
+        assert!(validate_template("").is_err());
+        assert!(validate_template("   ").is_err());
+        assert!(validate_template("{YYYY").unwrap_err().contains("{"));
+        assert!(validate_template("YYYY}").is_err());
+        assert!(validate_template("{a}}").is_err());
+        assert!(
+            validate_template("{tanggal}")
+                .unwrap_err()
+                .contains("{tanggal}")
+        );
+    }
+
+    #[test]
+    fn sanitizing_removes_unsafe_characters() {
+        assert_eq!(
+            sanitize_stem("a/b\\c:d*e?f\"g<h>i|j"),
+            "a-b-c-d-e-f-g-h-i-j"
+        );
+        assert_eq!(sanitize_stem("..rahasia"), "rahasia");
+        assert_eq!(sanitize_stem("x\ny\t"), "x-y");
+        assert_eq!(sanitize_stem("/"), "Recco");
+        assert_eq!(sanitize_stem(""), "Recco");
+        assert_eq!(sanitize_stem("Rapat  pagi"), "Rapat  pagi");
+        let long = "é".repeat(400);
+        let s = sanitize_stem(&long);
+        assert!(s.len() <= MAX_STEM_BYTES && s.chars().all(|c| c == 'é'));
+        // Hasil sanitasi tidak pernah dikenali sebagai berkas kerja.
+        let p = Path::new("/r").join(format!("{}.mkv", sanitize_stem(".x.recco-part")));
+        assert_eq!(final_path_for_working(&p), None);
+    }
+
+    #[test]
+    fn date_only_preset_never_overwrites_same_day_recordings() {
+        let dir = Path::new("/r");
+        let stem = stem_for(FilenamePreset::Date, "Recco", "", &T);
+        let taken: HashSet<PathBuf> = [PathBuf::from("/r/Recco_2026-01-09.mov")].into();
+        assert_eq!(
+            unique_final_path(dir, &stem, "mov", |p| taken.contains(p)),
+            PathBuf::from("/r/Recco_2026-01-09_2.mov")
         );
     }
 }

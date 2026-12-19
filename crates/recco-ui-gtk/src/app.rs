@@ -94,7 +94,7 @@ fn watch_signals() {
 }
 
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
-    style::install();
+    style::install(&init.settings.theme);
     crate::icons::register();
     // Ikon jendela (dipakai bila compositor tidak menemukan ikon dari berkas .desktop, dan oleh dialog GTK).
     gtk::Window::set_default_icon_name(crate::icons::APP);
@@ -127,9 +127,7 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     app.add_action_entries([quit, about, diagnostics]);
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
-    app.set_accels_for_action("win.toggle-record", &["<Primary>r"]);
-    app.set_accels_for_action("win.pause", &["<Primary>p"]);
-    app.set_accels_for_action("win.screenshot", &["<Primary><Shift>s"]);
+    // Pintasan rekam dipasang oleh jendela dari pengaturan pengguna (crate::shortcuts).
     for (i, s) in Section::ALL.iter().enumerate() {
         app.set_accels_for_action(
             &format!("win.navigate::{}", s.id()),

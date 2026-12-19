@@ -42,6 +42,22 @@ Variabel dapat diganti dari baris perintah: `CARGO`, `APP_NAME`, `PACKAGE`, `BUI
 Belum ada target paket (AppImage, Flatpak, deb): pengemasan dijadwalkan di Phase 4. Cross-compilation belum
 didukung; build hanya diuji untuk host x86_64 Linux.
 
+## Format keluaran
+
+Berkas kerja selama merekam selalu MKV (tahan crash), lalu di-remux tanpa transkode ke format pilihan saat STOP.
+Format hanya ditawarkan bila encoder dan muxer-nya ada di komputer itu (diperiksa saat start, di proses anak).
+
+| Format | Video | Audio | Muxer | Paket Ubuntu | Dua trek audio |
+|---|---|---|---|---|---|
+| MP4 | H.264, H.265 | AAC | `mp4mux` | `gstreamer1.0-plugins-good` + `-ugly` (x264) + `gstreamer1.0-libav` (AAC) | ya, diuji |
+| MOV | H.264, H.265 | AAC | `qtmux` | sama dengan MP4 | ya, diuji |
+| MKV | semua | semua | `matroskamux` | `gstreamer1.0-plugins-good` | ya, diuji |
+| WebM | VP8, VP9 | Opus, Vorbis | `webmmux` | `gstreamer1.0-plugins-good` + `-base` (Opus) | ya, diuji |
+
+Otomatis memilih MP4, lalu WebM, lalu MKV. Pilihan eksplisit yang tidak dapat dipenuhi tidak diganti diam-diam:
+REC dinonaktifkan dengan alasan dan paket yang perlu dipasang. Uji: `mp4_tests.rs` (MP4, MOV, keselarasan trek
+setelah jeda di keempat format, trek terpisah berjudul di keempat format, pemulihan MP4).
+
 ## Menjalankan
 
 `make run` membuka jendela Recco. Perekaman layar selalu meminta izin lewat dialog sistem GNOME setelah REC

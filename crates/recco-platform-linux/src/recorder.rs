@@ -63,6 +63,13 @@ impl Role {
             Self::Microphone => "mikrofon",
         }
     }
+    /// Judul trek di berkas saat audio dipisah.
+    fn track_title(self) -> &'static str {
+        match self {
+            Self::System => "Suara sistem",
+            Self::Microphone => "Mikrofon",
+        }
+    }
 }
 
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
@@ -419,28 +426,30 @@ pub(crate) fn build(
             .audio
             .as_ref()
             .ok_or("sumber audio aktif tanpa encoder audio")?;
-        let aconv = el("audioconvert", None)?;
-        // Setelah mixer: mixer tetap berjalan pada garis waktu asli; jeda dibuang di sini, sebelum encoder.
-        if let Some(pad) = aconv.static_pad("sink") {
-            install_pause_gate(&pad, Arc::clone(gate));
-        }
-        let aenc = make_audio_encoder(&a.id, req.audio_bitrate_kbps)?;
-        let amux_q = queue("amux_q", Duration::from_secs(3))?;
-        p.add_many([&aconv, &aenc, &amux_q])
-            .map_err(|e| e.to_string())?;
-        gst::Element::link_many([&aconv, &aenc, &amux_q])
-            .map_err(|e| format!("link audio: {e}"))?;
-        amux_q
-            .link(&mux)
-            .map_err(|e| format!("link mux audio: {e}"))?;
-
-        let mixer = if audio.len() > 1 {
-            let m = el("audiomixer", Some("amix"))?;
-            p.add(&m).map_err(|e| e.to_string())?;
-            m.link(&aconv).map_err(|e| e.to_string())?;
-            Some(m)
-        } else {
+        let separate = req.separate_audio && audio.len() > 1;
+        // Campuran: semua sumber -> audiomixer -> satu encoder. Terpisah: tiap sumber punya encoder dan trek
+        // sendiri, diberi judul trek agar dapat dikenali di pemutar dan editor.
+        let mixed_input = if separate {
             None
+        } else {
+            Some(audio_encode_branch(
+                &p,
+                &mux,
+                gate,
+                &a.id,
+                req.audio_bitrate_kbps,
+                None,
+                "",
+            )?)
+        };
+        let mixer = match &mixed_input {
+            Some(input) if audio.len() > 1 => {
+                let m = el("audiomixer", Some("amix"))?;
+                p.add(&m).map_err(|e| e.to_string())?;
+                m.link(input).map_err(|e| e.to_string())?;
+                Some(m)
+            }
+            _ => None,
         };
         for (role, src) in audio {
             let n = role.name();
@@ -464,11 +473,22 @@ pub(crate) fn build(
                 .map_err(|e| e.to_string())?;
             gst::Element::link_many([src, &q, &conv, &res, &caps, &level])
                 .map_err(|e| format!("link {}: {e}", role.label()))?;
-            match &mixer {
-                Some(m) => level.link(m),
-                None => level.link(&aconv),
-            }
-            .map_err(|e| format!("link {}: {e}", role.label()))?;
+            let target = match (&mixer, &mixed_input) {
+                (Some(m), _) => m.clone(),
+                (None, Some(input)) => input.clone(),
+                (None, None) => audio_encode_branch(
+                    &p,
+                    &mux,
+                    gate,
+                    &a.id,
+                    req.audio_bitrate_kbps,
+                    Some(role.track_title()),
+                    n,
+                )?,
+            };
+            level
+                .link(&target)
+                .map_err(|e| format!("link {}: {e}", role.label()))?;
         }
     }
 
@@ -476,6 +496,49 @@ pub(crate) fn build(
         pipeline: p,
         video_frames,
     })
+}
+
+/// Cabang encode audio: `audioconvert` (gerbang jeda) -> encoder -> [judul trek] -> antrean -> muxer. Mengembalikan
+/// elemen masukannya. Gerbang jeda dipasang di sini agar campuran maupun trek terpisah sama-sama membuang selang
+/// jeda dengan offset yang sama dengan video.
+fn audio_encode_branch(
+    p: &gst::Pipeline,
+    mux: &gst::Element,
+    gate: &Arc<Mutex<PauseGate>>,
+    encoder: &str,
+    bitrate_kbps: u32,
+    title: Option<&str>,
+    tag: &str,
+) -> Result<gst::Element, String> {
+    let suffix = if tag.is_empty() {
+        String::new()
+    } else {
+        format!("_{tag}")
+    };
+    let aconv = el("audioconvert", Some(&format!("aconv{suffix}")))?;
+    if let Some(pad) = aconv.static_pad("sink") {
+        install_pause_gate(&pad, Arc::clone(gate));
+    }
+    let aenc = make_audio_encoder(encoder, bitrate_kbps)?;
+    let amux_q = queue(&format!("amux_q{suffix}"), Duration::from_secs(3))?;
+    let mut chain = vec![aconv.clone(), aenc];
+    // Judul trek hanya pelengkap: tanpa `taginject` trek tetap terpisah, urutannya tetap (sistem, lalu mikrofon).
+    if let Some(t) = title {
+        match el("taginject", None) {
+            Ok(inject) => {
+                inject.set_property("tags", format!("title=\"{t}\""));
+                chain.push(inject);
+            }
+            Err(e) => tracing::warn!(error = %e, "judul trek audio tidak dapat ditulis"),
+        }
+    }
+    chain.push(amux_q.clone());
+    p.add_many(&chain).map_err(|e| e.to_string())?;
+    gst::Element::link_many(&chain).map_err(|e| format!("link audio: {e}"))?;
+    amux_q
+        .link(mux)
+        .map_err(|e| format!("link mux audio: {e}"))?;
+    Ok(aconv)
 }
 
 fn add_preview(

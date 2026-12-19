@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Paths, StoreError};
 
 /// Versi skema yang dipahami build ini.
-pub const CURRENT_SCHEMA: u32 = 2;
+pub const CURRENT_SCHEMA: u32 = 3;
 
 /// Konfigurasi (subset PRD §16.1 yang relevan sampai Slice 1; bagian lain ditambahkan oleh slice yang memakainya).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,6 +27,8 @@ pub struct Config {
     pub paths: PathsCfg,
     /// UI.
     pub ui: Ui,
+    /// Perekaman: mode, nama berkas, pintasan.
+    pub recording: Recording,
 }
 
 /// Pengaturan video.
@@ -41,7 +43,7 @@ pub struct Video {
     pub bitrate_kbps: u32,
     /// `native` atau batas tinggi keluaran dalam piksel (mis. `1080`, `720`).
     pub scale: String,
-    /// `auto` | `mp4` | `mkv` | `webm`. `auto` mengikuti urutan PRD §12.7.
+    /// `auto` | `mp4` | `mov` | `mkv` | `webm`. `auto` mengikuti urutan PRD §12.7.
     pub container: String,
     /// Tidak dipakai sejak skema 2 (codec ditentukan oleh encoder); dipertahankan agar berkas lama tetap sah.
     pub codec: String,
@@ -67,6 +69,8 @@ pub struct Audio {
     pub sample_rate: u32,
     /// Bitrate kbps.
     pub bitrate_kbps: u32,
+    /// Simpan audio sistem dan mikrofon sebagai dua trek terpisah (bukan satu trek campuran).
+    pub separate_tracks: bool,
 }
 
 /// Pengaturan screenshot.
@@ -101,6 +105,40 @@ pub struct Ui {
     pub countdown_s: u32,
     /// Mulai diminimalkan.
     pub start_minimized: bool,
+    /// `system` | `dark` | `light`.
+    pub theme: String,
+}
+
+/// Pengaturan perekaman (skema 3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Recording {
+    /// Mode terakhir: `screen` | `window` | `region`.
+    pub mode: String,
+    /// Pola nama berkas: `datetime` | `date` | `time` | `custom`.
+    pub filename_preset: String,
+    /// Awalan nama berkas.
+    pub filename_prefix: String,
+    /// Pola khusus (token `{prefix}`, `{YYYY}`, `{MM}`, `{DD}`, `{hh}`, `{mm}`, `{ss}`).
+    pub filename_template: String,
+    /// Pintasan keyboard aktif.
+    pub shortcuts_enabled: bool,
+    /// Minta pintasan berlaku di luar jendela Recco (portal GlobalShortcuts).
+    pub global_shortcuts: bool,
+    /// Pintasan per aksi (akselerator GTK; kosong = tanpa pintasan).
+    pub shortcuts: Shortcuts,
+}
+
+/// Tombol per aksi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shortcuts {
+    /// Mulai/hentikan.
+    pub toggle_record: String,
+    /// Jeda/lanjutkan.
+    pub pause: String,
+    /// Screenshot.
+    pub screenshot: String,
 }
 
 impl Default for Config {
@@ -112,6 +150,7 @@ impl Default for Config {
             screenshot: Screenshot::default(),
             paths: PathsCfg::default(),
             ui: Ui::default(),
+            recording: Recording::default(),
         }
     }
 }
@@ -138,6 +177,7 @@ impl Default for Audio {
             encoder: "auto".into(),
             sample_rate: 48_000,
             bitrate_kbps: 160,
+            separate_tracks: false,
         }
     }
 }
@@ -156,6 +196,29 @@ impl Default for Ui {
             notifications: true,
             countdown_s: 0,
             start_minimized: false,
+            theme: "system".into(),
+        }
+    }
+}
+impl Default for Recording {
+    fn default() -> Self {
+        Self {
+            mode: "screen".into(),
+            filename_preset: "datetime".into(),
+            filename_prefix: "Recco".into(),
+            filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
+            shortcuts_enabled: true,
+            global_shortcuts: false,
+            shortcuts: Shortcuts::default(),
+        }
+    }
+}
+impl Default for Shortcuts {
+    fn default() -> Self {
+        Self {
+            toggle_record: "F12".into(),
+            pause: "<Shift>F12".into(),
+            screenshot: "<Control><Shift>s".into(),
         }
     }
 }
@@ -176,7 +239,7 @@ impl Config {
         }
         if !matches!(
             self.video.container.as_str(),
-            "auto" | "mp4" | "mkv" | "webm"
+            "auto" | "mp4" | "mov" | "mkv" | "webm"
         ) {
             p.push(format!(
                 "video.container tidak dikenal: {}",
@@ -204,6 +267,29 @@ impl Config {
         }
         if self.ui.countdown_s > 60 {
             p.push(format!("ui.countdown_s > 60: {}", self.ui.countdown_s));
+        }
+        for (k, v, allowed) in [
+            ("ui.theme", &self.ui.theme, &["system", "dark", "light"][..]),
+            (
+                "recording.mode",
+                &self.recording.mode,
+                &["screen", "window", "region"][..],
+            ),
+            (
+                "recording.filename_preset",
+                &self.recording.filename_preset,
+                &["datetime", "date", "time", "custom"][..],
+            ),
+        ] {
+            if !allowed.contains(&v.as_str()) {
+                p.push(format!("{k} tidak dikenal: {v}"));
+            }
+        }
+        if self.recording.filename_prefix.chars().count() > 64 {
+            p.push("recording.filename_prefix lebih dari 64 karakter".into());
+        }
+        if self.recording.filename_template.chars().count() > 128 {
+            p.push("recording.filename_template lebih dari 128 karakter".into());
         }
         p
     }
@@ -262,6 +348,18 @@ fn migrate_step(from: u32, table: &mut toml::Table) {
                 && video.get("container").and_then(toml::Value::as_str) == Some("mp4")
             {
                 video.insert("container".into(), toml::Value::String("auto".into()));
+            }
+        }
+        // v2 -> v3: bagian [recording], audio.separate_tracks, ui.theme diisi default oleh serde. Recco v2 selalu
+        // memaksa tema gelap; pengguna lama tetap gelap agar tampilan tidak berubah tanpa diminta.
+        2 => {
+            let ui = table
+                .entry("ui")
+                .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+            if let toml::Value::Table(ui) = ui
+                && !ui.contains_key("theme")
+            {
+                ui.insert("theme".into(), toml::Value::String("dark".into()));
             }
         }
         _ => {}
@@ -442,7 +540,7 @@ mod tests {
     fn partial_file_fills_defaults() {
         let (_d, p) = setup();
         std::fs::create_dir_all(p.config_dir()).unwrap();
-        std::fs::write(p.config_file(), "schema_version = 2\n[video]\nfps = 24\n").unwrap();
+        std::fs::write(p.config_file(), "schema_version = 3\n[video]\nfps = 24\n").unwrap();
         let l = load_or_default(&p).unwrap();
         assert_eq!(l.outcome, LoadOutcome::Loaded);
         assert_eq!(l.config.video.fps, 24);
@@ -455,7 +553,7 @@ mod tests {
         std::fs::create_dir_all(p.config_dir()).unwrap();
         std::fs::write(
             p.config_file(),
-            "schema_version = 2\nmasa_depan = true\n[webcam]\nenabled = true\n",
+            "schema_version = 3\nmasa_depan = true\n[webcam]\nenabled = true\n",
         )
         .unwrap();
         assert_eq!(load_or_default(&p).unwrap().outcome, LoadOutcome::Loaded);
@@ -539,7 +637,7 @@ mod tests {
         assert_eq!(l.outcome, LoadOutcome::Migrated { from: 0 });
         assert_eq!(l.config.video.fps, 25);
         let text = std::fs::read_to_string(p.config_file()).unwrap();
-        assert!(text.contains("schema_version = 2"));
+        assert!(text.contains("schema_version = 3"));
     }
 
     #[test]
@@ -599,5 +697,37 @@ mod tests {
         std::fs::write(&blocker, "bukan direktori").unwrap();
         let p = Paths::with_roots(&blocker, &d.path().join("state"));
         assert!(save(&p, &Config::default()).is_err());
+    }
+
+    #[test]
+    fn v2_keeps_dark_theme_and_gets_recording_defaults() {
+        let (_d, p) = setup();
+        std::fs::create_dir_all(p.config_dir()).unwrap();
+        std::fs::write(
+            p.config_file(),
+            "schema_version = 2\n[video]\ncontainer = \"webm\"\n[audio]\nmic_enabled = false\n",
+        )
+        .unwrap();
+        let l = load_or_default(&p).unwrap();
+        assert_eq!(l.outcome, LoadOutcome::Migrated { from: 2 });
+        assert_eq!(l.config.ui.theme, "dark");
+        assert_eq!(l.config.video.container, "webm");
+        assert!(!l.config.audio.mic_enabled);
+        assert!(!l.config.audio.separate_tracks);
+        assert_eq!(l.config.recording, Recording::default());
+        // Berkas baru mengikuti tema sistem.
+        assert_eq!(Config::default().ui.theme, "system");
+    }
+
+    #[test]
+    fn recording_values_are_validated() {
+        let mut c = Config::default();
+        c.video.container = "mov".into();
+        assert!(c.problems().is_empty());
+        c.ui.theme = "ungu".into();
+        c.recording.mode = "mouse".into();
+        c.recording.filename_preset = "x".into();
+        c.recording.filename_prefix = "a".repeat(65);
+        assert_eq!(c.problems().len(), 4, "{:?}", c.problems());
     }
 }

@@ -32,8 +32,9 @@ const AUDIO_CANDIDATES: &[(&str, AudioCodec)] = &[
     ("vorbisenc", AudioCodec::Vorbis),
 ];
 
-const MUXERS: [(Container, &str); 3] = [
+const MUXERS: [(Container, &str); 4] = [
     (Container::Mp4, "mp4mux"),
+    (Container::Mov, "qtmux"),
     (Container::Mkv, "matroskamux"),
     (Container::WebM, "webmmux"),
 ];

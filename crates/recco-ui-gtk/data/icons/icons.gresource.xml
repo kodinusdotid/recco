@@ -27,6 +27,10 @@
     <file alias="scalable/actions/recco-bars-symbolic.svg">recco-bars-symbolic.svg</file>
     <file alias="scalable/actions/recco-table-columns-symbolic.svg">recco-table-columns-symbolic.svg</file>
     <file alias="scalable/actions/recco-file-video-regular-symbolic.svg">recco-file-video-regular-symbolic.svg</file>
+    <file alias="scalable/actions/recco-chevron-down-symbolic.svg">recco-chevron-down-symbolic.svg</file>
+    <file alias="scalable/actions/recco-arrow-pointer-symbolic.svg">recco-arrow-pointer-symbolic.svg</file>
+    <file alias="scalable/actions/recco-check-symbolic.svg">recco-check-symbolic.svg</file>
+    <file alias="scalable/actions/recco-keyboard-regular-symbolic.svg">recco-keyboard-regular-symbolic.svg</file>
     <file alias="scalable/apps/id.kodinus.recco.svg">../../../../data/linux/icons/hicolor/scalable/apps/id.kodinus.recco.svg</file>
   </gresource>
 </gresources>

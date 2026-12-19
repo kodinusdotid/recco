@@ -177,6 +177,12 @@ dilakukan pemilik. Langkah ada di laporan akhir sesi; hasil dicatat di sini.
 | M14 | Screenshot: dimensi di toast = dimensi area/jendela/layar yang dipilih | belum |
 | M15 | MP4 lewat portal nyata (Format video Otomatis atau MP4): berkas `.mp4` diputar dari Beranda, suara dan gambar sinkron, jeda/lanjut bekerja | belum |
 | M16 | Galat nyata (mis. pilih mikrofon lalu cabut sebelum REC): dialog menjelaskan apa yang terjadi dan langkahnya; "Detail teknis" berisi pesan asli | belum |
+| M17 | Format MOV lewat portal nyata: berkas `.mov` diputar dari Beranda | belum |
+| M18 | "Pisahkan audio sistem dan mikrofon" ON, musik + bicara: pemutar menampilkan dua trek "Suara sistem" dan "Mikrofon", keduanya sinkron dengan gambar; OFF: satu trek | belum |
+| M19 | Meter Sistem/Mikrofon di bilah rekam bergerak mengikuti suara nyata selama merekam, diam saat senyap | belum |
+| M20 | F12 mulai/hentikan, Shift+F12 jeda/lanjut, Ctrl+Shift+S screenshot saat jendela Recco aktif; ubah satu tombol, coba tombol bentrok (ditolak dengan alasan), matikan pintasan (tidak bereaksi) | belum |
+| M21 | "Juga saat Recco tidak aktif" ON: dialog GNOME muncul; setelah disetujui, F12 dari aplikasi lain memulai/menghentikan rekaman tepat sekali | belum |
+| M22 | Pola nama "Tanggal saja", dua rekaman: berkas kedua `_2`; format khusus dengan karakter `/` atau `:` tersimpan dengan `-` | belum |
 
 ### Rekaman yang ada di `~/Videos/Recco` (dibuat pemilik; skenario belum dikonfirmasi)
 
@@ -211,6 +217,24 @@ dialog galat dengan "Detail teknis" terbuka. Daftar rekaman terbaru memakai enam
 | Slice 1 system test setelah perubahan | 25/25; CPU idle 0,033%, RSS 131,1 MB | lulus |
 | RSS dengan 6 rekaman dan gambar mini termuat | 135 MB (< 150 MB) | lulus |
 
+## Desain oranye/navy, pintasan, nama berkas, MOV, trek audio (otomatis)
+
+| Pemeriksaan | Bukti | Hasil |
+|---|---|---|
+| Pola nama (4 pola, awalan kosong, sanitasi, batas panjang, validasi token, `_2` pada pola tanggal saja) | `recco-core` naming: 4 uji baru | lulus |
+| Normalisasi, tampilan, bentuk portal, dan bentrok pintasan; bawaan bebas bentrok | `recco-core` shortcuts: 4 uji | lulus |
+| Skema 3: migrasi v2 (tema tetap gelap, bidang baru bawaan), validasi nilai baru | `recco-store`: 2 uji baru | lulus |
+| MOV = QuickTime (bukan ISO), H.264 + AAC, dekode penuh | `mov_is_quicktime_with_h264_and_aac` | lulus |
+| Dua trek berjudul "Suara sistem"/"Mikrofon" di MP4, MOV, MKV, WebM; satu trek bila opsi mati | `separate_audio_tracks_are_kept_apart_and_labelled_in_every_format` | lulus |
+| Keselarasan audio/video setelah jeda di MP4, MOV, WebM, MKV | `audio_and_video_tracks_stay_aligned_across_pause_in_every_format` | lulus |
+| Permintaan portal pintasan hanya berubah bila pengaturan pintasan berubah | `global_request_changes_only_when_relevant_settings_change` | lulus |
+| Pemetaan dBFS ke meter | `meter_maps_dbfs_to_fraction` | lulus |
+| Tangkapan semua halaman gelap/terang, merekam/dijeda, daftar mode (Sekitar Tetikus nonaktif dengan alasan) | harness, `scratchpad/v2` | lulus |
+
+`window_resize_keeps_initial_size_and_letterboxes_without_stretch` gagal sekali (47 dari minimal 60 frame) saat
+seluruh rangkaian berjalan paralel dengan uji rekaman baru; lulus 3/3 saat dijalankan sendiri dan lulus pada
+pengulangan seluruh rangkaian. Dicatat sebagai uji yang peka beban CPU.
+
 ## Keterbatasan dan evaluasi
 
 - **Wilayah (REC-04):** lihat bagian C; diimplementasikan di atas rekaman monitor, belum diverifikasi pemilik.
@@ -219,7 +243,7 @@ dialog galat dengan "Detail teknis" terbuka. Daftar rekaman terbaru memakai enam
 - **H.264/AAC/MP4:** bergantung pada paket sistem (`gstreamer1.0-plugins-ugly`, `gstreamer1.0-libav`), tidak
   dibundel sesuai matriks lisensi. Diuji dengan `x264enc` + `avenc_aac`; `openh264enc`, `fdkaacenc`, `voaacenc` dan
   encoder H.264 perangkat keras belum diuji.
-- **Pintasan global (REC-12):** hanya di dalam jendela; portal GlobalShortcuts belum diintegrasikan.
+- **Pintasan global (REC-12):** portal GlobalShortcuts terintegrasi (opsi di Perekaman, mati secara bawaan) tetapi belum diverifikasi dengan dialog GNOME nyata (M21).
 - **Level audio:** hanya selama merekam; tidak ada pemantauan mikrofon saat diam (privasi).
 - **Webcam overlay:** dievaluasi, tidak diimplementasikan. `v4l2src` + `compositor` tersedia; overlay di pipeline
   rekaman menambah beban encode dan risiko sinkronisasi, jadi ditunda sampai perekaman layar terverifikasi pemilik.

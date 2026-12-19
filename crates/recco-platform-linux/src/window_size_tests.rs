@@ -134,6 +134,7 @@ fn record_with_resize(
         preview: false,
         region: None,
         countdown_s: 0,
+        separate_audio: false,
     };
     let (src, caps) = resizable_source(first.0, first.1);
     let gate = Arc::new(Mutex::new(PauseGate::default()));
@@ -251,6 +252,7 @@ fn crop_meta_from_source_is_honoured() {
         preview: false,
         region: None,
         countdown_s: 0,
+        separate_audio: false,
     };
     let src = gst::ElementFactory::make("appsrc")
         .name("vsrc")
@@ -344,6 +346,7 @@ fn region_selection_crops_to_selected_rectangle() {
             preview: false,
             region: None,
             countdown_s: 0,
+            separate_audio: false,
         }
     };
     let next = |rx: &recco_platform::Receiver<RecordingEvent>,

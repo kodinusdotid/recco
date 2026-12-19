@@ -5,7 +5,8 @@ pub mod logfile;
 pub mod paths;
 
 pub use config::{
-    CURRENT_SCHEMA, Config, LoadOutcome, Loaded, RecoveryReason, load_or_default, save,
+    CURRENT_SCHEMA, Config, LoadOutcome, Loaded, Recording, RecoveryReason, Shortcuts,
+    load_or_default, save,
 };
 pub use paths::Paths;
 

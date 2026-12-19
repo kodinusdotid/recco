@@ -1,41 +1,70 @@
-//! Identitas visual Recco: grafit gelap, aksen biru yang terkendali, merah khusus untuk status rekam.
+//! Identitas visual Recco: oranye sebagai aksen utama, navy untuk permukaan, merah khusus untuk status merekam.
 //!
 //! Hanya menimpa variabel warna libadwaita dan menambah beberapa kelas `recco-*`; widget tetap widget GTK/Adw standar,
-//! sehingga kontras fokus, high-contrast, dan pembaca layar tetap ditangani toolkit.
+//! sehingga fokus, high-contrast, dan pembaca layar tetap ditangani toolkit.
+//!
+//! Skala jarak: 4, 8, 12, 16, 24 px. Tinggi kontrol: 36 px (bilah rekam), 44 px (tombol utama di Beranda).
+//! Pasangan warna teks diperiksa dengan kalkulator kontras WCAG (semua >= 4.5:1):
+//! - gelap: teks redup #9aa6ba di kartu #1a2438 = 6.3, aksen #ff9f43 di kartu = 7.6, teks #1a1208 di oranye #f28c28 = 7.6;
+//! - terang: aksen #a84d00 di latar #f4f6fb = 5.2, putih di oranye #b85400 = 4.9, teks redup #5a6478 di putih = 6.0;
+//! - putih di merah STOP #d23f45 = 4.6; putih di oranye navigasi aktif #c05600 = 4.6;
+//! - hover navigasi: #ff9f43 di oranye lembut atas navy = 7.4, #a84d00 di #f6e3d2 = 4.5.
 
 use gtk::gdk;
 
-/// Struktur dan warna status; berlaku pada tema terang dan gelap.
+/// Struktur, warna status, dan palet terang.
 const BASE_CSS: &str = r#"
 :root {
-  --recco-rec: #d8434a;
-  --recco-rec-soft: rgb(216 67 74 / 0.14);
-  --recco-rec-soft-hover: rgb(216 67 74 / 0.22);
-  --recco-ok: #3f9d6b;
-  --recco-warn: #c98a1b;
-  --accent-bg-color: #2f6fde;
+  --recco-rec: #d23f45;
+  --recco-ok: #2f8a5b;
+  --recco-warn: #a86400;
+  --accent-bg-color: #b85400;
   --accent-fg-color: #ffffff;
-  --accent-color: #2a63c7;
+  --accent-color: #a84d00;
+  --window-bg-color: #f4f6fb;
+  --view-bg-color: #ffffff;
+  --headerbar-bg-color: #ffffff;
+  --sidebar-bg-color: #e9edf5;
+  --sidebar-backdrop-color: #e9edf5;
+  --card-bg-color: #ffffff;
+  --recco-nav-hover-bg: #f6e3d2;
+  --recco-nav-hover-fg: #a84d00;
 }
+.dim-label, .caption.dim-label { color: #5a6478; opacity: 1; }
 
-/* Toolbar rekam: satu baris kontrol tepat di bawah header bar. */
+/* Bilah rekam: satu baris kontrol di bawah header bar. */
 .recco-toolbar {
   padding: 8px 12px;
   border-bottom: 1px solid var(--headerbar-shade-color);
   background-color: var(--headerbar-bg-color);
 }
-.recco-toolbar separator.vertical { margin: 6px 2px; }
+.recco-toolbar separator.vertical { margin: 8px 4px; }
 
-.recco-mode-button { padding: 4px 8px; min-height: 32px; }
+/* Pemilih mode: nama mode yang dipilih dan panah. */
+menubutton.recco-mode > button {
+  padding: 4px 12px;
+  min-height: 36px;
+  border-radius: 8px;
+}
+.recco-mode-item { padding: 8px 12px; border-radius: 6px; }
+.recco-mode-item .recco-mode-check { color: var(--accent-color); }
 
+/* Sumber audio: ikon, nama, dan meter level nyata. */
 .recco-chip {
   padding: 4px 8px;
-  min-height: 32px;
+  min-height: 36px;
   border-radius: 8px;
 }
 .recco-chip .recco-chip-state { font-size: 0.82em; }
+levelbar.recco-meter { min-width: 64px; }
+levelbar.recco-meter trough { min-height: 6px; border-radius: 3px; padding: 0; }
+levelbar.recco-meter block { min-height: 6px; border-radius: 3px; }
+levelbar.recco-meter block.filled.low { background-color: var(--recco-ok); }
+levelbar.recco-meter block.filled.high { background-color: #e0a12a; }
+levelbar.recco-meter block.filled.full { background-color: var(--recco-rec); }
+levelbar.recco-meter block.empty { background-color: alpha(currentColor, 0.14); }
 
-/* Titik status kecil (indikator) */
+/* Titik status kecil */
 .recco-dot {
   min-width: 8px;
   min-height: 8px;
@@ -47,52 +76,85 @@ const BASE_CSS: &str = r#"
 .recco-dot.unavailable { background-color: var(--recco-warn); }
 .recco-dot.recording { background-color: var(--recco-rec); }
 
-/* Tombol utama: merah tonal saat siap, merah penuh saat merekam. */
+/* Waktu rekaman: angka lebar tetap; merah saat merekam, redup saat siap. */
+.recco-clock {
+  padding: 4px 12px;
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.06);
+}
+.recco-timer {
+  font-family: monospace;
+  font-size: 1.12em;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+.recco-clock.recording .recco-timer { color: var(--recco-rec); }
+.recco-clock.idle .recco-timer { opacity: 0.6; }
+
+/* Tombol bulat di bilah rekam (jeda, screenshot). */
+button.recco-round { min-width: 36px; min-height: 36px; padding: 0; border-radius: 999px; }
+
+/* Tombol utama: oranye saat siap, merah saat merekam. */
 button.recco-rec {
-  padding: 6px 18px;
+  padding: 4px 20px;
   min-height: 36px;
   border-radius: 999px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: var(--recco-rec);
-  background-color: var(--recco-rec-soft);
+  color: var(--accent-fg-color);
+  background-color: var(--accent-bg-color);
 }
-button.recco-rec:hover { background-color: var(--recco-rec-soft-hover); }
+button.recco-rec:hover { background-color: color-mix(in srgb, var(--accent-bg-color) 88%, white); }
+button.recco-rec:active { background-color: color-mix(in srgb, var(--accent-bg-color) 85%, black); }
 button.recco-rec:disabled {
   color: alpha(var(--window-fg-color), 0.45);
-  background-color: alpha(var(--window-fg-color), 0.06);
+  background-color: alpha(var(--window-fg-color), 0.08);
 }
 button.recco-rec.recco-stop {
   color: #ffffff;
   background-color: var(--recco-rec);
 }
 button.recco-rec.recco-stop:hover { background-color: color-mix(in srgb, var(--recco-rec) 88%, white); }
-button.recco-rec.recco-hero { padding: 10px 28px; min-height: 44px; font-size: 1.08em; }
+button.recco-rec.recco-hero { padding: 8px 28px; min-height: 44px; font-size: 1.08em; }
 
-.recco-timer {
-  font-family: monospace;
-  font-weight: 700;
-  font-feature-settings: "tnum";
+/* Navigasi samping: tanpa garis tepi. Aktif = oranye penuh, teks putih (#c05600, kontras 4.6:1; oranye yang lebih
+   terang gagal WCAG dengan teks putih). Hover = latar oranye lembut, teks oranye. */
+.recco-sidebar { padding: 8px; }
+.recco-sidebar row {
+  padding: 2px 12px;
+  margin-bottom: 2px;
+  border-radius: 8px;
+  border: none;
+  box-shadow: none;
+  outline-offset: -2px;
 }
-
-/* Navigasi samping */
-.recco-sidebar row { padding: 2px 0; }
-.recco-sidebar row image { opacity: 0.75; }
-.recco-sidebar row:selected {
-  background-color: alpha(var(--accent-bg-color), 0.18);
+.recco-sidebar row image { opacity: 0.8; }
+.recco-sidebar row:hover {
+  background-color: var(--recco-nav-hover-bg);
+  color: var(--recco-nav-hover-fg);
 }
-.recco-sidebar row:selected image { opacity: 1; color: var(--accent-color); }
+.recco-sidebar row:hover image { opacity: 1; color: var(--recco-nav-hover-fg); }
+.recco-sidebar row:selected,
+.recco-sidebar row:selected:hover {
+  background-color: #c05600;
+  color: #ffffff;
+}
+.recco-sidebar row:selected image { opacity: 1; color: #ffffff; }
 .recco-sidebar row:selected label { font-weight: 600; }
 .recco-sidebar-footer {
-  padding: 10px 14px;
+  padding: 8px 16px;
   border-top: 1px solid var(--sidebar-shade-color);
 }
 
 /* Halaman */
-.recco-page { padding: 24px 12px 36px 12px; }
+.recco-page { padding: 16px 12px 24px 12px; }
 .recco-page-title { font-size: 1.45em; font-weight: 700; }
-.recco-page-desc { margin-bottom: 6px; }
 .recco-value { font-feature-settings: "tnum"; }
+.recco-accel {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+}
 
 .recco-pill {
   padding: 2px 8px;
@@ -105,21 +167,21 @@ button.recco-rec.recco-hero { padding: 10px 28px; min-height: 44px; font-size: 1
 .recco-pill.ok { background-color: alpha(var(--recco-ok), 0.16); color: var(--recco-ok); }
 
 .recco-notice {
-  padding: 10px 14px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
   background-color: alpha(var(--accent-bg-color), 0.10);
 }
 .recco-notice image { color: var(--accent-color); }
 
 .recco-readiness {
-  padding: 18px;
+  padding: 16px;
   border-radius: 12px;
   background-color: var(--card-bg-color);
   box-shadow: 0 0 0 1px var(--card-shade-color);
 }
 .recco-readiness-title { font-size: 1.15em; font-weight: 700; }
 
-/* Gambar mini rekaman: sudut sama dengan kartu kecil; latar samar agar ikon pengganti punya bentuk yang sama. */
+/* Gambar mini rekaman */
 .recco-thumb {
   border-radius: 6px;
   background-color: alpha(currentColor, 0.08);
@@ -129,37 +191,39 @@ button.recco-rec.recco-hero { padding: 10px 28px; min-height: 44px; font-size: 1
 .recco-brand-name { font-size: 2em; font-weight: 800; letter-spacing: 0.02em; }
 "#;
 
-/// Palet grafit untuk mode gelap.
+/// Palet navy untuk mode gelap.
 const DARK_CSS: &str = r#"
 :root {
-  --window-bg-color: #1b1e23;
-  --window-fg-color: #eceef1;
-  --view-bg-color: #1f2228;
-  --view-fg-color: #eceef1;
-  --headerbar-bg-color: #202329;
-  --headerbar-fg-color: #eceef1;
-  --headerbar-backdrop-color: #1b1e23;
+  --window-bg-color: #121a2b;
+  --window-fg-color: #e9edf5;
+  --view-bg-color: #152036;
+  --view-fg-color: #e9edf5;
+  --headerbar-bg-color: #16213a;
+  --headerbar-fg-color: #e9edf5;
+  --headerbar-backdrop-color: #121a2b;
   --headerbar-shade-color: rgb(0 0 0 / 0.45);
-  --sidebar-bg-color: #16181c;
-  --sidebar-fg-color: #e3e6ea;
-  --sidebar-backdrop-color: #16181c;
+  --sidebar-bg-color: #0e1524;
+  --sidebar-fg-color: #e1e6ef;
+  --sidebar-backdrop-color: #0e1524;
   --sidebar-shade-color: rgb(0 0 0 / 0.40);
-  --card-bg-color: #252930;
-  --card-fg-color: #eceef1;
+  --card-bg-color: #1a2438;
+  --card-fg-color: #e9edf5;
   --card-shade-color: rgb(0 0 0 / 0.36);
-  --popover-bg-color: #262a31;
-  --dialog-bg-color: #22252b;
-  --accent-bg-color: #3277e8;
-  --accent-color: #7cabff;
-  --recco-rec: #e0565c;
-  --recco-ok: #5dbb88;
-  --recco-warn: #e2a640;
+  --popover-bg-color: #1c2840;
+  --dialog-bg-color: #18223a;
+  --accent-bg-color: #f28c28;
+  --accent-fg-color: #1a1208;
+  --accent-color: #ff9f43;
+  --recco-ok: #4fbf86;
+  --recco-warn: #f0b04a;
+  --recco-nav-hover-bg: rgb(242 140 40 / 0.14);
+  --recco-nav-hover-fg: #ff9f43;
 }
-.dim-label, .caption.dim-label { color: #9aa1ab; opacity: 1; }
+.dim-label, .caption.dim-label { color: #9aa6ba; opacity: 1; }
 "#;
 
-/// Pasang stylesheet ke display default. Dipanggil sekali saat `startup`.
-pub(crate) fn install() {
+/// Pasang stylesheet ke display default dan tema awal. Dipanggil sekali saat `startup`.
+pub(crate) fn install(theme: &str) {
     let Some(display) = gdk::Display::default() else {
         tracing::warn!("tidak ada display; gaya Recco tidak dipasang");
         return;
@@ -176,8 +240,7 @@ pub(crate) fn install() {
     dark.load_from_string(DARK_CSS);
 
     let manager = adw::StyleManager::default();
-    // Identitas Recco gelap; pilihan "terang" eksplisit dari sistem tetap dihormati (PRD §15.1).
-    manager.set_color_scheme(adw::ColorScheme::PreferDark);
+    apply_theme(theme);
     let apply = move |m: &adw::StyleManager| {
         if m.is_dark() {
             gtk::style_context_add_provider_for_display(
@@ -191,4 +254,13 @@ pub(crate) fn install() {
     };
     apply(&manager);
     manager.connect_dark_notify(apply);
+}
+
+/// Tema pilihan pengguna: `system` mengikuti GNOME (PRD §15.1), `dark`/`light` memaksa.
+pub(crate) fn apply_theme(theme: &str) {
+    adw::StyleManager::default().set_color_scheme(match theme {
+        "dark" => adw::ColorScheme::ForceDark,
+        "light" => adw::ColorScheme::ForceLight,
+        _ => adw::ColorScheme::Default,
+    });
 }

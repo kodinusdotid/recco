@@ -26,6 +26,17 @@ pub fn to_settings(c: &Config) -> Settings {
         countdown_s: c.ui.countdown_s,
         notifications: c.ui.notifications,
         start_minimized: c.ui.start_minimized,
+        separate_tracks: c.audio.separate_tracks,
+        theme: c.ui.theme.clone(),
+        mode: c.recording.mode.clone(),
+        filename_preset: c.recording.filename_preset.clone(),
+        filename_prefix: c.recording.filename_prefix.clone(),
+        filename_template: c.recording.filename_template.clone(),
+        shortcuts_enabled: c.recording.shortcuts_enabled,
+        global_shortcuts: c.recording.global_shortcuts,
+        shortcut_toggle_record: c.recording.shortcuts.toggle_record.clone(),
+        shortcut_pause: c.recording.shortcuts.pause.clone(),
+        shortcut_screenshot: c.recording.shortcuts.screenshot.clone(),
     }
 }
 
@@ -49,6 +60,25 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.ui.countdown_s = s.countdown_s;
     c.ui.notifications = s.notifications;
     c.ui.start_minimized = s.start_minimized;
+    c.audio.separate_tracks = s.separate_tracks;
+    c.ui.theme.clone_from(&s.theme);
+    c.recording.mode.clone_from(&s.mode);
+    c.recording.filename_preset.clone_from(&s.filename_preset);
+    c.recording.filename_prefix.clone_from(&s.filename_prefix);
+    c.recording
+        .filename_template
+        .clone_from(&s.filename_template);
+    c.recording.shortcuts_enabled = s.shortcuts_enabled;
+    c.recording.global_shortcuts = s.global_shortcuts;
+    c.recording
+        .shortcuts
+        .toggle_record
+        .clone_from(&s.shortcut_toggle_record);
+    c.recording.shortcuts.pause.clone_from(&s.shortcut_pause);
+    c.recording
+        .shortcuts
+        .screenshot
+        .clone_from(&s.shortcut_screenshot);
 }
 
 /// Penyimpan untuk UI: validasi, tulis atomik, dan baru memperbarui salinan di memori bila berhasil.
@@ -82,6 +112,13 @@ mod tests {
         c.video.fps = 60;
         c.audio.mic_device = "usb".into();
         c.ui.countdown_s = 3;
+        c.ui.theme = "light".into();
+        c.audio.separate_tracks = true;
+        c.recording.mode = "region".into();
+        c.recording.filename_preset = "custom".into();
+        c.recording.filename_template = "{prefix} {DD}".into();
+        c.recording.global_shortcuts = true;
+        c.recording.shortcuts.pause = "F9".into();
         let mut back = Config::default();
         back.screenshot.delay_s = 7;
         apply(&mut back, &to_settings(&c));

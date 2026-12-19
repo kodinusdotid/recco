@@ -7,6 +7,7 @@ mod model;
 mod pages;
 mod region;
 mod session;
+mod shortcuts;
 mod style;
 mod toolbar;
 mod window;

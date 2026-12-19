@@ -20,6 +20,7 @@ const MIN_REMUX_TIMEOUT: Duration = Duration::from_secs(30);
 fn muxer(c: Container) -> &'static str {
     match c {
         Container::Mp4 => "mp4mux",
+        Container::Mov => "qtmux",
         Container::Mkv => "matroskamux",
         Container::WebM => "webmmux",
     }

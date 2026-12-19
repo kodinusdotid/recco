@@ -13,6 +13,8 @@ use crate::model::{Drag, Rect, apply_drag, drag_cursor, fit_contain, hit_test};
 
 /// Toleransi tepi dalam piksel layar.
 const EDGE_TOL: f64 = 10.0;
+/// Oranye Recco (#f28c28) untuk garis wilayah, tidak mengikuti warna aksen sistem.
+const ORANGE: (f64, f64, f64) = (0.949, 0.549, 0.157);
 
 /// Wilayah terpilih `(x, y, lebar, tinggi)`, atau `None` = batal.
 type Region = Option<(u32, u32, u32, u32)>;
@@ -152,10 +154,9 @@ pub(crate) fn select(
     // Gambar: redupkan di luar wilayah, garis tepi dan pegangan sudut.
     {
         let st = Rc::clone(&st);
-        area.set_draw_func(move |a, cr, w, h| {
+        area.set_draw_func(move |_, cr, w, h| {
             let (w, h) = (f64::from(w), f64::from(h));
             let (s, ox, oy) = st.fit(w, h);
-            let accent = adw::StyleManager::default().accent_color_rgba();
             cr.set_source_rgba(0.0, 0.0, 0.0, 0.45);
             let Some(r) = st.sel.get() else {
                 cr.rectangle(0.0, 0.0, w, h);
@@ -167,20 +168,34 @@ pub(crate) fn select(
             cr.rectangle(0.0, 0.0, w, h);
             cr.rectangle(x, y, rw, rh);
             let _ = cr.fill();
-            cr.set_source_rgba(
-                f64::from(accent.red()),
-                f64::from(accent.green()),
-                f64::from(accent.blue()),
-                1.0,
-            );
+            cr.set_fill_rule(gtk::cairo::FillRule::Winding);
+            // Garis putih tipis di bawah garis oranye agar tepi tetap terlihat di atas isi layar yang oranye.
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.9);
+            cr.set_line_width(4.0);
+            cr.rectangle(x, y, rw, rh);
+            let _ = cr.stroke();
+            cr.set_source_rgb(ORANGE.0, ORANGE.1, ORANGE.2);
             cr.set_line_width(2.0);
             cr.rectangle(x, y, rw, rh);
             let _ = cr.stroke();
-            for (hx, hy) in [(x, y), (x + rw, y), (x, y + rh), (x + rw, y + rh)] {
+            let (mx, my) = (x + rw / 2.0, y + rh / 2.0);
+            for (hx, hy) in [
+                (x, y),
+                (mx, y),
+                (x + rw, y),
+                (x, my),
+                (x + rw, my),
+                (x, y + rh),
+                (mx, y + rh),
+                (x + rw, y + rh),
+            ] {
                 cr.rectangle(hx - 5.0, hy - 5.0, 10.0, 10.0);
-                let _ = cr.fill();
+                cr.set_source_rgb(1.0, 1.0, 1.0);
+                let _ = cr.fill_preserve();
+                cr.set_source_rgb(ORANGE.0, ORANGE.1, ORANGE.2);
+                cr.set_line_width(2.0);
+                let _ = cr.stroke();
             }
-            let _ = a;
         });
     }
 

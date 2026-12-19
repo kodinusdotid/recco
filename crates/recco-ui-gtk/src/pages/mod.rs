@@ -6,6 +6,7 @@
 mod about;
 mod general;
 mod home;
+mod keys;
 mod media;
 mod output;
 
@@ -365,27 +366,71 @@ fn live_capability_row(
 
 /// Folder keluaran efektif: nilai konfigurasi, atau `~/Videos/Recco` (direktori XDG Videos) bila kosong.
 pub(crate) fn effective_output_dir(s: &Settings) -> PathBuf {
-    if !s.output_dir.is_empty() {
-        return PathBuf::from(&s.output_dir);
-    }
-    glib::user_special_dir(glib::UserDirectory::Videos)
-        .unwrap_or_else(|| glib::home_dir().join("Videos"))
-        .join("Recco")
+    Folder::Videos.effective(s)
 }
 
-fn output_dir_text(s: &Settings) -> String {
-    let p = effective_output_dir(s).display().to_string();
-    if s.output_dir.is_empty() {
-        format!("{p} (bawaan)")
-    } else {
-        p
+/// Folder yang dapat dipilih pengguna.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Folder {
+    /// Rekaman video.
+    Videos,
+    /// Screenshot.
+    Screenshots,
+}
+
+impl Folder {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Videos => "Folder rekaman",
+            Self::Screenshots => "Folder screenshot",
+        }
+    }
+    fn get(self, s: &Settings) -> &str {
+        match self {
+            Self::Videos => &s.output_dir,
+            Self::Screenshots => &s.screenshots_dir,
+        }
+    }
+    fn set(self, s: &mut Settings, v: String) {
+        match self {
+            Self::Videos => s.output_dir = v,
+            Self::Screenshots => s.screenshots_dir = v,
+        }
+    }
+    /// Nilai konfigurasi, atau `~/Videos/Recco` / `~/Pictures/Recco` (direktori XDG) bila kosong.
+    pub(crate) fn effective(self, s: &Settings) -> PathBuf {
+        let v = self.get(s);
+        if !v.is_empty() {
+            return PathBuf::from(v);
+        }
+        let (dir, fallback) = match self {
+            Self::Videos => (glib::UserDirectory::Videos, "Videos"),
+            Self::Screenshots => (glib::UserDirectory::Pictures, "Pictures"),
+        };
+        glib::user_special_dir(dir)
+            .unwrap_or_else(|| glib::home_dir().join(fallback))
+            .join("Recco")
+    }
+    fn text(self, s: &Settings) -> String {
+        let p = self.effective(s).display().to_string();
+        if self.get(s).is_empty() {
+            format!("{p} (bawaan)")
+        } else {
+            p
+        }
     }
 }
 
-/// Baris folder keluaran. `editable`: tampilkan tombol Pilih dan Kembalikan.
+/// Baris folder rekaman (dengan Ganti, Buka, Kembalikan).
 fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
+    folder_row(ctx, Folder::Videos, editable)
+}
+
+/// Baris folder: lokasi sekarang, tombol Ganti, Buka di Berkas, dan Kembalikan ke bawaan.
+fn folder_row(ctx: &Rc<Ctx>, folder: Folder, editable: bool) -> adw::ActionRow {
+    let title = folder.title();
     let row = adw::ActionRow::builder()
-        .title("Folder rekaman")
+        .title(title)
         .use_markup(false)
         .css_classes(["property"])
         .build();
@@ -395,10 +440,10 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         let choose = gtk::Button::builder()
             .label("Ganti…")
             .valign(gtk::Align::Center)
-            .tooltip_text("Pilih folder lain untuk menyimpan rekaman")
+            .tooltip_text(format!("Pilih lokasi lain untuk {}", title.to_lowercase()))
             .build();
         let c = Rc::clone(ctx);
-        choose.connect_clicked(move |_| choose_folder(&c));
+        choose.connect_clicked(move |_| choose_folder(&c, folder));
         row.add_suffix(&choose);
     }
     let open = gtk::Button::builder()
@@ -407,10 +452,13 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         .css_classes(["flat"])
         .tooltip_text("Buka folder di Berkas")
         .build();
-    open.update_property(&[gtk::accessible::Property::Label("Buka folder rekaman")]);
+    open.update_property(&[gtk::accessible::Property::Label(&format!(
+        "Buka {}",
+        title.to_lowercase()
+    ))]);
     {
         let c = Rc::clone(ctx);
-        open.connect_clicked(move |_| open_folder(&c));
+        open.connect_clicked(move |_| open_folder(&c, folder));
     }
     row.add_suffix(&open);
 
@@ -421,15 +469,16 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
         .tooltip_text("Kembalikan ke folder bawaan")
         .visible(false)
         .build();
-    reset.update_property(&[gtk::accessible::Property::Label(
-        "Kembalikan folder rekaman ke folder bawaan",
-    )]);
+    reset.update_property(&[gtk::accessible::Property::Label(&format!(
+        "Kembalikan {} ke folder bawaan",
+        title.to_lowercase()
+    ))]);
     if editable {
         let c = Rc::clone(ctx);
         reset.connect_clicked(move |_| {
             let mut s = c.settings();
-            s.output_dir.clear();
-            c.save_settings(s, "Folder rekaman dikembalikan ke folder bawaan.");
+            folder.set(&mut s, String::new());
+            c.save_settings(s, "Folder dikembalikan ke folder bawaan.");
         });
         row.add_suffix(&reset);
     }
@@ -437,8 +486,8 @@ fn output_folder_row(ctx: &Rc<Ctx>, editable: bool) -> adw::ActionRow {
     {
         let row = row.clone();
         ctx.on_settings(move |s| {
-            row.set_subtitle(&output_dir_text(s));
-            reset.set_visible(editable && !s.output_dir.is_empty());
+            row.set_subtitle(&folder.text(s));
+            reset.set_visible(editable && !folder.get(s).is_empty());
         });
     }
     row
@@ -451,15 +500,15 @@ fn is_dismissed(e: &glib::Error) -> bool {
 }
 
 /// Dialog pemilihan folder (asinkron), validasi dapat ditulisi, lalu simpan.
-fn choose_folder(ctx: &Rc<Ctx>) {
+fn choose_folder(ctx: &Rc<Ctx>, which: Folder) {
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
         let dialog = gtk::FileDialog::builder()
-            .title("Pilih folder rekaman")
+            .title(format!("Pilih {}", which.title().to_lowercase()))
             .accept_label("Pilih")
             .modal(true)
             .build();
-        let current = effective_output_dir(&ctx.settings());
+        let current = which.effective(&ctx.settings());
         dialog.set_initial_folder(Some(&gio::File::for_path(&current)));
         let folder = match dialog.select_folder_future(Some(&ctx.window)).await {
             Ok(f) => f,
@@ -498,19 +547,19 @@ fn choose_folder(ctx: &Rc<Ctx>) {
             }
         }
         let mut s = ctx.settings();
-        if s.output_dir == path_str {
+        if which.get(&s) == path_str {
             return;
         }
-        s.output_dir = path_str.to_owned();
-        ctx.save_settings(s, "Folder rekaman disimpan.");
+        which.set(&mut s, path_str.to_owned());
+        ctx.save_settings(s, "Folder disimpan.");
     });
 }
 
-/// Buka folder keluaran di pengelola berkas (asinkron).
-fn open_folder(ctx: &Rc<Ctx>) {
+/// Buka folder di pengelola berkas (asinkron).
+fn open_folder(ctx: &Rc<Ctx>, which: Folder) {
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
-        let file = gio::File::for_path(effective_output_dir(&ctx.settings()));
+        let file = gio::File::for_path(which.effective(&ctx.settings()));
         match file
             .query_info_future(
                 "standard::type",
@@ -527,7 +576,7 @@ fn open_folder(ctx: &Rc<Ctx>) {
                 return;
             }
             Err(_) => {
-                ctx.toast("Folder rekaman belum ada. Folder dibuat saat rekaman pertama disimpan.");
+                ctx.toast("Folder ini belum ada. Recco membuatnya saat berkas pertama disimpan.");
                 return;
             }
         }

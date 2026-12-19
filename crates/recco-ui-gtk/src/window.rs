@@ -8,9 +8,12 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
+use recco_core::shortcuts::ShortcutAction;
 use recco_core::{DiagnosticsReport, RecordingState};
 use recco_platform::VideoFrame;
-use recco_platform::media::{MediaInventory, RecordingControl, Selection, SourceKind};
+use recco_platform::media::{
+    GlobalShortcutSession, MediaInventory, RecordingControl, Selection, SourceKind,
+};
 
 use crate::app::{APP_ID, UiInit};
 use crate::icons;
@@ -19,6 +22,7 @@ use crate::model::{
 };
 use crate::pages;
 use crate::session::{self, LibraryState};
+use crate::shortcuts::{self, GlobalState};
 use crate::toolbar::RecordingToolbar;
 
 thread_local! {
@@ -84,6 +88,12 @@ pub(crate) struct Ctx {
     pub(crate) library_changed: Signal<LibraryState>,
     /// Tutup jendela setelah rekaman selesai difinalisasi.
     pub(crate) close_when_idle: Cell<bool>,
+    /// Sesi pintasan di luar jendela (portal); drop = dilepas.
+    pub(crate) global_session: RefCell<Option<Box<dyn GlobalShortcutSession>>>,
+    /// Permintaan terakhir ke portal (untuk mendeteksi perubahan yang relevan).
+    pub(crate) global_key: RefCell<Option<shortcuts::GlobalRequest>>,
+    pub(crate) global_state: RefCell<GlobalState>,
+    pub(crate) global_changed: Signal<GlobalState>,
 }
 
 impl Ctx {
@@ -332,7 +342,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         caps: RefCell::new(caps),
         selection: RefCell::new(selection),
         session: RefCell::default(),
-        mode: Cell::new(SourceKind::Monitor),
+        mode: Cell::new(init.settings.source_kind()),
         elapsed: Signal::default(),
         countdown: Signal::default(),
         levels: Signal::default(),
@@ -340,6 +350,10 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         library: RefCell::default(),
         library_changed: Signal::default(),
         close_when_idle: Cell::new(false),
+        global_session: RefCell::default(),
+        global_key: RefCell::default(),
+        global_state: RefCell::default(),
+        global_changed: Signal::default(),
     });
 
     // Toolbar rekam.
@@ -347,7 +361,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     {
         let t = Rc::clone(&toolbar);
         let c = Rc::clone(&ctx);
-        ctx.on_state(move |m| t.apply(m, &c.caps()));
+        ctx.on_state(move |m| t.apply(m, &c.caps(), c.mode.get()));
     }
     {
         let t = Rc::clone(&toolbar);
@@ -361,6 +375,11 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     {
         let t = Rc::clone(&toolbar);
         ctx.countdown.connect(move |n| t.set_countdown(*n));
+    }
+    {
+        let t = Rc::clone(&toolbar);
+        ctx.levels
+            .connect(move |l| t.set_levels(l.system, l.microphone));
     }
 
     // Halaman dan navigasi.
@@ -404,6 +423,31 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
 
     install_actions(&ctx, &nav);
     session::install(&ctx);
+
+    // Tema dan pintasan mengikuti pengaturan; pintasan juga mengikuti status portal.
+    {
+        let c = Rc::downgrade(&ctx);
+        let t = Rc::clone(&toolbar);
+        let theme = RefCell::new(String::new());
+        ctx.on_settings(move |s| {
+            let Some(c) = c.upgrade() else { return };
+            if *theme.borrow() != s.theme {
+                crate::style::apply_theme(&s.theme);
+                theme.borrow_mut().clone_from(&s.theme);
+            }
+            shortcuts::sync_global(&c, s);
+            apply_hints(&t, &shortcuts::apply_window_accels(&c, s));
+        });
+    }
+    {
+        let c = Rc::downgrade(&ctx);
+        let t = Rc::clone(&toolbar);
+        ctx.global_changed.connect(move |_| {
+            if let Some(c) = c.upgrade() {
+                apply_hints(&t, &shortcuts::apply_window_accels(&c, &c.settings()));
+            }
+        });
+    }
 
     // Header bar.
     // Pada layar sangat kecil (breakpoint) navigasi menjadi panel overlay; tombol ini hanya tampil saat itu.
@@ -464,6 +508,19 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     session::scan_library(&ctx);
 }
 
+fn apply_hints(t: &RecordingToolbar, keys: &[(ShortcutAction, Option<String>)]) {
+    let get = |a: ShortcutAction| {
+        keys.iter()
+            .find(|(x, _)| *x == a)
+            .and_then(|(_, k)| k.clone())
+    };
+    t.set_shortcut_hints(
+        get(ShortcutAction::ToggleRecord),
+        get(ShortcutAction::Pause),
+        get(ShortcutAction::Screenshot),
+    );
+}
+
 /// Aksi jendela: `win.navigate(s)`, `win.toggle-record`, `win.pause`. Status aktifnya mengikuti model toolbar.
 fn install_actions(ctx: &Rc<Ctx>, nav: &gtk::ListBox) {
     let navigate = gio::SimpleAction::new("navigate", Some(glib::VariantTy::STRING));
@@ -512,37 +569,25 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox) {
         .vexpand(true)
         .build();
 
-    let dot = gtk::Box::builder()
-        .css_classes(["recco-dot"])
-        .valign(gtk::Align::Center)
-        .build();
-    let state = gtk::Label::builder().xalign(0.0).hexpand(true).build();
-    let version = gtk::Label::builder()
-        .label(format!("v{}", ctx.init.version))
-        .css_classes(["dim-label", "caption"])
-        .build();
+    // Status rekam sudah tampil di bilah rekam; kaki navigasi hanya memuat nama dan versi.
     let footer = gtk::Box::builder()
         .spacing(8)
         .css_classes(["recco-sidebar-footer"])
         .build();
-    footer.append(&dot);
-    footer.append(&state);
-    footer.append(&version);
-    {
-        let footer = footer.clone();
-        ctx.on_state(move |m| {
-            state.set_label(m.status_label);
-            for c in ["ok", "unavailable", "recording"] {
-                dot.remove_css_class(c);
-            }
-            dot.add_css_class(match m.primary {
-                crate::model::PrimaryAction::Stop => "recording",
-                crate::model::PrimaryAction::Record if m.primary_enabled => "ok",
-                crate::model::PrimaryAction::Record => "unavailable",
-            });
-            footer.set_tooltip_text(m.primary_reason.as_deref());
-        });
-    }
+    footer.append(
+        &gtk::Label::builder()
+            .label("Recco")
+            .xalign(0.0)
+            .hexpand(true)
+            .css_classes(["dim-label", "caption"])
+            .build(),
+    );
+    footer.append(
+        &gtk::Label::builder()
+            .label(format!("v{}", ctx.init.version))
+            .css_classes(["dim-label", "caption"])
+            .build(),
+    );
 
     let pane = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -574,9 +619,6 @@ fn add_breakpoints(
     for bp in [&narrow, &compact] {
         bp.add_setter(split, "collapsed", Some(&t));
         bp.add_setter(split, "show-sidebar", Some(&f));
-        for w in toolbar.mode_label_widgets() {
-            bp.add_setter(&w, "visible", Some(&f));
-        }
     }
     for w in toolbar.compact_hidden_widgets() {
         compact.add_setter(&w, "visible", Some(&f));
