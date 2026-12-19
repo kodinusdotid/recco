@@ -149,7 +149,7 @@ Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni
 
 **Sistem desain** (`style.rs`). Oranye = aksen utama (tombol REC, pilihan aktif, sakelar), navy = permukaan mode gelap, merah hanya untuk status merekam (STOP, waktu berjalan). Skala jarak 4/8/12/16/24 px, tinggi kontrol 36 px di bilah rekam dan 44 px untuk tombol utama Beranda. Pasangan teks diperiksa kontrasnya (WCAG AA, semua >= 4,5:1; daftar di komentar modul). Navigasi samping tanpa garis tepi: item aktif berlatar oranye #c05600 dengan teks putih (oranye yang lebih terang gagal kontras dengan teks putih), hover berlatar oranye lembut dengan teks oranye. Tema: `ui.theme` = `system` (bawaan berkas baru, PRD §15.1) / `dark` / `light`; konfigurasi v2 dimigrasi ke `dark` agar tampilan pengguna lama tidak berubah.
 
-**Bilah rekam** (`toolbar.rs`). Kiri ke kanan: pemilih area rekaman (`gtk::MenuButton` + popover; Layar bawaan, Wilayah, Jendela, dan Sekitar Tetikus yang nonaktif dengan alasan sampai ADR-0003 diterima), sumber audio sistem dan mikrofon, waktu `JJ:MM:DD` dengan status, jeda/lanjutkan (hanya selama sesi), screenshot, REC/STOP. Mode disimpan di `recording.mode`; mengganti mode tidak menyentuh pengaturan lain. Waktu = running time pipeline dikurangi total jeda (`RecordingControl::elapsed`), bukan jam dinding; membeku saat jeda dan kembali 00:00:00 hanya saat sesi baru. Kaki navigasi tidak lagi menampilkan status (hanya nama dan versi). Folder rekaman hanya diatur di Keluaran.
+**Bilah rekam** (`toolbar.rs`). Kiri ke kanan: pemilih area rekaman (`gtk::MenuButton` + popover; Layar bawaan, Wilayah, Jendela, Sekitar Tetikus; mode yang tidak tersedia nonaktif dengan alasannya, lihat §4.7), sumber audio sistem dan mikrofon, waktu `JJ:MM:DD` dengan status, jeda/lanjutkan (hanya selama sesi), screenshot, REC/STOP. Mode disimpan di `recording.mode`; mengganti mode tidak menyentuh pengaturan lain. Waktu = running time pipeline dikurangi total jeda (`RecordingControl::elapsed`), bukan jam dinding; membeku saat jeda dan kembali 00:00:00 hanya saat sesi baru. Kaki navigasi tidak lagi menampilkan status (hanya nama dan versi). Folder rekaman hanya diatur di Keluaran.
 
 **Meter level.** Selama sesi, tiap sumber audio aktif menampilkan `gtk::LevelBar` dari pesan elemen `level` (puncak dBFS, 10 kali per detik, rentang -60..0 dB, peluruhan 0,08 per pembaruan). Sumber mati atau tidak tersedia menampilkan status teks, bukan meter nol. Tidak ada meter saat diam: membuka mikrofon tanpa merekam akan menyalakan indikator privasi GNOME. Tanpa pesan level tidak ada animasi (tidak ada timer di UI untuk meter).
 
@@ -162,6 +162,21 @@ Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni
 **Trek audio terpisah.** `RecordingRequest::separate_audio` (`audio.separate_tracks`): bila audio sistem dan mikrofon keduanya aktif, tiap sumber punya cabang encode sendiri (`audioconvert` dengan gerbang jeda ! encoder ! `taginject title=...` ! antrean ! muxer) sehingga berkas berisi dua trek berjudul "Suara sistem" dan "Mikrofon"; bila mati, perilaku lama (`audiomixer`, satu trek). Bila `taginject` tidak ada, trek tetap terpisah tanpa judul. Diuji di keempat kontainer (MP4, MOV, MKV, WebM): jumlah trek, judul, dan dekode penuh. Berkas audio terpisah (di luar kontainer video) tidak diimplementasikan.
 
 **Konfigurasi skema 3.** Baru: `[recording]` (`mode`, `filename_preset`, `filename_prefix`, `filename_template`, `shortcuts_enabled`, `global_shortcuts`, `[recording.shortcuts]`), `audio.separate_tracks`, `ui.theme`; `video.container` menerima `mov`.
+
+### 4.7 Sekitar Tetikus (ADR-0003 §8)
+
+`SourceKind::FollowMouse` memakai jalur portal yang sama (monitor, `CursorMode::METADATA`) tetapi video dibaca
+oleh `recco-platform-linux/src/follow_capture.rs` (crate `pipewire`, thread `recco-follow`) alih-alih
+`pipewiresrc`, karena `pipewiresrc` membuang buffer yang hanya membawa posisi kursor. Pembaca menahan buffer mutter
+tanpa menyalinnya, menghitung area dengan `recco-core::follow::Follower` pada setiap tick 1/fps, menyalin hanya
+area itu (`follow_frame.rs`), mencampur bitmap kursor (`cursor_meta.rs`) bila "Tampilkan kursor" aktif, lalu
+mendorongnya ke `appsrc` "vsrc". Pipeline sesudahnya tidak berubah (berkas kerja MKV, encoder, audio, jeda,
+finalisasi, pemulihan). Ukuran keluaran = ukuran area yang dipilih; monitor lebih kecil diberi pinggiran hitam.
+`RecordingControl::area_snapshot` mengembalikan frame keluaran terakhir untuk screenshot selama rekaman.
+Kemampuan (`MediaInventory::follow_mouse`) dibaca proses probe dari `AvailableCursorModes`; di UI,
+`Capabilities::follow_mouse` mengatur item dropdown dan `Capabilities::screen` tetap mewakili rekam layar biasa
+sehingga mode lain tetap dapat dipilih. `unsafe` hanya di `follow_capture.rs`. Konfigurasi: `[recording]`
+`mode = "mouse"`, `follow_preset`, `follow_width`, `follow_height` (skema tetap 3, bidang baru berdefault).
 
 ## 5. Pengujian dan definisi selesai
 

@@ -165,6 +165,7 @@ fn mode_icon(mode: SourceKind) -> &'static str {
         SourceKind::Monitor => icons::SCREEN,
         SourceKind::Window => icons::WINDOW,
         SourceKind::Region => icons::REGION,
+        SourceKind::FollowMouse => icons::MOUSE,
     }
 }
 
@@ -440,5 +441,8 @@ fn mode_hint(mode: SourceKind) -> &'static str {
         SourceKind::Monitor => "Layarnya dipilih di dialog sistem saat rekaman dimulai.",
         SourceKind::Window => "Jendelanya dipilih di dialog sistem saat rekaman dimulai.",
         SourceKind::Region => "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya.",
+        SourceKind::FollowMouse => {
+            "Pilih layar di dialog sistem. Area rekaman bergerak mengikuti tetikus di layar itu."
+        }
     }
 }

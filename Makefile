@@ -49,8 +49,9 @@ test: ## Uji otomatis (tanpa layar, mikrofon, atau portal)
 test-verbose: ## Uji otomatis dengan keluaran lengkap
 	$(ENV) $(CARGO) test --workspace $(CARGO_FLAGS) -- --nocapture --test-threads=1
 
-test-pipewire: ## Uji audio di PipeWire nyata (membuat sink virtual sementara, tanpa mikrofon)
+test-pipewire: ## Uji di PipeWire nyata: audio (sink virtual sementara) dan Sekitar Tetikus (node video uji); tanpa layar/mikrofon
 	$(ENV) $(CARGO) test -p recco-platform-linux audio_independence $(CARGO_FLAGS) -- --ignored --test-threads=1
+	$(ENV) $(CARGO) test -p recco-platform-linux follow_tests $(CARGO_FLAGS) -- --ignored --test-threads=1
 
 ##@ Build
 build: ## Build pengembangan (BUILD_PROFILE=dev)
@@ -86,7 +87,7 @@ deps: ## Tampilkan dependensi sistem dan alat yang dibutuhkan
 	@echo
 	@echo "Build (Ubuntu 26.10):"
 	@echo "  sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev \\"
-	@echo "    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev"
+	@echo "    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libpipewire-0.3-dev libclang-dev"
 	@echo "  Tanpa sudo: make sysroot, lalu target make lain memakainya otomatis."
 	@echo
 	@echo "Runtime (perekaman):"

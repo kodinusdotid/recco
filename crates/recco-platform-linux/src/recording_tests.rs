@@ -59,6 +59,7 @@ fn request(dir: &Path, c: &str, audio: bool, preview: bool) -> Option<RecordingR
         region: None,
         countdown_s: 0,
         separate_audio: false,
+        follow_size: (1280, 720),
     })
 }
 

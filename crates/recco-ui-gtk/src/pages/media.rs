@@ -9,8 +9,9 @@ use adw::prelude::*;
 use super::{choice_row, group, live_capability_row, notice_label, switch_row};
 use crate::icons;
 use crate::model::{
-    Capability, Choice, Settings, audio_bitrate_choices, audio_encoder_choices, container_choices,
-    device_choices, fps_choices, scale_choices, video_encoder_choices, video_quality_choices,
+    Capability, Choice, Settings, audio_bitrate_choices, audio_encoder_choices, check_follow_side,
+    container_choices, device_choices, follow_size_choices, fps_choices, scale_choices,
+    video_encoder_choices, video_quality_choices,
 };
 use crate::window::Ctx;
 
@@ -120,14 +121,14 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let area = group(
         "Area rekaman",
         Some(
-            "Pilih Layar, Jendela, atau Wilayah di bilah atas. Layar atau jendelanya dipilih di dialog sistem setiap kali merekam.",
+            "Pilih Layar, Jendela, Wilayah, atau Sekitar Tetikus di bilah atas. Layar atau jendelanya dipilih di dialog sistem setiap kali merekam.",
         ),
     );
     area.add(&live_capability_row(
         ctx,
         "Layar penuh dan jendela",
         "Dapat dipakai.",
-        |c| c.caps().recording.clone(),
+        |c| c.caps().screen.clone(),
     ));
     area.add(&live_capability_row(
         ctx,
@@ -139,12 +140,70 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         ctx,
         "Tampilkan kursor",
         "Penunjuk tetikus terlihat di rekaman.",
-        |c| c.caps().recording.clone(),
+        |c| c.caps().screen.clone(),
         |s| s.cursor,
         |s, v| s.cursor = v,
     ));
 
-    vec![result.upcast(), format_notice(ctx), area.upcast()]
+    vec![
+        result.upcast(),
+        format_notice(ctx),
+        area.upcast(),
+        follow_group(ctx).upcast(),
+    ]
+}
+
+/// Pengaturan Sekitar Tetikus: status, ukuran area (preset atau khusus).
+fn follow_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
+    let g = group(
+        "Sekitar Tetikus",
+        Some(
+            "Ukuran area menjadi ukuran video. Area bergeser saat tetikus mendekati tepinya dan tidak pernah \
+             keluar dari layar yang dipilih.",
+        ),
+    );
+    g.add(&live_capability_row(
+        ctx,
+        "Mengikuti tetikus",
+        "Dapat dipakai di sistem ini.",
+        |c| c.caps().follow_mouse.clone(),
+    ));
+    g.add(&choice_row(
+        ctx,
+        "Ukuran area",
+        Some("Bila layar lebih kecil, seluruh layar direkam dengan pinggiran hitam."),
+        |_, _| Ok(follow_size_choices()),
+        |s| s.follow_preset.clone(),
+        |s, v| v.clone_into(&mut s.follow_preset),
+    ));
+    for (title, get, set) in [
+        (
+            "Lebar (piksel)",
+            (|s: &Settings| s.follow_width.to_string()) as fn(&Settings) -> String,
+            (|s: &mut Settings, v: u32| s.follow_width = v) as fn(&mut Settings, u32),
+        ),
+        (
+            "Tinggi (piksel)",
+            |s: &Settings| s.follow_height.to_string(),
+            |s: &mut Settings, v: u32| s.follow_height = v,
+        ),
+    ] {
+        let row = super::output::text_row(
+            ctx,
+            title,
+            get,
+            |t| check_follow_side(t).map(|_| ()),
+            move |s, t| {
+                if let Ok(v) = check_follow_side(t) {
+                    set(s, v);
+                }
+            },
+        );
+        let r = row.clone();
+        ctx.on_settings(move |s| r.set_visible(s.follow_preset == "custom"));
+        g.add(&row);
+    }
+    g
 }
 
 fn level_bar() -> gtk::LevelBar {

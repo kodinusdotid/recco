@@ -51,6 +51,7 @@ pub(crate) fn encode(inv: &MediaInventory) -> String {
     let mut out = format!("runtime\t{}\n", clean(&inv.runtime));
     out += &result_line("screen", &inv.screen_capture);
     out += &result_line("audio_capture", &inv.audio_capture);
+    out += &result_line("follow_mouse", &inv.follow_mouse);
     for e in &inv.video_encoders {
         out += &format!(
             "venc\t{}\t{}\t{}\n",
@@ -91,6 +92,7 @@ pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
             ["runtime", v] => (*v).clone_into(&mut inv.runtime),
             ["screen", ..] => inv.screen_capture = res(&f),
             ["audio_capture", ..] => inv.audio_capture = res(&f),
+            ["follow_mouse", ..] => inv.follow_mouse = res(&f),
             ["venc", id, codec, hw] => {
                 if let Some(codec) = VIDEO.into_iter().find(|c| c.label() == *codec) {
                     inv.video_encoders.push(VideoEncoder {
@@ -411,6 +413,7 @@ mod tests {
             runtime: "GStreamer 1.28.7".into(),
             screen_capture: Ok(()),
             audio_capture: Err("pulsesrc\ttidak ada".into()),
+            follow_mouse: Ok(()),
             video_encoders: vec![VideoEncoder {
                 id: "vah264enc".into(),
                 codec: VideoCodec::H264,
@@ -431,6 +434,7 @@ mod tests {
         let back = decode(&encode(&inv)).unwrap();
         assert_eq!(back.runtime, inv.runtime);
         assert_eq!(back.screen_capture, Ok(()));
+        assert_eq!(back.follow_mouse, Ok(()));
         assert_eq!(back.audio_capture, Err("pulsesrc tidak ada".into()));
         assert_eq!(back.video_encoders, inv.video_encoders);
         assert_eq!(back.audio_encoders, inv.audio_encoders);

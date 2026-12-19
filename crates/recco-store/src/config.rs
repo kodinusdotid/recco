@@ -113,8 +113,14 @@ pub struct Ui {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Recording {
-    /// Mode terakhir: `screen` | `window` | `region`.
+    /// Mode terakhir: `screen` | `window` | `region` | `mouse` (Sekitar Tetikus).
     pub mode: String,
+    /// Ukuran area Sekitar Tetikus: `640x360` | `854x480` | `1280x720` | `1920x1080` | `custom`.
+    pub follow_preset: String,
+    /// Lebar area khusus (piksel, 64..4096; dibulatkan genap saat dipakai).
+    pub follow_width: u32,
+    /// Tinggi area khusus.
+    pub follow_height: u32,
     /// Pola nama berkas: `datetime` | `date` | `time` | `custom`.
     pub filename_preset: String,
     /// Awalan nama berkas.
@@ -204,6 +210,9 @@ impl Default for Recording {
     fn default() -> Self {
         Self {
             mode: "screen".into(),
+            follow_preset: "1280x720".into(),
+            follow_width: 1280,
+            follow_height: 720,
             filename_preset: "datetime".into(),
             filename_prefix: "Recco".into(),
             filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
@@ -273,7 +282,12 @@ impl Config {
             (
                 "recording.mode",
                 &self.recording.mode,
-                &["screen", "window", "region"][..],
+                &["screen", "window", "region", "mouse"][..],
+            ),
+            (
+                "recording.follow_preset",
+                &self.recording.follow_preset,
+                &["640x360", "854x480", "1280x720", "1920x1080", "custom"][..],
             ),
             (
                 "recording.filename_preset",
@@ -283,6 +297,14 @@ impl Config {
         ] {
             if !allowed.contains(&v.as_str()) {
                 p.push(format!("{k} tidak dikenal: {v}"));
+            }
+        }
+        for (k, v) in [
+            ("recording.follow_width", self.recording.follow_width),
+            ("recording.follow_height", self.recording.follow_height),
+        ] {
+            if !(64..=4096).contains(&v) {
+                p.push(format!("{k} di luar 64..4096: {v}"));
             }
         }
         if self.recording.filename_prefix.chars().count() > 64 {
@@ -724,10 +746,14 @@ mod tests {
         let mut c = Config::default();
         c.video.container = "mov".into();
         assert!(c.problems().is_empty());
-        c.ui.theme = "ungu".into();
         c.recording.mode = "mouse".into();
+        assert!(c.problems().is_empty(), "Sekitar Tetikus sah");
+        c.ui.theme = "ungu".into();
+        c.recording.mode = "ikuti".into();
         c.recording.filename_preset = "x".into();
         c.recording.filename_prefix = "a".repeat(65);
-        assert_eq!(c.problems().len(), 4, "{:?}", c.problems());
+        c.recording.follow_preset = "800x600".into();
+        c.recording.follow_width = 32;
+        assert_eq!(c.problems().len(), 6, "{:?}", c.problems());
     }
 }

@@ -29,6 +29,9 @@ gst-video = { package = "gstreamer-video", version = "0.25" }
 gst-pbutils = { package = "gstreamer-pbutils", version = "0.25" }
 ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts", "screencast", "screenshot"] }
 async-io = "2"
+# Konsumen PipeWire sendiri untuk mode Sekitar Tetikus (posisi dan gambar kursor; ADR-0003). Build butuh
+# libpipewire-0.3-dev dan libclang (bindgen).
+pipewire = "0.10"
 futures-lite = "2"
 
 [workspace.lints.rust]

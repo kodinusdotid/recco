@@ -14,7 +14,7 @@ use crate::model::{
 };
 
 /// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
-const MODES: [(&str, &str, &str, &str); 3] = [
+const MODES: [(&str, &str, &str, &str); 4] = [
     (
         "screen",
         icons::SCREEN,
@@ -28,11 +28,13 @@ const MODES: [(&str, &str, &str, &str); 3] = [
         "Area persegi yang Anda tandai",
     ),
     ("window", icons::WINDOW, "Jendela", "Satu jendela aplikasi"),
+    (
+        "mouse",
+        icons::MOUSE,
+        "Sekitar Tetikus",
+        "Area tetap yang mengikuti tetikus",
+    ),
 ];
-
-/// Alasan Sekitar Tetikus belum dapat dipilih (lihat ADR-0003).
-const MOUSE_UNAVAILABLE: &str =
-    "Belum tersedia. Recco belum dapat membaca posisi tetikus dengan andal di GNOME.";
 
 /// Batas bawah meter (dBFS); di bawahnya dianggap senyap.
 const METER_FLOOR_DB: f64 = -60.0;
@@ -232,9 +234,6 @@ impl RecordingToolbar {
             list.append(&b);
             mode_items.push((id, b, check, sub));
         }
-        let (mouse, _, _) = mode_item(icons::MOUSE, "Sekitar Tetikus", MOUSE_UNAVAILABLE);
-        mouse.set_sensitive(false);
-        list.append(&mouse);
 
         let mode_icon = gtk::Image::from_icon_name(icons::SCREEN);
         let mode_name = gtk::Label::builder()
@@ -368,15 +367,32 @@ impl RecordingToolbar {
             SourceKind::Monitor => "screen",
             SourceKind::Window => "window",
             SourceKind::Region => "region",
+            SourceKind::FollowMouse => "mouse",
         };
         for (id, b, check, sub) in &self.mode_items {
-            let reason = (*id == "region").then(|| caps.region.reason()).flatten();
+            let reason = match *id {
+                "region" => caps.region.reason(),
+                "mouse" => caps.follow_mouse.reason(),
+                _ => None,
+            };
+            // Tombol dengan aksi selalu dibuat aktif lagi oleh GTK selama aksinya aktif, jadi aksinya dilepas selama
+            // mode ini tidak tersedia; set_sensitive saja tidak bertahan.
+            if reason.is_some() {
+                b.set_action_name(None);
+            } else if b.action_name().is_none() {
+                b.set_action_name(Some("win.capture-mode"));
+                b.set_action_target_value(Some(&id.to_variant()));
+            }
             b.set_sensitive(reason.is_none());
-            let default_sub = MODES
+            let (title, default_sub) = MODES
                 .iter()
                 .find(|(i, ..)| i == id)
-                .map_or("", |(.., s)| *s);
-            sub.set_label(reason.unwrap_or(default_sub));
+                .map_or(("", ""), |(_, _, t, s)| (*t, *s));
+            let sub_text = reason.unwrap_or(default_sub);
+            sub.set_label(sub_text);
+            b.update_property(&[gtk::accessible::Property::Label(&format!(
+                "{title}: {sub_text}"
+            ))]);
             check.set_opacity(if *id == current { 1.0 } else { 0.0 });
             if *id == current
                 && let Some((_, icon, title, _)) = MODES.iter().find(|(i, ..)| i == id)

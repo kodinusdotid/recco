@@ -268,6 +268,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
         region: None,
         countdown_s: s.countdown_s,
         separate_audio: s.separate_tracks,
+        follow_size: s.follow_size(),
     })
 }
 
@@ -521,12 +522,22 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
     let stem = ctx.settings().file_stem(&now_stamp());
     let dest = naming::unique_final_path(&dir, &stem, "png", Path::exists);
     let media = Arc::clone(&ctx.init.media);
+    // Saat merekam Sekitar Tetikus, screenshot = area yang sedang direkam (ukuran sama dengan video).
+    let area = ctx
+        .session
+        .borrow()
+        .as_ref()
+        .and_then(|s| s.area_snapshot());
     let ctx = Rc::clone(ctx);
     let action = action.clone();
     action.set_enabled(false);
     glib::spawn_future_local(async move {
         let d = dest.clone();
-        let res = gio::spawn_blocking(move || media.screenshot(&d)).await;
+        let res = gio::spawn_blocking(move || match area {
+            Some(save) => save(&d),
+            None => media.screenshot(&d),
+        })
+        .await;
         action.set_enabled(true);
         match res {
             Ok(Ok((w, h))) => ctx.toast_with(

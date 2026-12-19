@@ -29,6 +29,9 @@ pub fn to_settings(c: &Config) -> Settings {
         separate_tracks: c.audio.separate_tracks,
         theme: c.ui.theme.clone(),
         mode: c.recording.mode.clone(),
+        follow_preset: c.recording.follow_preset.clone(),
+        follow_width: c.recording.follow_width,
+        follow_height: c.recording.follow_height,
         filename_preset: c.recording.filename_preset.clone(),
         filename_prefix: c.recording.filename_prefix.clone(),
         filename_template: c.recording.filename_template.clone(),
@@ -63,6 +66,9 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.audio.separate_tracks = s.separate_tracks;
     c.ui.theme.clone_from(&s.theme);
     c.recording.mode.clone_from(&s.mode);
+    c.recording.follow_preset.clone_from(&s.follow_preset);
+    c.recording.follow_width = s.follow_width;
+    c.recording.follow_height = s.follow_height;
     c.recording.filename_preset.clone_from(&s.filename_preset);
     c.recording.filename_prefix.clone_from(&s.filename_prefix);
     c.recording
@@ -115,6 +121,8 @@ mod tests {
         c.ui.theme = "light".into();
         c.audio.separate_tracks = true;
         c.recording.mode = "region".into();
+        c.recording.follow_preset = "custom".into();
+        c.recording.follow_width = 900;
         c.recording.filename_preset = "custom".into();
         c.recording.filename_template = "{prefix} {DD}".into();
         c.recording.global_shortcuts = true;

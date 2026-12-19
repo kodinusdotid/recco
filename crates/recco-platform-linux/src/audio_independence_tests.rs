@@ -112,6 +112,7 @@ fn request(dir: &Path, sink: Option<&str>) -> RecordingRequest {
         region: None,
         countdown_s: 0,
         separate_audio: false,
+        follow_size: (1280, 720),
     }
 }
 

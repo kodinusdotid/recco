@@ -202,6 +202,8 @@ pub struct MediaInventory {
     pub screen_capture: Result<(), String>,
     /// Capture audio: `Err` = alasan.
     pub audio_capture: Result<(), String>,
+    /// Mode Sekitar Tetikus: portal menawarkan posisi kursor (`cursor_mode` Metadata). `Err` = alasan.
+    pub follow_mouse: Result<(), String>,
     /// Encoder video yang lolos uji encode singkat.
     pub video_encoders: Vec<VideoEncoder>,
     /// Encoder audio yang lolos uji encode singkat.
@@ -223,6 +225,7 @@ impl Default for MediaInventory {
             runtime: String::new(),
             screen_capture: Err("Kemampuan media belum diperiksa.".into()),
             audio_capture: Err("Kemampuan media belum diperiksa.".into()),
+            follow_mouse: Err("Kemampuan media belum diperiksa.".into()),
             video_encoders: Vec::new(),
             audio_encoders: Vec::new(),
             containers: Vec::new(),
@@ -447,6 +450,9 @@ pub enum SourceKind {
     /// Wilayah persegi dari satu monitor: monitor dipilih di portal, wilayah dipilih pengguna pada tangkapan beku
     /// monitor itu, lalu di-crop di pipeline (portal GNOME tidak menyediakan pemilihan wilayah).
     Region,
+    /// Area berukuran tetap yang mengikuti kursor di satu monitor ("Sekitar Tetikus"). Butuh posisi kursor dari
+    /// portal (`cursor_mode` Metadata); lihat `MediaInventory::follow_mouse` dan ADR-0003.
+    FollowMouse,
 }
 
 /// Permintaan rekaman lengkap.
@@ -483,6 +489,8 @@ pub struct RecordingRequest {
     pub countdown_s: u32,
     /// Audio sistem dan mikrofon sebagai dua trek berlabel (bukan satu trek campuran). Berlaku bila keduanya aktif.
     pub separate_audio: bool,
+    /// Ukuran keluaran (lebar, tinggi; genap) untuk `SourceKind::FollowMouse`. Diabaikan sumber lain.
+    pub follow_size: (u32, u32),
 }
 
 /// Hasil rekaman yang selesai.
@@ -552,7 +560,16 @@ pub trait RecordingControl {
     /// Jawaban untuk `RecordingEvent::SelectRegion`: `(x, y, lebar, tinggi)` dalam piksel frame, atau `None` =
     /// batal.
     fn set_region(&self, region: Option<(u32, u32, u32, u32)>);
+    /// Screenshot dari area yang sedang direkam, bila mode rekamnya menentukan area sendiri (Sekitar Tetikus):
+    /// fungsi yang menyimpan frame terakhir sebagai PNG ke tujuan dan mengembalikan dimensinya. Dapat dijalankan di
+    /// thread lain. `None` = pakai screenshot sistem.
+    fn area_snapshot(&self) -> Option<Snapshot> {
+        None
+    }
 }
+
+/// Lihat [`RecordingControl::area_snapshot`].
+pub type Snapshot = Box<dyn FnOnce(&std::path::Path) -> Result<(u32, u32), String> + Send>;
 
 /// Metadata berkas media.
 #[derive(Debug, Clone, PartialEq, Eq)]

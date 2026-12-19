@@ -7,4 +7,7 @@ if [ -d "$_S" ]; then
   export C_INCLUDE_PATH="$_S/usr/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
   export XDG_DATA_DIRS="$_S/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 fi
-unset _R _S
+# libclang lokal untuk bindgen (crate pipewire); di sistem biasa cukup paket libclang-dev.
+_C=$(ls -d "${RECCO_SYSROOT:-$_R/.dev-sysroot}"/clang/usr/lib/llvm-*/lib/clang/*/include 2>/dev/null | head -1)
+[ -n "$_C" ] && export BINDGEN_EXTRA_CLANG_ARGS="-I$_C${BINDGEN_EXTRA_CLANG_ARGS:+ $BINDGEN_EXTRA_CLANG_ARGS}"
+unset _R _S _C

@@ -2,9 +2,10 @@
 
 use ashpd::desktop::PersistMode;
 use ashpd::desktop::Session;
+pub(crate) use ashpd::desktop::screencast::CursorMode;
 pub(crate) use ashpd::desktop::screencast::SourceType;
 use ashpd::desktop::screencast::{
-    CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, StartCastOptions,
+    OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, StartCastOptions,
 };
 use recco_platform::CaptureError;
 use std::os::fd::OwnedFd;
@@ -22,6 +23,28 @@ pub(crate) fn map_error(e: ashpd::Error) -> CaptureError {
         ashpd::Error::Response(ResponseError::Cancelled)
         | ashpd::Error::Portal(ashpd::PortalError::Cancelled(_)) => CaptureError::Cancelled,
         other => CaptureError::Portal(other.to_string()),
+    }
+}
+
+/// Apakah portal ScreenCast dapat mengirim posisi kursor (`cursor_mode` Metadata, bit 4 `AvailableCursorModes`).
+/// Hanya membaca properti portal: tidak membuka dialog dan tidak menangkap apa pun.
+pub(crate) async fn cursor_metadata_supported() -> Result<(), String> {
+    let proxy = Screencast::new().await.map_err(|e| {
+        tracing::info!(error = %e, "portal ScreenCast tidak tersedia");
+        "Sistem tidak menyediakan layanan berbagi layar, jadi posisi tetikus tidak dapat dibaca."
+            .to_owned()
+    })?;
+    let modes = proxy.available_cursor_modes().await.map_err(|e| {
+        tracing::info!(error = %e, "AvailableCursorModes tidak terbaca");
+        "Sistem tidak memberi tahu cara membagikan posisi tetikus.".to_owned()
+    })?;
+    tracing::info!(?modes, "mode kursor portal");
+    if modes.contains(CursorMode::METADATA) {
+        Ok(())
+    } else {
+        Err("Layanan berbagi layar di sistem ini tidak mengirim posisi tetikus, jadi area tidak dapat \
+             mengikutinya. Pakai Wilayah atau Layar."
+            .to_owned())
     }
 }
 
@@ -45,24 +68,28 @@ pub(crate) async fn choose(
     choose_sources(
         proxy,
         session,
-        cursor,
+        cursor_mode(cursor),
         SourceType::MONITOR | SourceType::WINDOW,
     )
     .await
+}
+
+/// Kursor digambar ke frame atau disembunyikan (mode biasa).
+pub(crate) fn cursor_mode(cursor: bool) -> CursorMode {
+    if cursor {
+        CursorMode::EMBEDDED
+    } else {
+        CursorMode::HIDDEN
+    }
 }
 
 /// Seperti `choose`, dengan jenis sumber yang ditawarkan di dialog dibatasi.
 pub(crate) async fn choose_sources(
     proxy: &Screencast,
     session: &Session<Screencast>,
-    cursor: bool,
+    cursor_mode: CursorMode,
     sources: SourceType,
 ) -> Result<Chosen, CaptureError> {
-    let cursor_mode = if cursor {
-        CursorMode::EMBEDDED
-    } else {
-        CursorMode::HIDDEN
-    };
     let opts = SelectSourcesOptions::default()
         .set_sources(sources)
         .set_cursor_mode(cursor_mode)

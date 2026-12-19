@@ -13,17 +13,12 @@ pub enum FollowSize {
     Fullscreen,
 }
 
-/// Preset (label, lebar, tinggi). 480 × 268 dan 848 × 480 mendekati 16:9 dengan sisi genap.
+/// Preset (label, lebar, tinggi). Semua 16:9 dengan sisi genap (854 × 480 = 480p lebar).
 pub const PRESETS: &[(&str, u32, u32)] = &[
-    ("Kecil 4:3", 320, 240),
-    ("Kecil 16:9", 480, 268),
-    ("Sedang 4:3", 480, 360),
-    ("Sedang 16:9", 640, 360),
-    ("Standar 4:3", 640, 480),
-    ("Standar 16:9", 848, 480),
-    ("Besar 4:3", 1024, 768),
-    ("HD", 1280, 720),
-    ("Full HD", 1920, 1080),
+    ("360p", 640, 360),
+    ("480p", 854, 480),
+    ("HD 720p", 1280, 720),
+    ("Full HD 1080p", 1920, 1080),
 ];
 
 /// Preset bawaan: HD cukup tajam untuk tutorial dan muat di monitor 1080p dengan ruang untuk bergerak.
@@ -75,6 +70,54 @@ pub fn crop_size(size: FollowSize, frame: (u32, u32)) -> (u32, u32) {
     match size {
         FollowSize::Fullscreen => (fw, fh),
         FollowSize::Fixed(w, h) => (w.min(fw) & !1, h.min(fh) & !1),
+    }
+}
+
+/// Posisi `(dx, dy)` area crop di dalam bingkai keluaran `out`. Biasanya (0, 0); bila monitor lebih kecil dari ukuran
+/// pilihan, crop dipotong ke monitor (`crop_size`) dan diletakkan di tengah keluaran, sisanya hitam. Ukuran keluaran
+/// tetap ukuran pilihan selama rekaman dan tidak ada piksel dari luar monitor.
+#[must_use]
+pub fn place_in_output(crop: (u32, u32), out: (u32, u32)) -> (u32, u32) {
+    (
+        (out.0.saturating_sub(crop.0) / 2) & !1,
+        (out.1.saturating_sub(crop.1) / 2) & !1,
+    )
+}
+
+/// Posisi kursor dari GNOME dipetakan ke piksel frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CursorPos {
+    /// Kursor di atas monitor yang direkam.
+    Inside(f64, f64),
+    /// Kursor di monitor lain atau di luar area: area rekaman tetap di tepi terdekat (Follower menjepitnya).
+    Outside(f64, f64),
+}
+
+/// Petakan posisi kursor dari meta `SPA_META_Cursor` ke piksel frame.
+///
+/// GNOME (mutter) mengirim posisi relatif terhadap monitor yang dibagikan, dalam piksel stream: skala tampilan
+/// (100 %, 125 %, 200 %) dan posisi monitor di tata letak desktop (termasuk koordinat negatif monitor di kiri/atas)
+/// sudah diterapkan oleh mutter, dan rotasi tercermin di ukuran stream. Yang tersisa hanya perbedaan ukuran stream
+/// yang diumumkan portal (`stream`) dengan ukuran frame yang benar-benar disepakati (`frame`); tanpa ukuran portal,
+/// posisi dipakai apa adanya. Kursor di monitor lain menghasilkan posisi di luar frame.
+#[must_use]
+pub fn cursor_in_frame(
+    pos: (i32, i32),
+    stream: Option<(u32, u32)>,
+    frame: (u32, u32),
+) -> CursorPos {
+    let (sx, sy) = match stream {
+        Some((w, h)) if w > 0 && h > 0 => (
+            f64::from(frame.0) / f64::from(w),
+            f64::from(frame.1) / f64::from(h),
+        ),
+        _ => (1.0, 1.0),
+    };
+    let (x, y) = (f64::from(pos.0) * sx, f64::from(pos.1) * sy);
+    if x >= 0.0 && y >= 0.0 && x < f64::from(frame.0) && y < f64::from(frame.1) {
+        CursorPos::Inside(x, y)
+    } else {
+        CursorPos::Outside(x, y)
     }
 }
 
@@ -208,6 +251,64 @@ mod tests {
                 .iter()
                 .any(|p| FollowSize::Fixed(p.1, p.2) == DEFAULT_SIZE)
         );
+    }
+
+    #[test]
+    fn brief_presets_are_offered() {
+        let sizes: Vec<_> = PRESETS.iter().map(|p| (p.1, p.2)).collect();
+        assert_eq!(sizes, [(640, 360), (854, 480), (1280, 720), (1920, 1080)]);
+    }
+
+    #[test]
+    fn crop_is_centred_in_the_output_when_the_monitor_is_smaller() {
+        assert_eq!(place_in_output((1280, 720), (1280, 720)), (0, 0));
+        // Monitor 1366 × 768, Full HD dipilih: crop 1366 × 768 di tengah keluaran 1920 × 1080.
+        let crop = crop_size(FollowSize::Fixed(1920, 1080), (1366, 768));
+        assert_eq!(place_in_output(crop, (1920, 1080)), (276, 156));
+    }
+
+    #[test]
+    fn cursor_positions_map_to_frame_pixels() {
+        // Skala 100 %: stream = frame.
+        assert_eq!(
+            cursor_in_frame((100, 50), Some((1920, 1080)), (1920, 1080)),
+            CursorPos::Inside(100.0, 50.0)
+        );
+        // Skala 125 % / 150 % / 200 %: mutter mengirim piksel fisik, ukuran stream = ukuran frame, jadi tetap.
+        for (w, h) in [(1920, 1080), (2880, 1620), (3840, 2160)] {
+            assert_eq!(
+                cursor_in_frame((w as i32 - 1, 10), Some((w, h)), (w, h)),
+                CursorPos::Inside(f64::from(w - 1), 10.0)
+            );
+        }
+        // Frame disepakati lebih kecil dari ukuran stream portal: posisi diskalakan.
+        assert_eq!(
+            cursor_in_frame((1000, 500), Some((2000, 1000)), (1000, 500)),
+            CursorPos::Inside(500.0, 250.0)
+        );
+        // Tanpa ukuran portal: apa adanya.
+        assert_eq!(
+            cursor_in_frame((7, 9), None, (1920, 1080)),
+            CursorPos::Inside(7.0, 9.0)
+        );
+    }
+
+    #[test]
+    fn cursor_on_another_monitor_is_outside_and_the_area_stays_at_the_edge() {
+        // Monitor kedua di kiri (koordinat negatif relatif monitor ini) dan di kanan.
+        for pos in [(-300, 500), (2500, 500), (100, -40), (100, 1200)] {
+            assert!(matches!(
+                cursor_in_frame(pos, Some(FRAME), FRAME),
+                CursorPos::Outside(..)
+            ));
+        }
+        let mut f = Follower::new(FollowSize::Fixed(1280, 720), FRAME, (960.0, 540.0));
+        let mut r = f.rect();
+        for _ in 0..120 {
+            r = f.update((-300.0, 500.0), 1.0 / 60.0);
+        }
+        assert_eq!(r.x, 0);
+        assert!(inside(r, FRAME));
     }
 
     #[test]

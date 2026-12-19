@@ -183,6 +183,18 @@ dilakukan pemilik. Langkah ada di laporan akhir sesi; hasil dicatat di sini.
 | M20 | F12 mulai/hentikan, Shift+F12 jeda/lanjut, Ctrl+Shift+S screenshot saat jendela Recco aktif; ubah satu tombol, coba tombol bentrok (ditolak dengan alasan), matikan pintasan (tidak bereaksi) | belum |
 | M21 | "Juga saat Recco tidak aktif" ON: dialog GNOME muncul; setelah disetujui, F12 dari aplikasi lain memulai/menghentikan rekaman tepat sekali | belum |
 | M22 | Pola nama "Tanggal saja", dua rekaman: berkas kedua `_2`; format khusus dengan karakter `/` atau `:` tersimpan dengan `-` | belum |
+| M23 | Sekitar Tetikus di GNOME Wayland, 1280 × 720, 30 s: berkas 1280 × 720 dari awal sampai akhir, area mengikuti tetikus | belum |
+| M24 | Gerakkan tetikus pelan di atas layar diam (tidak ada yang berubah di layar): area tetap mengikuti; log `cursor_only` > 0 | belum |
+| M25 | Gerakkan tetikus cepat bolak-balik: area mengejar tanpa loncatan, tanpa getar saat tetikus diam | belum |
+| M26 | Bawa tetikus ke keempat sudut: area berhenti di tepi monitor, tanpa pinggiran hitam, ukuran tetap | belum |
+| M27 | Dua monitor (bila tersedia): pindahkan tetikus ke monitor lain, area tetap di tepi monitor yang direkam | belum (mesin ini satu monitor) |
+| M28 | Skala tampilan 125 % / 150 % / 200 % (bila dapat diatur): area tetap mengikuti ujung tetikus dengan tepat | belum |
+| M29 | Jeda 5 s lalu lanjut sambil menggerakkan tetikus: durasi tanpa jeda, tidak beku, area melanjutkan dari posisi tetikus sekarang | belum |
+| M30 | Ctrl+Shift+S saat merekam: screenshot berukuran sama dengan video dan berisi area yang sedang direkam | belum |
+| M31 | "Tampilkan kursor" ON: satu kursor (tidak ganda) dengan bentuk yang benar (panah, teks, tangan); OFF: tanpa kursor | belum |
+| M32 | Audio sistem + mikrofon selama Sekitar Tetikus: suara sinkron dengan gambar; matikan audio sistem: pemutaran desktop tidak terganggu | belum |
+| M33 | Ukuran 1920 × 1080 pada monitor 1920 × 1080 (dan ukuran khusus lebih besar dari monitor): seluruh layar, pinggiran hitam hanya bila monitor lebih kecil | belum |
+| M34 | Rekam 2 menit di MP4, MOV, MKV, WebM masing-masing: tidak macet atau crash, berkas diputar dari Beranda; catat CPU (`top`) dan baris `statistik Sekitar Tetikus` di log | belum |
 
 ### Rekaman yang ada di `~/Videos/Recco` (dibuat pemilik; skenario belum dikonfirmasi)
 
@@ -261,3 +273,24 @@ Keduanya sudah gagal di `b79fc06` sebelum perubahan apa pun pada sesi ini (diper
    menyambungkan `pipewiresrc` ke sumber video default (kamera terintegrasi) alih-alih gagal. Akibatnya uji
    **diam-diam membuka webcam**. Perbaikan: `target-object` + `stream-properties node.dont-fallback=true,
    node.dont-reconnect=true`; node yang tidak ada kini gagal bersih seperti yang diharapkan uji.
+
+## Sekitar Tetikus (otomatis, tanpa layar)
+
+Semua uji di bawah ini memakai node video uji lokal di PipeWire (`videotestsrc ! pipewiresink`) atau data
+buatan, bukan layar pengguna. Hasil ini **tidak** membuktikan bahwa GNOME mengirim posisi tetikus; itu M23–M34 dan
+eksperimen ADR-0003 §7.4.
+
+| Uji | Hasil (2026-12-19) |
+|---|---|
+| `recco-core::follow` (13 uji: preset, ukuran khusus genap, jepit tepi dan sudut, 8.000 gerakan acak di dalam layar, monitor lebih kecil di tengah, pemetaan koordinat skala/monitor lain) | lulus |
+| `cursor_meta` (6) dan `follow_frame` (5): parsing meta kursor sah/tidak sah/terpotong, salin area, campur bitmap terpotong di tepi | lulus |
+| `model`: kemampuan Sekitar Tetikus hanya menonaktifkan REC di mode itu, mode lain tetap dapat dipilih; ukuran preset/khusus | lulus |
+| `follow_mouse_keeps_the_chosen_size_in_every_format`: MP4, MOV, MKV, WebM; 640 × 360; dua segmen 1,5 s dengan jeda 1 s; screenshot saat merekam dan dijeda 640 × 360 | lulus (keempat format, tidak ada yang dilewati) |
+| `follow_mouse_on_a_small_monitor_pads_with_black_and_never_stretches`: sumber 320 × 240 putih, area 640 × 360 | lulus |
+| `follow_mouse_records_at_60_fps`: 1920 × 1080 → 1280 × 720, 60 fps, jumlah frame >= 90 % durasi × 60 | lulus |
+| `follow_reader_cost_per_frame` (release): 60,0 frame/s, 0 dilewati, 0,48–0,60 ms per frame, CPU proses uji 12–14 % satu inti termasuk pembangkit video | lulus |
+| Node uji tersisa setelah uji (`pw-cli ls Node`) | 0 |
+
+Ditemukan saat memeriksa tangkapan layar UI dan diperbaiki: item area rekaman yang tidak tersedia (Wilayah sebelumnya,
+Sekitar Tetikus sekarang) tidak pernah benar-benar nonaktif karena GTK mengaktifkan lagi tombol yang terikat aksi;
+dan memilih Sekitar Tetikus saat tidak tersedia ikut menonaktifkan Wilayah.

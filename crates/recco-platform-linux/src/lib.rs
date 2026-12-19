@@ -8,8 +8,11 @@
 //! kanal berbatas (frame dibuang bila UI lambat, tidak pernah menumpuk).
 
 mod backend;
+mod cursor_meta;
 mod discovery;
 mod finalize;
+mod follow_capture;
+mod follow_frame;
 mod global_shortcuts;
 mod host_app;
 mod pipeline;
@@ -170,3 +173,12 @@ mod window_size_tests;
     clippy::cast_precision_loss
 )]
 mod mp4_tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_precision_loss
+)]
+mod follow_tests;

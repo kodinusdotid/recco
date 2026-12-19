@@ -5,7 +5,7 @@
 //! Semua sumber live memakai jam sistem sehingga timestamp video dan audio berada pada satu garis waktu.
 
 use std::os::fd::{AsRawFd, OwnedFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -18,17 +18,21 @@ use recco_platform::{CaptureError, Receiver, Sender};
 
 use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
 use crate::finalize;
+use crate::follow_capture::{self, FollowConfig, FollowTarget};
 use crate::pipeline::frame_from_sample;
 use crate::portal;
 
 /// Sumber video.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VideoInput {
     /// Dialog portal (jalur produk).
     Portal(SourceKind),
     /// `videotestsrc` live (uji otomatis; tidak menyentuh layar).
     #[cfg_attr(not(test), allow(dead_code))]
     Synthetic,
+    /// Sekitar Tetikus dari node video uji lokal bernama ini (uji otomatis; bukan layar, tanpa portal).
+    #[cfg(test)]
+    FollowTest(String),
 }
 
 /// Sumber audio.
@@ -728,6 +732,8 @@ enum Cmd {
 struct Shared {
     pipeline: Mutex<Option<gst::Pipeline>>,
     gate: Arc<Mutex<PauseGate>>,
+    /// Frame terakhir Sekitar Tetikus (kosong untuk mode lain).
+    follow_last: follow_capture::LastFrame,
 }
 
 impl Shared {
@@ -761,6 +767,49 @@ impl RecordingControl for LinuxRecording {
         let rec = self.shared.gate.lock().ok()?.recorded(now);
         Some(Duration::from_nanos(rec))
     }
+    fn area_snapshot(&self) -> Option<recco_platform::media::Snapshot> {
+        let sample = self.shared.follow_last.lock().ok()?.clone()?;
+        Some(Box::new(move |dest: &Path| save_png(&sample, dest)))
+    }
+}
+
+/// Simpan frame sebagai PNG; dimensi dibaca kembali dari berkas yang tersimpan.
+fn save_png(sample: &gst::Sample, dest: &Path) -> Result<(u32, u32), String> {
+    let fail = |msg: &str, e: &dyn std::fmt::Display| {
+        tracing::warn!(detail = %e, "{msg}");
+        msg.to_owned()
+    };
+    const ENCODE: &str = "Screenshot tidak dapat dibuat dari area rekaman. Coba lagi.";
+    let png = gst_video::convert_sample(
+        sample,
+        &gst::Caps::builder("image/png").build(),
+        Some(gst::ClockTime::from_seconds(5)),
+    )
+    .map_err(|e| fail(ENCODE, &e))?;
+    let buf = png.buffer().ok_or_else(|| ENCODE.to_owned())?;
+    let map = buf.map_readable().map_err(|e| fail(ENCODE, &e))?;
+    if let Some(dir) = dest.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| {
+            fail(
+                "Folder screenshot tidak dapat dibuat. Pilih folder lain di halaman Keluaran.",
+                &e,
+            )
+        })?;
+    }
+    std::fs::write(dest, map.as_slice()).map_err(|e| {
+        fail(
+            "Screenshot tidak dapat disimpan ke folder screenshot. Periksa ruang kosong dan izin foldernya.",
+            &e,
+        )
+    })?;
+    let size = recco_core::image::png_size(dest).map_err(|e| {
+        fail(
+            "Screenshot tersimpan, tetapi berkasnya tidak dapat dibaca.",
+            &e,
+        )
+    })?;
+    tracing::info!(dest = %dest.display(), width = size.0, height = size.1, "screenshot area Sekitar Tetikus disimpan");
+    Ok(size)
 }
 
 impl Drop for LinuxRecording {
@@ -927,8 +976,21 @@ async fn record(
     res: &mut PortalRes,
 ) -> Result<End, RecordingEvent> {
     let mut portal_closed = None;
+    let mut follow_cfg = None;
     let spec = match video {
         VideoInput::Synthetic => SrcSpec::Synthetic,
+        #[cfg(test)]
+        VideoInput::FollowTest(name) => {
+            follow_cfg = Some(FollowConfig {
+                last_frame: Arc::clone(&shared.follow_last),
+                target: FollowTarget::Name(name),
+                stream_size: None,
+                out: (req.follow_size.0.max(2) & !1, req.follow_size.1.max(2) & !1),
+                fps: req.fps.clamp(1, 240),
+                draw_cursor: req.cursor,
+            });
+            SrcSpec::Synthetic
+        }
         VideoInput::Portal(kind) => {
             send(tx, RecordingEvent::AwaitingSelection).await;
             let (proxy, session) = portal::create_session()
@@ -937,11 +999,20 @@ async fn record(
             let session = &*res.session.insert(session);
             portal_closed = session.receive_closed().await.ok();
             let types = match kind {
-                SourceKind::Monitor | SourceKind::Region => portal::SourceType::MONITOR,
+                SourceKind::Monitor | SourceKind::Region | SourceKind::FollowMouse => {
+                    portal::SourceType::MONITOR
+                }
                 SourceKind::Window => portal::SourceType::WINDOW,
             };
+            // Sekitar Tetikus butuh posisi kursor: mode Metadata (kursor tidak digambar mutter; Recco
+            // menggambarnya sendiri bila diminta, jadi tidak pernah ganda).
+            let cursor_mode = if kind == SourceKind::FollowMouse {
+                portal::CursorMode::METADATA
+            } else {
+                portal::cursor_mode(req.cursor)
+            };
             let chosen = or(
-                async { Some(portal::choose_sources(&proxy, session, req.cursor, types).await) },
+                async { Some(portal::choose_sources(&proxy, session, cursor_mode, types).await) },
                 async {
                     let _ = cmd.recv().await;
                     None
@@ -960,6 +1031,19 @@ async fn record(
                 fd: fd.as_raw_fd(),
                 path: chosen.node_id.to_string(),
             };
+            if kind == SourceKind::FollowMouse {
+                let even = |v: u32| v.max(2) & !1;
+                follow_cfg = Some(FollowConfig {
+                    last_frame: Arc::clone(&shared.follow_last),
+                    target: FollowTarget::Node(chosen.node_id),
+                    stream_size: chosen
+                        .size
+                        .and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?))),
+                    out: (even(req.follow_size.0), even(req.follow_size.1)),
+                    fps: req.fps.clamp(1, 240),
+                    draw_cursor: req.cursor,
+                });
+            }
             res.fd = Some(fd);
             spec
         }
@@ -992,7 +1076,14 @@ async fn record(
         tracing::info!(?region, "wilayah dipilih");
         req.region = Some(region);
     }
-    let video_src = spec.make().map_err(|e| failed_with(START_FAILED, e))?;
+    let follow_src = match follow_cfg {
+        Some(_) => Some(follow_capture::make_appsrc().map_err(|e| failed_with(START_FAILED, e))?),
+        None => None,
+    };
+    let video_src = match &follow_src {
+        Some(a) => a.clone().upcast::<gst::Element>(),
+        None => spec.make().map_err(|e| failed_with(START_FAILED, e))?,
+    };
     // Hitung mundur sebelum pipeline dibangun: tidak ada yang direkam dan Stop membatalkan tanpa berkas.
     for remaining in (1..=req.countdown_s).rev() {
         send(tx, RecordingEvent::Countdown(remaining)).await;
@@ -1050,6 +1141,30 @@ async fn record(
             format!("pipeline tidak dapat dimulai: {e}"),
         ));
     }
+    // Pembaca Sekitar Tetikus dimulai setelah pipeline berjalan (appsrc live menolak buffer sebelum PLAYING).
+    let follow = match (follow_cfg, follow_src) {
+        (Some(cfg), Some(appsrc)) => {
+            // Portal: fd sesi (duplikat; aslinya tetap milik sesi). Uji: sambungan PipeWire biasa.
+            let fd = match (&res.fd, &cfg.target) {
+                (Some(fd), _) => fd
+                    .try_clone()
+                    .map(Some)
+                    .map_err(|e| format!("fd PipeWire: {e}")),
+                (None, FollowTarget::Name(_)) => Ok(None),
+                (None, FollowTarget::Node(_)) => Err("fd PipeWire sesi tidak ada".to_owned()),
+            };
+            let started = fd.and_then(|fd| follow_capture::start(fd, cfg, appsrc));
+            match started {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    let _ = pipeline.set_state(gst::State::Null);
+                    let _ = std::fs::remove_file(&req.working_path);
+                    return Err(failed_with(START_FAILED, e));
+                }
+            }
+        }
+        _ => None,
+    };
     tracing::info!(path = %req.working_path.display(), encoder = %req.selection.video.id, "rekaman dimulai");
     send(tx, RecordingEvent::Recording).await;
 
@@ -1174,6 +1289,8 @@ async fn record(
             }
         }
     }
+    // Hentikan pembaca Sekitar Tetikus (kembalikan buffer ke mutter) sebelum pipeline dihentikan.
+    drop(follow);
     let _ = pipeline.set_state(gst::State::Null);
     if built.video_frames.load(Ordering::Relaxed) == 0 {
         let _ = std::fs::remove_file(&req.working_path);

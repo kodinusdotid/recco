@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Spike opsi A: BELUM DISIMPULKAN (inconclusive).** Probe siap dan lolos uji mandiri; eksperimen dengan portal nyata (§7.4) belum dijalankan. Mode belum ditampilkan di UI. |
+| **Status** | **Opsi A diimplementasikan di aplikasi (§8), keputusan akhir MENUNGGU bukti GNOME nyata.** Mode Sekitar Tetikus ada di aplikasi dan hanya dapat dipilih bila portal mengumumkan mode kursor Metadata. Eksperimen E1–E4 (§7.4) dan uji manual M23–M34 belum dijalankan pemilik; sampai itu ada, mode ini **belum terverifikasi** di layar nyata. Riwayat §1–7 dipertahankan apa adanya. |
 | **Tanggal** | 2026-12-19 |
 | **Terkait** | Permintaan pemilik "Around Mouse"; ARCHITECTURE §4.5; `recco-core::follow` |
 | **Lingkungan diperiksa** | Ubuntu 26.10, GNOME Shell / mutter 51.0, xdg-desktop-portal 1.21.1, xdg-desktop-portal-gnome 51.0, gstreamer1.0-pipewire 1.6.8 |
@@ -150,3 +150,101 @@ lebih baik dari pipewiresrc untuk mode ini dan alternatif lain harus dicari sebe
 - Meta kursor hilang sementara: area tetap di posisi terakhir; tidak ada lompatan ke tengah.
 - Dmabuf: spike memakai memori biasa (salinan oleh mutter); integrasi perlu mengukur biaya CPU 1080p60 dan
   mempertimbangkan dmabuf.
+
+## 8. Implementasi di aplikasi (2026-12-19)
+
+Atas permintaan pemilik ("Implement Around Mouse"), opsi A dibangun di aplikasi sebelum E1 dijalankan, dengan
+syarat mode ini baru dinyatakan berfungsi setelah bukti GNOME nyata ada. Rencana §7.6 diikuti; yang berbeda
+dicatat di bawah.
+
+### 8.1 Lingkungan dan kemampuan yang dibaca
+
+| Hal | Nilai di mesin ini |
+|---|---|
+| GNOME Shell / mutter | 51.0-2ubuntu3, sesi Wayland |
+| xdg-desktop-portal / -gnome | 1.21.1+ds-1ubuntu6 / 51.0-0ubuntu1 |
+| PipeWire, gstreamer1.0-pipewire | 1.6.8-1ubuntu4.26.10.1 |
+| crate `pipewire` | 0.10 (libpipewire-0.3, bindgen butuh libclang) |
+| ScreenCast `version` | 5 |
+| `AvailableCursorModes` | 7 = Hidden \| Embedded \| Metadata (dibaca lewat `org.freedesktop.DBus.Properties.Get`) |
+| `AvailableSourceTypes` | 7 = Monitor \| Window \| Virtual |
+| Monitor | satu, 1920 × 1080, skala 1.0, posisi (0, 0) |
+
+Yang **belum** diketahui dari sistem nyata: apakah mutter benar-benar mengirim buffer kursor saja di layar diam
+(E1), apakah bitmap kursornya premultiplied, dan perilaku skala 125–200 % serta multi-monitor (tidak tersedia di
+mesin ini).
+
+### 8.2 Cara kerja
+
+1. Mode `SourceKind::FollowMouse` meminta portal **monitor** dengan `CursorMode::METADATA`. Mutter tidak
+   menggambar kursor ke frame, jadi kursor tidak pernah ganda: Recco menggambarnya sendiri bila "Tampilkan kursor"
+   aktif, dan tidak menggambarnya bila mati.
+2. `follow_capture.rs` membuka `pw_stream` sendiri pada fd sesi portal (thread `recco-follow`), meminta meta
+   Header dan Cursor (bitmap sampai 384 × 384), memori MemFd/MemPtr. Buffer berpiksel ditahan (bukan disalin) dan
+   dikembalikan saat buffer berikutnya datang; buffer kosong dengan meta kursor hanya memperbarui posisi. Ini
+   persis jalur yang dibuang `pipewiresrc` (§2).
+3. Timer 1/fps: `recco-core::follow::Follower` menghitung area (zona mati, pelunakan, batas kecepatan, dijepit ke
+   monitor), `follow_frame::copy_viewport` menyalin **hanya area itu** ke buffer dari pool, lalu bitmap kursor
+   dicampur bila diminta. Frame didorong ke `appsrc` "vsrc" yang menggantikan `pipewiresrc`; sisa pipeline
+   (crop no-op, skala, encoder, mux MKV dulu, audio, jeda, finalisasi, pemulihan) tidak berubah. `appsrc` live,
+   `do-timestamp`, maks. 4 buffer dengan leaky downstream: tidak ada antrean tak terbatas.
+4. Pemetaan koordinat (`follow::cursor_in_frame`): posisi meta relatif terhadap monitor dalam piksel stream; hanya
+   perbedaan ukuran stream portal dan frame yang disepakati yang diskalakan. Kursor di monitor lain = di luar
+   frame, area tetap di tepi terdekat.
+5. Monitor lebih kecil dari area: seluruh monitor direkam di tengah dengan pinggiran hitam
+   (`place_in_output`); ukuran video tetap ukuran yang dipilih.
+6. Belum ada posisi kursor: area mulai di tengah monitor (dicatat sebagai `frames_without_cursor`). Meta kursor
+   hilang sementara: area tetap di posisi terakhir.
+7. Jeda: pembaca tetap berjalan dan area terus mengikuti kursor, tetapi frame dibuang oleh gerbang jeda yang sama
+   dengan mode lain. Saat dilanjutkan, area sudah di posisi kursor sekarang tanpa animasi dari posisi lama.
+8. Screenshot saat merekam Sekitar Tetikus menyimpan frame keluaran terakhir (area yang sama, ukuran sama dengan
+   video) sebagai PNG; di luar rekaman, screenshot tetap lewat portal.
+9. Stream terputus (berhenti berbagi): `appsrc` EOS, rekaman difinalisasi seperti mode lain. Galat pembaca:
+   galat elemen "vsrc", dipetakan ke pesan "layar berhenti dibagikan".
+10. Kemampuan: proses probe membaca `AvailableCursorModes`; tanpa Metadata, item dropdown nonaktif dengan alasan
+    dalam bahasa pengguna dan REC nonaktif bila mode itu terpilih. Mode lain tidak terpengaruh.
+
+`unsafe` hanya ada di `follow_capture.rs` (modul `#![allow(unsafe_code)]`, setiap blok dengan SAFETY):
+API aman crate `pipewire` tidak dapat menahan buffer melewati callback atau membaca bitmap kursor.
+
+### 8.3 Alternatif yang ditimbang
+
+- **Pendekatan B (layar penuh lewat `pipewiresrc` + crop dinamis):** ditolak; `pipewiresrc` 1.6.8 membuang
+  buffer kursor saja dan tidak meneruskan bitmap (§2), jadi area hanya bergerak saat isi layar berubah.
+- **`videocrop` dengan properti diubah per frame:** tidak dipakai; crop dilakukan saat menyalin dari buffer
+  mutter, yang sekaligus menghindari salinan layar penuh.
+- **X11:** tidak dibuat jalur khusus. Recco menargetkan GNOME Wayland; di sesi GNOME X11 jalur portal yang sama
+  berlaku bila portal mengumumkan Metadata. API posisi kursor X11 tidak dipakai (aturan proyek).
+- **Kompositor Wayland lain:** keputusan diambil saat berjalan dari `AvailableCursorModes`, bukan dari nama
+  desktop. Tidak diuji di KDE atau wlroots; portal yang tidak mengumumkan Metadata membuat mode ini nonaktif
+  dengan alasannya, bukan menebak posisi.
+
+### 8.4 Pengukuran (sumber uji lokal, bukan layar)
+
+`follow_reader_cost_per_frame` (release, node `videotestsrc ! pipewiresink` 1920 × 1080 60 fps, area 1280 × 720,
+5 s keadaan tunak, dua kali):
+
+| Kursor digambar | Frame keluar | Dilewati | Rata-rata per frame | Maks. | CPU proses uji |
+|---|---|---|---|---|---|
+| tidak | 60,0/s | 0 | 0,48–0,60 ms | 1,5–1,7 ms | 12,4–14,4 % satu inti |
+| ya | 60,0/s | 0 | 0,55–0,58 ms | 1,8–2,0 ms | 13,4–13,6 % satu inti |
+
+Angka CPU **termasuk** pembangkit video uji di proses yang sama, jadi batas atas. Latensi dari pts mutter
+(`spa_meta_header.pts`) diukur di kode tetapi node uji tidak mengirim header: 0 sampel. Latensi nyata, CPU saat
+merekam layar, dan perbandingan dengan rekam layar penuh menunggu M23 dan M34.
+
+### 8.5 Kriteria (status sekarang)
+
+| Kriteria | Status |
+|---|---|
+| Pembaruan posisi saat layar diam | **Belum terverifikasi** (E1 / M24) |
+| Gambar kursor dari compositor | **Belum terverifikasi** (E1 / M31) |
+| Area mengikuti, ukuran tetap, tepi dijepit | Logika: uji unit (8.000 gerakan acak); pipeline: uji PipeWire lokal; layar nyata: M23–M27 |
+| Tanpa pinggiran hitam kecuali monitor lebih kecil | Uji lokal lulus; nyata: M33 |
+| Screenshot = area rekaman | Uji lokal lulus (saat merekam dan dijeda) |
+| MP4, MOV, MKV, WebM; 30 dan 60 fps; jeda | Uji lokal lulus |
+| Batas portal dan Wayland | Ya: hanya portal + fd sesi |
+
+**Keputusan:** opsi A tetap **belum disimpulkan**. Bila E1 menunjukkan mutter tidak mengirim buffer kursor saja,
+area hanya bergerak saat isi layar berubah; dalam kasus itu mode ini harus dinonaktifkan lagi dengan alasan yang
+jujur sampai ada sumber posisi lain.

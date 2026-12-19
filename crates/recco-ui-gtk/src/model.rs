@@ -61,6 +61,10 @@ pub struct Capabilities {
     pub microphone: Capability,
     /// Screenshot lewat portal.
     pub screenshot: Capability,
+    /// Sekitar Tetikus: rekam dapat dimulai dan portal mengirim posisi tetikus.
+    pub follow_mouse: Capability,
+    /// Rekam layar penuh/jendela, apa pun mode yang terpilih (`recording` = REC untuk mode terpilih).
+    pub screen: Capability,
 }
 
 impl Default for Capabilities {
@@ -69,6 +73,8 @@ impl Default for Capabilities {
         Self {
             recording: Capability::unavailable("Penangkapan layar belum tersedia pada versi ini."),
             region: Capability::unavailable("Perekaman wilayah belum didukung."),
+            follow_mouse: Capability::unavailable("Sekitar Tetikus belum didukung."),
+            screen: Capability::unavailable("Penangkapan layar belum tersedia pada versi ini."),
             pause: Capability::unavailable("Jeda rekaman belum didukung."),
             system_audio: Capability::unavailable(
                 "Penangkapan audio sistem belum tersedia pada versi ini.",
@@ -84,6 +90,9 @@ impl Default for Capabilities {
 const PROBING: &str = "Memeriksa format dan perangkat…";
 /// Wilayah dibangun di atas rekaman monitor; tidak tersedia bila rekaman tidak tersedia.
 pub const REGION_UNAVAILABLE: &str = "Rekam wilayah baru tersedia bila rekam layar dapat dipakai.";
+/// Alasan Sekitar Tetikus tidak tersedia karena rekam layar belum dapat dipakai.
+pub const FOLLOW_UNAVAILABLE: &str =
+    "Sekitar Tetikus baru tersedia bila rekam layar dapat dipakai.";
 
 /// Preferensi encoder dari pengaturan; `audio` = ada sumber audio yang benar-benar akan direkam.
 #[must_use]
@@ -106,6 +115,8 @@ pub fn derive_capabilities(
         let c = Capabilities {
             recording: Capability::unavailable(PROBING),
             region: Capability::unavailable(PROBING),
+            follow_mouse: Capability::unavailable(PROBING),
+            screen: Capability::unavailable(PROBING),
             pause: Capability::unavailable(PROBING),
             system_audio: Capability::unavailable(PROBING),
             microphone: Capability::unavailable(PROBING),
@@ -130,16 +141,28 @@ pub fn derive_capabilities(
         Err(e) => Err(e.clone()),
         Ok(()) => resolve(inv, &preferences(s, audio)),
     };
-    let recording = match &selection {
+    let follow_mouse = match (&selection, &inv.follow_mouse) {
+        (Err(_), _) => Capability::unavailable(FOLLOW_UNAVAILABLE),
+        (Ok(_), Err(e)) => Capability::unavailable(e.clone()),
+        (Ok(_), Ok(())) => Capability::Available,
+    };
+    // Rekam layar/jendela tanpa melihat mode terpilih; mode lain tetap dapat dipilih bila Sekitar Tetikus tidak.
+    let screen = match &selection {
         Ok(_) => Capability::Available,
         Err(e) => Capability::unavailable(e.clone()),
+    };
+    // REC untuk mode terpilih: Sekitar Tetikus tanpa posisi tetikus dari sistem tidak dapat dimulai.
+    let recording = if s.source_kind() == SourceKind::FollowMouse && screen.is_available() {
+        follow_mouse.clone()
+    } else {
+        screen.clone()
     };
     let pause = if recording.is_available() {
         Capability::Available
     } else {
         Capability::unavailable("Tersedia setelah rekaman dapat dimulai.")
     };
-    let region = if recording.is_available() {
+    let region = if screen.is_available() {
         Capability::Available
     } else {
         Capability::unavailable(REGION_UNAVAILABLE)
@@ -152,6 +175,8 @@ pub fn derive_capabilities(
             system_audio,
             microphone,
             screenshot: Capability::Available,
+            follow_mouse,
+            screen,
         },
         selection,
     )
@@ -164,6 +189,7 @@ pub fn mode_label(mode: SourceKind) -> &'static str {
         SourceKind::Monitor => "Layar penuh",
         SourceKind::Window => "Jendela",
         SourceKind::Region => "Wilayah layar",
+        SourceKind::FollowMouse => "Sekitar tetikus",
     }
 }
 
@@ -222,8 +248,14 @@ pub struct Settings {
     pub separate_tracks: bool,
     /// `system` | `dark` | `light`.
     pub theme: String,
-    /// Mode rekam terakhir: `screen` | `window` | `region`.
+    /// Mode rekam terakhir: `screen` | `window` | `region` | `mouse`.
     pub mode: String,
+    /// Ukuran area Sekitar Tetikus: `640x360` | `854x480` | `1280x720` | `1920x1080` | `custom`.
+    pub follow_preset: String,
+    /// Lebar area khusus.
+    pub follow_width: u32,
+    /// Tinggi area khusus.
+    pub follow_height: u32,
     /// Pola nama berkas (`datetime` | `date` | `time` | `custom`).
     pub filename_preset: String,
     /// Awalan nama berkas.
@@ -288,6 +320,20 @@ impl Settings {
     pub fn source_kind(&self) -> SourceKind {
         mode_from_id(&self.mode).unwrap_or(SourceKind::Monitor)
     }
+
+    /// Ukuran area Sekitar Tetikus (genap): preset, atau ukuran khusus yang sudah divalidasi.
+    #[must_use]
+    pub fn follow_size(&self) -> (u32, u32) {
+        if self.follow_preset != "custom"
+            && let Some(p) = recco_core::follow::PRESETS
+                .iter()
+                .find(|p| format!("{}x{}", p.1, p.2) == self.follow_preset)
+        {
+            return (p.1, p.2);
+        }
+        recco_core::follow::normalize_custom(self.follow_width, self.follow_height)
+            .unwrap_or((1280, 720))
+    }
 }
 
 /// Mode rekam dari ID tindakan/konfigurasi.
@@ -297,6 +343,7 @@ pub fn mode_from_id(id: &str) -> Option<SourceKind> {
         "screen" => Some(SourceKind::Monitor),
         "window" => Some(SourceKind::Window),
         "region" => Some(SourceKind::Region),
+        "mouse" => Some(SourceKind::FollowMouse),
         _ => None,
     }
 }
@@ -1028,6 +1075,36 @@ pub fn next_state(cur: RecordingState, ev: &RecordingEvent) -> Option<RecordingS
     }
 }
 
+/// Pilihan ukuran area Sekitar Tetikus: preset 16:9 lalu "Ukuran khusus".
+#[must_use]
+pub fn follow_size_choices() -> Vec<Choice> {
+    let mut v: Vec<Choice> = recco_core::follow::PRESETS
+        .iter()
+        .map(|(label, w, h)| Choice::new(format!("{w}x{h}"), format!("{label} ({w} × {h})")))
+        .collect();
+    v.push(Choice::new("custom", "Ukuran khusus"));
+    v
+}
+
+/// Periksa lebar atau tinggi area khusus yang diketik pengguna.
+pub fn check_follow_side(text: &str) -> Result<u32, String> {
+    let v: u32 = text
+        .trim()
+        .parse()
+        .map_err(|_| "Masukkan angka dalam piksel, misalnya 1280.".to_owned())?;
+    match recco_core::follow::normalize_custom(v, v) {
+        Ok(_) => Ok(v),
+        Err(recco_core::follow::SizeError::TooSmall) => Err(format!(
+            "Terlalu kecil. Paling sedikit {} piksel.",
+            recco_core::follow::MIN_SIDE
+        )),
+        Err(recco_core::follow::SizeError::TooLarge) => Err(format!(
+            "Terlalu besar. Paling banyak {} piksel.",
+            recco_core::follow::MAX_SIDE
+        )),
+    }
+}
+
 /// Ukuran berkas yang mudah dibaca.
 #[must_use]
 pub fn format_size(bytes: u64) -> String {
@@ -1060,6 +1137,8 @@ mod tests {
             system_audio: Capability::Available,
             microphone: Capability::Available,
             screenshot: Capability::Available,
+            follow_mouse: Capability::Available,
+            screen: Capability::Available,
         }
     }
 
@@ -1172,6 +1251,7 @@ mod tests {
             runtime: "GStreamer".into(),
             screen_capture: Ok(()),
             audio_capture: Ok(()),
+            follow_mouse: Ok(()),
             video_encoders: vec![VideoEncoder {
                 id: "vp9enc".into(),
                 codec: VideoCodec::Vp9,
@@ -1375,6 +1455,59 @@ mod tests {
     }
 
     #[test]
+    fn follow_mouse_unavailable_only_blocks_rec_in_that_mode() {
+        let mut inv = vp9_machine();
+        inv.follow_mouse = Err("Posisi tetikus tidak dikirim sistem.".into());
+        let mut s = settings();
+        s.mode = "mouse".into();
+        let (c, _) = derive_capabilities(Some(&inv), &s);
+        assert!(
+            !c.recording.is_available(),
+            "REC nonaktif untuk Sekitar Tetikus"
+        );
+        assert_eq!(
+            c.recording.reason(),
+            Some("Posisi tetikus tidak dikirim sistem.")
+        );
+        assert!(
+            c.screen.is_available() && c.region.is_available(),
+            "mode lain tetap dapat dipilih"
+        );
+        s.mode = "screen".into();
+        let (c, _) = derive_capabilities(Some(&inv), &s);
+        assert!(c.recording.is_available());
+        assert!(!c.follow_mouse.is_available());
+        inv.follow_mouse = Ok(());
+        s.mode = "mouse".into();
+        let (c, _) = derive_capabilities(Some(&inv), &s);
+        assert!(c.recording.is_available() && c.follow_mouse.is_available());
+    }
+
+    #[test]
+    fn follow_size_uses_the_preset_or_a_validated_custom_size() {
+        let mut s = settings();
+        s.follow_preset = "854x480".into();
+        assert_eq!(s.follow_size(), (854, 480));
+        s.follow_preset = "custom".into();
+        s.follow_width = 1001;
+        s.follow_height = 601;
+        assert_eq!(s.follow_size(), (1000, 600), "dibulatkan ke genap");
+        s.follow_width = 10;
+        assert_eq!(
+            s.follow_size(),
+            (1280, 720),
+            "ukuran tidak sah kembali ke bawaan"
+        );
+        assert_eq!(follow_size_choices().len(), 5);
+        assert_eq!(follow_size_choices()[2].id, "1280x720");
+        assert!(check_follow_side("abc").is_err());
+        assert!(check_follow_side("32").is_err());
+        assert!(check_follow_side("5000").is_err());
+        assert_eq!(check_follow_side(" 800 "), Ok(800));
+        assert_eq!(mode_from_id("mouse"), Some(SourceKind::FollowMouse));
+    }
+
+    #[test]
     fn capabilities_follow_real_inventory_and_selection() {
         let inv = vp9_machine();
         let (c, sel) = derive_capabilities(Some(&inv), &settings());
@@ -1514,6 +1647,9 @@ pub(crate) mod tests_support {
 
     pub(crate) fn settings() -> Settings {
         Settings {
+            follow_preset: "1280x720".into(),
+            follow_width: 1280,
+            follow_height: 720,
             output_dir: String::new(),
             fps: 30,
             encoder: "auto".into(),

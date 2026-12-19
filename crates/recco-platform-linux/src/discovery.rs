@@ -310,6 +310,13 @@ pub fn inventory() -> MediaInventory {
                 .to_owned(),
         )
     };
+    inv.follow_mouse = match &inv.screen_capture {
+        Err(e) => Err(e.clone()),
+        Ok(()) => async_io::block_on(crate::portal::cursor_metadata_supported()),
+    };
+    if let Err(e) = &inv.follow_mouse {
+        inv.notes.push(format!("Sekitar Tetikus: {e}"));
+    }
     let missing: Vec<&str> = AUDIO_ELEMENTS.into_iter().filter(|e| !exists(e)).collect();
     inv.audio_capture = if missing.is_empty() {
         Ok(())

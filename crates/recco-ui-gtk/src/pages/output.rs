@@ -24,7 +24,7 @@ fn preset_label(p: FilenamePreset) -> &'static str {
 
 /// Isian teks yang disimpan saat pengguna menekan Enter atau tombol terapkan. `check` mengembalikan alasan bila
 /// nilai tidak dapat dipakai; isian lalu ditandai merah dan nilainya tidak disimpan.
-fn text_row(
+pub(super) fn text_row(
     ctx: &Rc<Ctx>,
     title: &str,
     get: impl Fn(&Settings) -> String + 'static,
