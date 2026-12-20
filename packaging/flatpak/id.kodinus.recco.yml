@@ -1,0 +1,54 @@
+# Manifes Flatpak Recco. BELUM DIUJI: flatpak-builder belum pernah dijalankan pada manifes ini.
+#
+# Build (butuh jaringan hanya untuk mengunduh runtime dan sumber; build sendiri tanpa jaringan):
+#   python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/id.kodinus.recco.yml
+#
+# H.264 dan AAC tidak dibundel. Runtime GNOME membawa gst-libav dan GStreamer; encoder H.264 (x264) dan AAC datang
+# dari ekstensi codec runtime freedesktop (`org.freedesktop.Platform.codecs-extra`) bila pengguna memasangnya
+# [belum diverifikasi: nama dan pemasangan otomatis ekstensi untuk runtime yang dipakai]. Tanpa ekstensi itu, Recco
+# menawarkan WebM/MKV seperti perilaku yang ada.
+id: id.kodinus.recco
+runtime: org.gnome.Platform
+# GTK >= 4.16 dan libadwaita >= 1.6 (GNOME 47 ke atas) [belum diverifikasi: versi runtime terbaru saat build].
+runtime-version: "49"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  # libclang untuk bindgen (crate pipewire).
+  - org.freedesktop.Sdk.Extension.llvm20
+command: recco
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Audio mikrofon dan sistem lewat PipeWire. Video layar datang dari portal ScreenCast (fd), bukan soket ini.
+  - --filesystem=xdg-run/pipewire-0
+  # Folder rekaman bawaan (~/Videos/Recco). Folder lain dipilih lewat dialog berkas (portal).
+  - --filesystem=xdg-videos:create
+  # Overlay keystroke membaca /dev/input selama merekam (sama seperti paket .deb; butuh Flatpak 1.15.6+). Tanpa ini
+  # keystroke dinonaktifkan dengan alasan.
+  - --device=input
+  # Tanpa --share=network: Recco tidak membuka soket jaringan (NFR-S3).
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm20/bin
+  prepend-ld-library-path: /usr/lib/sdk/llvm20/lib
+  env:
+    CARGO_HOME: /run/build/recco/cargo
+    LIBCLANG_PATH: /usr/lib/sdk/llvm20/lib
+modules:
+  - name: recco
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --locked
+      - cargo --offline build --release --locked -p recco-linux
+      - install -Dm755 target/release/recco /app/bin/recco
+      - install -Dm644 data/linux/id.kodinus.recco.desktop /app/share/applications/id.kodinus.recco.desktop
+      - install -Dm644 data/linux/id.kodinus.recco.metainfo.xml /app/share/metainfo/id.kodinus.recco.metainfo.xml
+      - cp -r data/linux/icons/hicolor /app/share/icons/
+    sources:
+      - type: dir
+        path: ../..
+      # Dibuat dengan flatpak-cargo-generator dari Cargo.lock (tidak disimpan di repo agar tidak basi).
+      - cargo-sources.json

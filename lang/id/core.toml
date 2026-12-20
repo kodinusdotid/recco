@@ -38,6 +38,7 @@ audio = "Buka Audio"
 recording = "Buka Perekaman"
 output = "Buka Keluaran"
 about = "Buka Tentang"
+report = "Buka Laporkan masalah"
 
 [naming]
 empty = "Pola nama tidak boleh kosong."

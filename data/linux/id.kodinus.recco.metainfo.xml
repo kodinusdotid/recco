@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Metadata AppStream Recco, dipakai bersama AppImage dan Flatpak. Divalidasi oleh scripts/test-appimage.sh. -->
+<component type="desktop-application">
+  <id>id.kodinus.recco</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Recco</name>
+  <summary>Record the screen, a window, or a region with audio</summary>
+  <summary xml:lang="id">Rekam layar, jendela, atau wilayah beserta audio</summary>
+  <developer id="id.kodinus">
+    <name>Kodinus</name>
+  </developer>
+  <description>
+    <p>
+      Recco records the whole screen, one window, a region you mark, or a fixed-size area that follows the
+      mouse. System audio and the microphone can each be turned on separately and saved as one track or two.
+    </p>
+    <p xml:lang="id">
+      Recco merekam layar penuh, satu jendela, wilayah yang Anda tandai, atau area berukuran tetap yang mengikuti
+      tetikus. Suara sistem dan mikrofon dapat dinyalakan sendiri-sendiri dan disimpan dalam satu atau dua trek.
+    </p>
+    <p>
+      The screen is captured through the desktop screen-sharing portal and PipeWire, so you pick what to record in
+      the system dialog. Only encoders that work on your computer are offered.
+    </p>
+    <p xml:lang="id">
+      Layar ditangkap lewat portal berbagi layar dan PipeWire, jadi Anda memilih yang direkam di dialog sistem.
+      Hanya encoder yang berfungsi di komputer Anda yang ditawarkan.
+    </p>
+  </description>
+  <launchable type="desktop-id">id.kodinus.recco.desktop</launchable>
+  <url type="homepage">https://github.com/kodinusdotid/recco</url>
+  <url type="bugtracker">https://github.com/kodinusdotid/recco/issues</url>
+  <url type="vcs-browser">https://github.com/kodinusdotid/recco</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Recorder</category>
+  </categories>
+  <keywords>
+    <keyword>screencast</keyword>
+    <keyword>screen recorder</keyword>
+    <keyword>perekam layar</keyword>
+  </keywords>
+  <provides>
+    <binary>recco</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.3.4" date="2026-12-20"/>
+  </releases>
+</component>

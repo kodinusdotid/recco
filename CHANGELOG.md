@@ -5,6 +5,23 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Halaman Laporkan masalah (Alt+8) menjelaskan cara melapor galat di GitHub: mencari laporan yang sudah ada, menyalin informasi sistem, membuka folder log, lalu membuat laporan baru. Recco tidak mengirim apa pun sendiri; tautan dibuka di peramban dan informasi sistem ditempel sendiri oleh pengguna. Halaman ini juga dapat dibuka dari menu utama, halaman Tentang, dan dialog rekaman gagal.
+- Formulir laporan galat di GitHub meminta versi, jenis paket, distro, dan informasi sistem.
+- AppImage x86_64 (`make build:appimage`) untuk distro Linux selain Ubuntu, dengan uji otomatis isi bundel dan uji
+  asap tanpa layar. Varian yang boleh dipublikasikan tidak membawa x264, FFmpeg, atau fdk-aac; MP4/MOV tersedia bila
+  sistem punya encoder-nya. Belum dilampirkan ke Releases.
+- Informasi sistem (Ctrl+D) menampilkan jenis paket (AppImage, Flatpak, sistem), versi GStreamer, distro, jenis
+  sesi, desktop, backend portal, dan versi PipeWire serta `xdg-desktop-portal`.
+- Pesan komponen yang belum lengkap kini menyebut nama paket sesuai distro (apt, dnf, pacman, zypper), dan
+  `make deps-debian`, `deps-fedora`, `deps-arch`, `deps-opensuse` menampilkan daftar paketnya.
+- Kode eksperimental untuk Windows dan macOS dengan UI yang sama. Keduanya belum pernah dijalankan di perangkat dan
+  menampilkan banner "Eksperimental, belum diuji". Di Windows layar dan jendela dipilih di pemilih milik Recco; di
+  macOS hanya layar utama yang dapat direkam. Konfigurasi, log, dan cache memakai lokasi standar tiap OS; di Linux
+  lokasinya tidak berubah.
+- Resep Flatpak, PKGBUILD Arch, dan spec RPM, ketiganya belum pernah dibangun.
+
 ## [0.3.4] - 2026-12-20
 
 ### Diperbaiki

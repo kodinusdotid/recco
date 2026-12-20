@@ -5,6 +5,8 @@ title = "Versi"
 recco = "Versi Recco"
 diagnostics = "Informasi sistem"
 diagnostics_subtitle = "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D)."
+report = "Laporkan masalah"
+report_subtitle = "Cara melapor galat di GitHub dan informasi yang perlu dilampirkan (Alt+8)."
 
 [license]
 title = "Lisensi"

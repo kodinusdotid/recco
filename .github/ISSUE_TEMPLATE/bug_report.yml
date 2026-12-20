@@ -1,0 +1,93 @@
+name: Laporan galat / Bug report
+description: Recco tidak bekerja seperti seharusnya. / Recco doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah melapor. Laporan ini publik: jangan tempel kata sandi, token, atau data pribadi.
+        Di Recco, buka **Laporkan masalah** (Alt+8) lalu tekan **Salin** untuk mengambil informasi sistem.
+
+        *Thanks for reporting. This report is public: don't paste passwords, tokens, or personal data.
+        In Recco, open **Report a Bug** (Alt+8) and press **Copy** to get the system information.*
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Sudah dicari / Searched
+      options:
+        - label: Saya sudah mencari laporan serupa dan tidak menemukannya. / I searched for similar reports and found none.
+          required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan / Summary
+      description: Apa yang salah, dalam satu atau dua kalimat. / What went wrong, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah mengulang / Steps to reproduce
+      placeholder: |
+        1. Pilih Jendela di Beranda
+        2. Tekan Rekam
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Yang diharapkan / Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Yang terjadi / What happened
+      description: Termasuk pesan galat bila ada. / Include any error message.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi Recco / Recco version
+      description: Lihat halaman Tentang. / See the About page.
+      placeholder: "0.3.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Jenis paket / Package type
+      options:
+        - .deb
+        - AppImage
+        - Flatpak
+        - Dari sumber / From source
+        - Windows (eksperimental / experimental)
+        - macOS (eksperimental / experimental)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distro dan desktop / Distribution and desktop
+      placeholder: "Ubuntu 26.10, GNOME, Wayland"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Informasi sistem / System information
+      description: Tempel hasil tombol Salin di Recco (Alt+8 atau Ctrl+D). / Paste the output of Recco's Copy button (Alt+8 or Ctrl+D).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (opsional / optional)
+      description: |
+        Potongan `recco.log` di sekitar waktu masalah (halaman Laporkan masalah > Buka folder log). Periksa dulu: log dapat memuat nama berkas dan folder.
+        *Relevant part of `recco.log` (Report a Bug > Open log folder). Check it first: logs can contain file and folder names.*
+      render: shell

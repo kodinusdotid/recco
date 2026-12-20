@@ -27,7 +27,7 @@ fn muxer(c: Container) -> &'static str {
 }
 
 /// Remux `src` (MKV) ke `dest` dalam container `c`.
-pub(crate) fn remux(src: &Path, c: Container, dest: &Path) -> Result<(), String> {
+pub fn remux(src: &Path, c: Container, dest: &Path) -> Result<(), String> {
     gst::init().map_err(|e| e.to_string())?;
     let make = |f: &str| {
         gst::ElementFactory::make(f)
@@ -77,7 +77,7 @@ pub(crate) fn remux(src: &Path, c: Container, dest: &Path) -> Result<(), String>
 }
 
 /// Baca metadata berkas.
-pub(crate) fn inspect(path: &Path) -> Result<MediaInfo, String> {
+pub fn inspect(path: &Path) -> Result<MediaInfo, String> {
     gst::init().map_err(|e| e.to_string())?;
     let uri = gst::glib::filename_to_uri(path, None).map_err(|e| e.to_string())?;
     let d = gst_pbutils::Discoverer::new(gst::ClockTime::from_seconds(10))
@@ -133,7 +133,7 @@ fn remux_validated(working: &Path, c: Container, final_path: &Path) -> Result<Me
 }
 
 /// Susun berkas akhir dari berkas kerja. Tidak pernah menghapus berkas kerja sebelum berkas akhir tervalidasi.
-pub(crate) fn finalize(
+pub fn finalize(
     working: &Path,
     c: Container,
     final_path: &Path,

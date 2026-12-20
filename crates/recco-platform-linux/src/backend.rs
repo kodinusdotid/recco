@@ -13,8 +13,8 @@ use recco_platform::{
     CaptureStats, CaptureStatus, EndReason, Receiver, Sender,
 };
 
-use crate::pipeline::{PipelineSpec, assemble};
 use crate::portal;
+use recco_gst::pipeline::{PipelineSpec, assemble};
 
 /// Dari mana stream berasal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

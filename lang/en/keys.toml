@@ -24,7 +24,7 @@ done = "Shortcuts restored to defaults."
 [fixed]
 title = "Other shortcuts"
 navigate = "Switch page"
-navigate_accel = "Alt+1 to Alt+7"
+navigate_accel = "Alt+1 to Alt+8"
 diagnostics = "System information"
 quit = "Quit"
 

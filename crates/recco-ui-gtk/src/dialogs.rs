@@ -149,7 +149,7 @@ fn link_row(title: &str, url: &'static str) -> adw::ActionRow {
     link_row_with(title, url, url, None)
 }
 
-fn link_row_with(
+pub(crate) fn link_row_with(
     title: &str,
     subtitle: &str,
     url: &'static str,
@@ -427,6 +427,11 @@ fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button)
 }
 
 /// Informasi sistem: kartu per kelompok laporan, tombol salin di atas.
+/// Teks yang disalin dari Informasi sistem, di dialog Ctrl+D maupun halaman Laporkan masalah.
+pub(crate) fn copy_text(report: &DiagnosticsReport) -> String {
+    report.to_text()
+}
+
 pub(crate) fn show_diagnostics(app: &adw::Application, report: &DiagnosticsReport) {
     let (scroll, body) = scrolled_body();
     for g in diagnostic_groups(report) {
@@ -436,7 +441,7 @@ pub(crate) fn show_diagnostics(app: &adw::Application, report: &DiagnosticsRepor
     toasts.set_child(Some(&scroll));
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&adw::HeaderBar::new());
-    let (bar, copy) = copy_bar(report.to_text(), &toasts);
+    let (bar, copy) = copy_bar(copy_text(report), &toasts);
     toolbar.add_top_bar(&bar);
     toolbar.set_content(Some(&toasts));
     let d = dialog(t!("dialogs.diagnostics.title"), &toolbar);
@@ -449,6 +454,15 @@ pub(crate) fn show_diagnostics(app: &adw::Application, report: &DiagnosticsRepor
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::legal;
+
+    #[test]
+    fn copied_system_information_is_the_report_text() {
+        let mut r = recco_core::DiagnosticsReport::new();
+        r.value("Aplikasi", "Recco", "0.0.0");
+        r.unavailable("Sesi", "Portal", "tidak terbaca");
+        assert_eq!(super::copy_text(&r), r.to_text());
+        assert!(super::copy_text(&r).contains("Recco"));
+    }
 
     #[test]
     fn legal_text_keeps_every_required_attribution() {

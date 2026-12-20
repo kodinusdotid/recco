@@ -1,10 +1,11 @@
 [package]
 name = "recco-ui-gtk"
-description = "Recco: UI GTK4 + libadwaita untuk Linux."
+description = "Recco: UI GTK4 + libadwaita (Linux; dipakai ulang oleh build Windows/macOS eksperimental)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
@@ -15,6 +16,9 @@ recco-platform.workspace = true
 gtk.workspace = true
 adw.workspace = true
 tracing.workspace = true
+
+# SIGINT/SIGTERM hanya ada di Unix; di Windows jendela ditutup lewat GApplication (lihat app.rs).
+[target.'cfg(unix)'.dependencies]
 signal-hook = "0.3"
 
 [lints]

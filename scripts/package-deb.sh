@@ -19,11 +19,12 @@ done
 
 # --- Metadata dari Cargo -------------------------------------------------------------------------------------------
 meta=$(cd "$root" && cargo metadata --no-deps --format-version 1 --locked)
-read -r version author < <(printf '%s' "$meta" | python3 -c '
+read -r version homepage author < <(printf '%s' "$meta" | python3 -c '
 import json, sys
 pkg = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "recco-linux")
-print(pkg["version"], (pkg["authors"] or [""])[0])')
+print(pkg["version"], pkg["repository"] or "-", (pkg["authors"] or [""])[0])')
 [ -n "$version" ] || die "versi recco-linux tidak terbaca dari Cargo"
+[[ "$homepage" == https://* ]] || die "repository di Cargo.toml kosong atau bukan https: $homepage"
 deb_version=${version//-/\~}   # 1.0.0-beta.1 -> 1.0.0~beta.1, agar urut sebelum 1.0.0 di dpkg
 arch=$(dpkg --print-architecture)
 [ "$arch" = amd64 ] || die "target rilis awal hanya amd64, mesin ini $arch"
@@ -89,7 +90,7 @@ Depends: $lib_depends, $runtime_depends
 Suggests: $suggests
 Section: video
 Priority: optional
-Homepage: https://github.com/kodinusdotid/recco
+Homepage: $homepage
 Description: Recco desktop screen recorder
  Records the whole screen, a window, a region, or a fixed-size area that
  follows the mouse, with system audio and microphone. Uses the desktop

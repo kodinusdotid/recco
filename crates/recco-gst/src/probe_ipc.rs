@@ -11,11 +11,11 @@
 //! di sana.
 
 use std::io::Read;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use recco_platform::install::Installer;
 use recco_platform::media::{
     AudioCodec, AudioDevice, AudioEncoder, Container, LibraryInfo, MediaInventory, VideoCodec,
     VideoEncoder,
@@ -47,7 +47,7 @@ fn result_line(key: &str, r: &Result<(), String>) -> String {
 }
 
 /// Serialisasi inventaris.
-pub(crate) fn encode(inv: &MediaInventory) -> String {
+pub fn encode(inv: &MediaInventory) -> String {
     let mut out = format!("runtime\t{}\n", clean(&inv.runtime));
     out += &result_line("screen", &inv.screen_capture);
     out += &result_line("audio_capture", &inv.audio_capture);
@@ -75,11 +75,12 @@ pub(crate) fn encode(inv: &MediaInventory) -> String {
     for n in &inv.notes {
         out += &format!("note\t{}\n", clean(n));
     }
+    out += &format!("installer\t{}\n", inv.installer.id());
     out + "end\n"
 }
 
 /// Kebalikan `encode`. Baris tak dikenal diabaikan; tanpa penanda akhir = keluaran terpotong.
-pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
+pub fn decode(text: &str) -> Result<MediaInventory, String> {
     let mut inv = MediaInventory::default();
     let mut complete = false;
     for line in text.lines() {
@@ -120,6 +121,7 @@ pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
                 name: (*name).to_owned(),
             }),
             ["note", n] => inv.notes.push((*n).to_owned()),
+            ["installer", id] => inv.installer = Installer::from_id(id).unwrap_or_default(),
             ["end"] => complete = true,
             _ => {}
         }
@@ -133,7 +135,7 @@ pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
 
 /// Serialisasi ringkasan rekaman (satu baris per berkas, urutan dipertahankan). Gambar mini hanya ditandai ada atau
 /// tidak: jalurnya dihitung ulang oleh pemanggil dari folder cache, sehingga jalur tidak perlu melewati protokol baris.
-pub(crate) fn encode_library(items: &[LibraryInfo]) -> String {
+pub fn encode_library(items: &[LibraryInfo]) -> String {
     let mut out = String::new();
     for i in items {
         let dur = i
@@ -149,7 +151,7 @@ pub(crate) fn encode_library(items: &[LibraryInfo]) -> String {
 }
 
 /// Kebalikan `encode_library`; jumlah harus tepat `paths.len()` dan ada penanda akhir.
-pub(crate) fn decode_library(
+pub fn decode_library(
     text: &str,
     paths: &[PathBuf],
     thumbnails: &Path,
@@ -225,8 +227,36 @@ fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<Libra
         .collect()
 }
 
-/// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout.
-pub fn child_main() -> std::process::ExitCode {
+/// Path sebagai byte untuk stdin proses anak (dipisah NUL). Unix: byte mentah, jadi nama berkas yang bukan UTF-8
+/// tetap utuh. OS lain: UTF-8; path Windows dengan surrogate tak berpasangan diganti `U+FFFD` dan berkas itu tidak
+/// akan ditemukan proses anak (ringkasannya kosong, bukan galat).
+fn path_bytes(p: &Path) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        p.as_os_str().as_bytes().to_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        p.to_string_lossy().into_owned().into_bytes()
+    }
+}
+
+/// Kebalikan [`path_bytes`].
+fn path_from_bytes(b: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(b))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(b).into_owned())
+    }
+}
+
+/// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout. `inventory` = probe milik OS.
+pub fn child_main(inventory: fn() -> MediaInventory) -> std::process::ExitCode {
     use std::io::Write;
     let text = if std::env::var(PROBE_ENV).as_deref() == Ok(LIBRARY_MODE) {
         let mut input = Vec::new();
@@ -237,14 +267,14 @@ pub fn child_main() -> std::process::ExitCode {
         let mut records = input
             .split(|b| *b == 0)
             .filter(|p| !p.is_empty())
-            .map(|p| PathBuf::from(std::ffi::OsStr::from_bytes(p)));
+            .map(path_from_bytes);
         let Some(thumbnails) = records.next() else {
             return std::process::ExitCode::FAILURE;
         };
         let paths: Vec<PathBuf> = records.collect();
         encode_library(&library_in_process(&paths, Some(&thumbnails)))
     } else {
-        encode(&crate::discovery::inventory())
+        encode(&inventory())
     };
     let mut out = std::io::stdout().lock();
     if out
@@ -259,13 +289,13 @@ pub fn child_main() -> std::process::ExitCode {
 
 /// Ringkasan rekaman, dibuat di proses anak. Bila proses anak gagal, durasi dan ukuran dibaca di proses ini tanpa
 /// gambar mini (mendekode video di proses UI menahan memori).
-pub(crate) fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
+pub fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
     if paths.is_empty() {
         return Vec::new();
     }
     let mut input = Vec::new();
     for p in std::iter::once(thumbnails).chain(paths.iter().map(PathBuf::as_path)) {
-        input.extend_from_slice(p.as_os_str().as_bytes());
+        input.extend_from_slice(&path_bytes(p));
         input.push(0);
     }
     match run_child(LIBRARY_MODE, input).and_then(|t| decode_library(&t, paths, thumbnails)) {
@@ -277,13 +307,13 @@ pub(crate) fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> 
     }
 }
 
-/// Jalankan probe di proses anak; bila tidak bisa (mis. biner tidak ditemukan), di proses ini.
-pub(crate) fn inventory() -> MediaInventory {
+/// Jalankan probe di proses anak; bila tidak bisa (mis. biner tidak ditemukan), `fallback` di proses ini.
+pub fn inventory(fallback: fn() -> MediaInventory) -> MediaInventory {
     match run_child("1", Vec::new()).and_then(|t| decode(&t)) {
         Ok(inv) => inv,
         Err(e) => {
             tracing::warn!(error = %e, "probe media di proses anak gagal; diulang di proses ini");
-            crate::discovery::inventory()
+            fallback()
         }
     }
 }
@@ -335,6 +365,27 @@ mod tests {
     use gst::prelude::*;
 
     use super::*;
+
+    #[test]
+    fn non_ascii_paths_survive_the_child_encoding() {
+        for p in [
+            "/home/budi/Video/Rekaman layar 2026-12-20.mkv",
+            "/home/jürgen/Видео/録画 ✓.webm",
+            r"C:\Users\Zoë\Videos\Recco\naïve.mp4",
+        ] {
+            let p = PathBuf::from(p);
+            assert_eq!(path_from_bytes(&path_bytes(&p)), p);
+            assert!(!path_bytes(&p).contains(&0), "NUL adalah pemisah rekaman");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_unix_names_are_kept_byte_for_byte() {
+        use std::os::unix::ffi::OsStrExt;
+        let p = PathBuf::from(std::ffi::OsStr::from_bytes(b"/tmp/rekaman-\xff\xfe.mkv"));
+        assert_eq!(path_from_bytes(&path_bytes(&p)), p);
+    }
 
     #[test]
     fn library_roundtrip_and_reject_truncation() {
@@ -430,8 +481,10 @@ mod tests {
             }],
             system_sources: vec![],
             notes: vec!["catatan".into()],
+            installer: Installer::Zypper,
         };
         let back = decode(&encode(&inv)).unwrap();
+        assert_eq!(back.installer, Installer::Zypper);
         assert_eq!(back.runtime, inv.runtime);
         assert_eq!(back.screen_capture, Ok(()));
         assert_eq!(back.follow_mouse, Ok(()));

@@ -17,11 +17,11 @@ use recco_platform::media::{
 use recco_platform::{Receiver, media::RecordingControl};
 
 use crate::finalize;
-use crate::recorder::{self, AudioInput, Role, VideoInput};
+use crate::recorder::{self, AudioInput, NoSources, Role, SyntheticVideo};
 
 fn inv() -> &'static MediaInventory {
     static INV: std::sync::OnceLock<MediaInventory> = std::sync::OnceLock::new();
-    INV.get_or_init(crate::discovery::inventory)
+    INV.get_or_init(|| crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY))
 }
 
 fn has_mp4() -> bool {
@@ -69,6 +69,7 @@ fn request(dir: &Path, container: &str) -> RecordingRequest {
         separate_audio: false,
         follow_size: (1280, 720),
         keystrokes: None,
+        target: None,
     }
 }
 
@@ -109,7 +110,14 @@ fn record_with(
     pause: Duration,
 ) -> PathBuf {
     let (tx, rx) = recco_platform::bounded(64);
-    let s = recorder::start(req, VideoInput::Synthetic, audio, tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        audio,
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait(&rx, |e| *e == RecordingEvent::Recording);
     for (i, seg) in segments.iter().enumerate() {
         if i > 0 {
@@ -328,7 +336,14 @@ fn interrupted_mp4_recording_is_recovered_as_mp4() {
     let req = request(&dir, "mp4");
     let working = req.working_path.clone();
     let (tx, rx) = recco_platform::bounded(64);
-    let s = recorder::start(req, VideoInput::Synthetic, audio(), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        audio(),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait(&rx, |e| *e == RecordingEvent::Recording);
     sleep_pumping(&rx, Duration::from_secs(3));
     // Salinan berkas kerja saat masih ditulis = keadaan disk setelah SIGKILL (tanpa EOS, tanpa indeks).

@@ -22,8 +22,8 @@ TARGET_DIR  ?= target
 DIST_DIR    ?= dist/release
 ENV         := source scripts/dev-env.sh &&
 
-.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release run run-release \
-        verify boundaries audit deps system-test install-desktop uninstall-desktop sysroot clean
+.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release build\:appimage test-appimage run run-release \
+        verify boundaries audit deps deps-debian deps-fedora deps-arch deps-opensuse system-test install-desktop uninstall-desktop sysroot clean
 
 ##@ Development
 help: ## Tampilkan daftar target
@@ -67,6 +67,14 @@ build\:release: ## Build rilis + paket .deb, checksum SHA-256, dan pemeriksaan p
 	$(ENV) $(CARGO) build -p $(PACKAGE) --release --locked $(CARGO_FLAGS)
 	bash scripts/package-deb.sh $(TARGET_DIR)/release/$(APP_NAME) $(DIST_DIR)
 
+build\:appimage: ## AppImage x86_64 + .zsync, checksum, dan uji isi di dist/release (RECCO_APPIMAGE_CODECS=slim|full)
+	$(ENV) $(CARGO) build -p $(PACKAGE) --release --locked $(CARGO_FLAGS)
+	bash scripts/package-appimage.sh $(TARGET_DIR)/release/$(APP_NAME) $(DIST_DIR)
+	bash scripts/test-appimage.sh $$(ls -t $(DIST_DIR)/Recco-*.AppImage | head -n1)
+
+test-appimage: ## Uji AppImage terbaru di dist/release; CONTAINERS=1 untuk uji di kontainer distro (docker/podman)
+	bash scripts/test-appimage.sh $(if $(CONTAINERS),--containers) $$(ls -t $(DIST_DIR)/Recco-*.AppImage | head -n1)
+
 run: build ## Build lalu jalankan Recco
 	$(ENV) $(TARGET_DIR)/$(call profile_dir,$(BUILD_PROFILE))/$(APP_NAME) $(RUN_ARGS)
 
@@ -103,6 +111,20 @@ deps: ## Tampilkan dependensi sistem dan alat yang dibutuhkan
 	@echo "  MP4 (H.264 + AAC), opsional: sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav"
 	@echo
 	@echo "Alat opsional: cargo-audit (make audit), python3 (make verify), desktop-file-utils (make install-desktop)"
+	@echo
+	@echo "Distro lain: make deps-debian, deps-fedora, deps-arch, deps-opensuse (hanya Ubuntu 26.10 yang tervalidasi)"
+
+deps-debian: ## Paket build dan runtime untuk Debian/Ubuntu
+	@bash scripts/deps.sh debian install
+
+deps-fedora: ## Paket build dan runtime untuk Fedora (belum divalidasi)
+	@bash scripts/deps.sh fedora install
+
+deps-arch: ## Paket build dan runtime untuk Arch (belum divalidasi)
+	@bash scripts/deps.sh arch install
+
+deps-opensuse: ## Paket build dan runtime untuk openSUSE (belum divalidasi)
+	@bash scripts/deps.sh opensuse install
 
 ##@ Packaging
 # Paket .deb: `make build:release` (lihat scripts/package-deb.sh). Target di bawah hanya integrasi desktop untuk

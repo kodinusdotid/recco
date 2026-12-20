@@ -1,0 +1,22 @@
+[package]
+name = "recco-platform-macos"
+description = "Recco (EKSPERIMENTAL, belum diuji di perangkat): backend media macOS di atas GStreamer (avfvideosrc, osxaudiosrc, VideoToolbox). Kosong di OS lain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Tidak ada crate baru: framework sistem (CoreGraphics, CoreFoundation, IOKit) dipanggil lewat `extern "C"`.
+[dependencies]
+recco-platform.workspace = true
+recco-core.workspace = true
+recco-i18n.workspace = true
+recco-gst.workspace = true
+gst.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

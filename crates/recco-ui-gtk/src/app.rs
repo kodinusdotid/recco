@@ -1,5 +1,6 @@
 //! `adw::Application`: siklus hidup, aksi, sinyal.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -32,6 +33,12 @@ pub struct UiInit {
     pub settings: Settings,
     /// Menyimpan pengaturan yang diubah pengguna.
     pub save_settings: SettingsSaver,
+    /// Folder cache aplikasi (gambar mini), sesuai konvensi OS.
+    pub cache_dir: PathBuf,
+    /// Folder berkas log (`recco.log`), sesuai konvensi OS; dibuka dari halaman Laporkan masalah.
+    pub log_dir: PathBuf,
+    /// Nama OS untuk banner "Eksperimental, belum diuji" (Windows, macOS); `None` untuk platform tervalidasi.
+    pub experimental: Option<String>,
 }
 
 impl std::fmt::Debug for UiInit {
@@ -67,6 +74,7 @@ pub fn run(init: UiInit) -> glib::ExitCode {
 }
 
 /// SIGINT/SIGTERM -> keluar anggun lewat main loop GTK (thread pemantau tidak menyentuh GTK secara langsung).
+#[cfg(unix)]
 fn watch_signals() {
     use signal_hook::consts::{SIGINT, SIGTERM};
     let mut signals = match signal_hook::iterator::Signals::new([SIGINT, SIGTERM]) {
@@ -92,6 +100,12 @@ fn watch_signals() {
         tracing::warn!(error = %e, "thread sinyal gagal dibuat");
     }
 }
+
+/// Windows: tidak ada SIGINT/SIGTERM untuk aplikasi GUI tanpa konsol. Penutupan jendela dan logoff ditangani
+/// GApplication/GTK; penangan Ctrl+C konsol tidak dipasang karena hanya relevan saat dijalankan dari terminal
+/// (keputusan terkecil, ADR-0004).
+#[cfg(not(unix))]
+fn watch_signals() {}
 
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     style::install(&init.settings.theme);
@@ -126,7 +140,19 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
             })
             .build()
     };
-    app.add_action_entries([quit, about, diagnostics]);
+    // Membuka halaman Laporkan masalah di jendela aktif (menu utama dan dialog galat rekaman).
+    let report_bug = gio::ActionEntry::builder("report-bug")
+        .activate(|app: &adw::Application, _, _| {
+            if let Some(w) = app.active_window() {
+                let _ = WidgetExt::activate_action(
+                    &w,
+                    "win.navigate",
+                    Some(&crate::model::Section::Report.id().to_variant()),
+                );
+            }
+        })
+        .build();
+    app.add_action_entries([quit, about, diagnostics, report_bug]);
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
     // Pintasan rekam dipasang oleh jendela dari pengaturan pengguna (crate::shortcuts).

@@ -84,10 +84,13 @@ pub const KEYBOARD: &str = "recco-keyboard-regular-symbolic";
 pub const EXTERNAL: &str = "recco-arrow-up-right-from-square-symbolic";
 /// Salin ke clipboard.
 pub const COPY: &str = "recco-copy-regular-symbolic";
+/// Laporkan masalah.
+pub const BUG: &str = "recco-bug-symbolic";
 
 /// Semua ikon (untuk uji).
 #[cfg(test)]
-const ALL: [&str; 31] = [
+const ALL: [&str; 32] = [
+    BUG,
     EXPAND,
     CHECK,
     MOUSE,

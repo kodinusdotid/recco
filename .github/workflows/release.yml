@@ -4,6 +4,12 @@
 # - workflow_dispatch: artefak di halaman run (bagian Artifacts).
 # - tag v*: artefak, lalu .deb dan checksum dilampirkan ke GitHub Release untuk tag itu.
 #
+# Job tambahan (ADR-0004), tidak pernah menjadi syarat job `release` dan tidak pernah dilampirkan ke Release:
+# - appimage: AppImage slim di kontainer debian:trixie, diuji scripts/test-appimage.sh; artefak workflow saja.
+#   Pelampiran ke Release menunggu persetujuan pemilik (.claude/skills/release/SKILL.md).
+# - distro-check: cargo check di beberapa distro; hanya Ubuntu 26.10 yang wajib lulus.
+# - windows-experimental, macos-experimental: build EKSPERIMENTAL, belum diuji di perangkat, boleh gagal.
+#
 # Dibangun di kontainer Ubuntu 26.10 (target rilis): crate memakai GTK 4.16 dan libadwaita 1.6, dan Depends di .deb
 # dihitung dpkg-shlibdeps dari pustaka distribusi tempat paket akan dipasang.
 name: Release
@@ -102,6 +108,179 @@ jobs:
           path: |
             dist/release/SHA256SUMS
             dist/release/recco_*_amd64.deb.sha256
+          if-no-files-found: error
+
+  appimage:
+    name: AppImage slim (x86_64)
+    runs-on: ubuntu-latest
+    # Baseline glibc = glibc trixie (2.41). Tanpa FUSE: alat dan AppImage dijalankan dalam mode ekstrak.
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      CARGO_TERM_COLOR: always
+      RECCO_APPIMAGE_CODECS: slim
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - name: Pasang git
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git
+
+      - uses: actions/checkout@v4
+
+      - name: Tandai repo aman untuk git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Pasang paket sistem
+        run: |
+          apt-get install -y --no-install-recommends \
+            $(bash scripts/deps.sh debian build) $(bash scripts/deps.sh debian runtime) \
+            curl file binutils python3 zsync libglib2.0-bin pkgconf desktop-file-utils appstream \
+            gstreamer1.0-plugins-bad
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build dan uji AppImage
+        run: make build:appimage
+
+      - name: Unggah AppImage
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-linux-x86_64-appimage
+          path: |
+            dist/release/Recco-*-x86_64.AppImage
+            dist/release/Recco-*-x86_64.AppImage.zsync
+            dist/release/Recco-*-x86_64.AppImage.sha256
+            dist/release/build-info.txt
+          if-no-files-found: error
+
+  distro-check:
+    name: cargo check (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    # Distro dengan GTK < 4.16 atau libadwaita < 1.6 diperkirakan gagal; dicatat di docs/DEVELOPMENT.md, bukan
+    # diperbaiki dengan menurunkan versi.
+    continue-on-error: ${{ !matrix.required }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:26.10", family: debian, required: true }
+          - { image: "debian:trixie", family: debian, required: false }
+          - { image: "fedora:latest", family: fedora, required: false }
+          - { image: "archlinux:latest", family: arch, required: false }
+    steps:
+      - name: Pasang git
+        run: |
+          case "${{ matrix.family }}" in
+            debian) apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git curl ;;
+            fedora) dnf install -y git curl ;;
+            arch) pacman -Syu --noconfirm git curl ;;
+          esac
+
+      - uses: actions/checkout@v4
+
+      - name: Pasang paket build
+        run: |
+          case "${{ matrix.family }}" in
+            debian) DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(bash scripts/deps.sh debian build) ;;
+            fedora) dnf install -y $(bash scripts/deps.sh fedora build) ;;
+            arch) pacman -S --noconfirm --needed $(bash scripts/deps.sh arch build) ;;
+          esac
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo check
+        run: cargo check --locked --workspace
+
+  windows-experimental:
+    name: Windows (EKSPERIMENTAL, belum diuji)
+    runs-on: windows-latest
+    continue-on-error: true
+    # MSYS2 UCRT64: GTK4, libadwaita, dan GStreamer tersedia sebagai paket biner dengan pkg-config, dan Rust
+    # target x86_64-pc-windows-gnu dari paket yang sama. gvsbuild (MSVC) harus membangun GTK dari sumber di tiap
+    # run, jadi lebih lambat dan lebih rapuh. Nama paket [belum diverifikasi di run nyata].
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+
+      - name: cargo check
+        run: cargo check --locked -p recco-windows -p recco-platform-windows
+
+      - name: Build rilis
+        run: cargo build --release --locked -p recco-windows
+
+      - name: Zip portabel
+        shell: pwsh
+        run: |
+          $msys = '${{ steps.msys2.outputs.msys2-location }}'
+          $prefix = Join-Path $msys 'ucrt64'
+          $env:PATH = "$prefix\bin;$msys\usr\bin;$env:PATH"
+          ./scripts/package-windows.ps1 -Exe target/release/recco-windows.exe -Prefix $prefix -Out dist/windows
+
+      - name: Unggah zip
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-windows-x86_64-EKSPERIMENTAL-belum-diuji
+          path: |
+            dist/windows/*.zip
+            dist/windows/*.zip.sha256
+          if-no-files-found: error
+
+  macos-experimental:
+    name: macOS (EKSPERIMENTAL, belum diuji)
+    # macos-latest = Apple Silicon (aarch64-apple-darwin). Tanpa penandatanganan dan notarisasi.
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      # Formula gstreamer Homebrew memuat plugin base/good/bad/ugly/libav sekaligus [belum diverifikasi];
+      # scripts/package-macos.sh hanya menyalin plugin dari packaging/macos/plugins.txt.
+      - name: Pasang dependensi
+        run: brew install gtk4 libadwaita gstreamer pkgconf dylibbundler
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo check
+        run: cargo check --locked -p recco-macos -p recco-platform-macos
+
+      - name: Build rilis
+        run: cargo build --release --locked -p recco-macos
+
+      - name: Bundel .app dan .dmg
+        run: bash scripts/package-macos.sh target/release/recco-macos dist/macos
+
+      - name: Unggah .dmg
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recco-macos-aarch64-EKSPERIMENTAL-belum-diuji
+          path: |
+            dist/macos/*.dmg
+            dist/macos/*.dmg.sha256
+            dist/macos/build-info.txt
           if-no-files-found: error
 
   release:

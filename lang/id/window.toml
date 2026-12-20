@@ -13,6 +13,7 @@ navigation = "Navigasi"
 [menu]
 diagnostics = "Informasi sistem"
 about = "Tentang Recco"
+report = "Laporkan masalah"
 quit = "Keluar"
 
 [report]

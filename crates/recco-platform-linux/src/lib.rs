@@ -11,19 +11,13 @@ mod backend;
 mod cursor_meta;
 mod discovery;
 mod evdev;
-mod finalize;
 mod follow_capture;
 mod follow_frame;
 mod global_shortcuts;
 mod host_app;
-mod image_export;
-mod keystroke_overlay;
 mod memory;
-mod pipeline;
 mod portal;
-mod probe_ipc;
-mod recorder;
-mod thumbnail;
+mod video;
 
 use std::path::Path;
 
@@ -35,8 +29,13 @@ use recco_platform::media::{
 
 pub use backend::{LinuxCaptureBackend, ProbeInfo, Source};
 pub use host_app::register_host_app;
-pub use pipeline::{PipelineSpec, build_processing_description};
-pub use probe_ipc::{PROBE_ENV, child_main as media_probe_main};
+pub use recco_gst::probe_ipc::PROBE_ENV;
+
+/// Titik masuk proses anak probe media (`PROBE_ENV` diatur): inventaris Linux atau ringkasan rekaman.
+pub fn media_probe_main() -> std::process::ExitCode {
+    recco_gst::probe_ipc::child_main(discovery::inventory)
+}
+pub use recco_gst::pipeline::{PipelineSpec, build_processing_description};
 
 /// Implementasi `MediaPlatform` untuk Ubuntu (GNOME Wayland).
 #[derive(Debug, Default)]
@@ -52,7 +51,7 @@ impl LinuxMedia {
 
 impl MediaPlatform for LinuxMedia {
     fn inventory(&self) -> MediaInventory {
-        probe_ipc::inventory()
+        recco_gst::probe_ipc::inventory(discovery::inventory)
     }
 
     fn keystroke_support(&self) -> Result<(), String> {
@@ -64,21 +63,22 @@ impl MediaPlatform for LinuxMedia {
         request: RecordingRequest,
         events: Sender<RecordingEvent>,
     ) -> Result<Box<dyn RecordingControl>, String> {
+        use recco_gst::recorder::{AudioInput, Role};
         let mut audio = Vec::new();
         if let Some(dev) = &request.system_audio {
-            audio.push((
-                recorder::Role::System,
-                recorder::AudioInput::Monitor(dev.clone()),
-            ));
+            audio.push((Role::System, AudioInput::Monitor(dev.clone())));
         }
         if let Some(dev) = &request.microphone {
-            audio.push((
-                recorder::Role::Microphone,
-                recorder::AudioInput::Device(dev.clone()),
-            ));
+            audio.push((Role::Microphone, AudioInput::Device(dev.clone())));
         }
-        let video = recorder::VideoInput::Portal(request.source);
-        let s = recorder::start(request, video, audio, events)?;
+        let video = video::PortalVideo::new(request.source);
+        let s = recco_gst::recorder::start(
+            request,
+            video,
+            audio,
+            std::sync::Arc::new(video::LinuxSources),
+            events,
+        )?;
         Ok(Box::new(s))
     }
 
@@ -88,15 +88,15 @@ impl MediaPlatform for LinuxMedia {
         container: Container,
         final_path: &Path,
     ) -> Result<RecordingResult, String> {
-        finalize::finalize(working, container, final_path)
+        recco_gst::finalize::finalize(working, container, final_path)
     }
 
     fn inspect(&self, path: &Path) -> Result<MediaInfo, String> {
-        finalize::inspect(path)
+        recco_gst::finalize::inspect(path)
     }
 
     fn describe(&self, paths: &[std::path::PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
-        probe_ipc::library(paths, thumbnails)
+        recco_gst::probe_ipc::library(paths, thumbnails)
     }
 
     fn screenshot(
@@ -151,33 +151,12 @@ async fn screenshot(
     let png = std::fs::read(&src)
         .map_err(|e| screenshot_failed("Screenshot tidak dapat diambil. Coba lagi.", &e))?;
     // Dimensi dikembalikan dari gambar yang benar-benar dienkode, bukan dari permintaan.
-    image_export::save(&png, dest, export)
+    recco_gst::image_export::save(&png, dest, export)
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod recording_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod audio_independence_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod window_size_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod keystroke_tests;
-
-#[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::cast_precision_loss
-)]
-mod mp4_tests;
 
 #[cfg(test)]
 #[allow(

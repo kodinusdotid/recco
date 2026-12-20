@@ -744,6 +744,7 @@ fn build_ui(ctx: &Rc<Ctx>, shell: &Shell, section: Section) {
 
     let menu = gio::Menu::new();
     menu.append(Some(t!("window.menu.diagnostics")), Some("app.diagnostics"));
+    menu.append(Some(t!("window.menu.report")), Some("app.report-bug"));
     menu.append(Some(t!("window.menu.about")), Some("app.about"));
     menu.append(Some(t!("window.menu.quit")), Some("app.quit"));
     let menu_btn = gtk::MenuButton::builder()
@@ -759,6 +760,18 @@ fn build_ui(ctx: &Rc<Ctx>, shell: &Shell, section: Section) {
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
+    // Platform eksperimental (ADR-0004 K6): selalu terlihat, tidak dapat ditutup.
+    if let Some(os) = &ctx.init.experimental {
+        let banner = adw::Banner::builder()
+            .title(format!(
+                "{}: {}",
+                t!("platform.banner.experimental_title"),
+                tf!("platform.banner.experimental_body", os = os)
+            ))
+            .revealed(true)
+            .build();
+        view.add_top_bar(&banner);
+    }
     view.add_top_bar(toolbar.widget());
     view.set_content(Some(&split));
 

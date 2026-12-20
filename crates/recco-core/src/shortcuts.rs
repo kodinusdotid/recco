@@ -58,7 +58,7 @@ impl ShortcutAction {
 
 /// Pintasan lain di Recco yang tidak boleh dipakai ulang (akselerator GTK, nama fungsinya).
 #[must_use]
-pub fn reserved() -> [(&'static str, &'static str); 9] {
+pub fn reserved() -> [(&'static str, &'static str); 10] {
     [
         ("<Control>q", recco_i18n::t!("core.reserved.quit")),
         ("<Control>d", recco_i18n::t!("core.reserved.diagnostics")),
@@ -69,6 +69,7 @@ pub fn reserved() -> [(&'static str, &'static str); 9] {
         ("<Alt>5", recco_i18n::t!("core.reserved.recording")),
         ("<Alt>6", recco_i18n::t!("core.reserved.output")),
         ("<Alt>7", recco_i18n::t!("core.reserved.about")),
+        ("<Alt>8", recco_i18n::t!("core.reserved.report")),
     ]
 }
 
@@ -274,5 +275,19 @@ mod tests {
         assert!(conflict(ShortcutAction::Pause, "a", &all).is_some());
         assert!(conflict(ShortcutAction::Pause, "Escape", &all).is_some());
         assert_eq!(conflict(ShortcutAction::Pause, "F9", &all), None);
+    }
+
+    #[test]
+    fn navigation_keys_one_to_eight_are_reserved() {
+        for n in 1..=8 {
+            let accel = format!("<Alt>{n}");
+            assert!(
+                conflict(ShortcutAction::Screenshot, &accel, &[]).is_some(),
+                "{accel} belum dicadangkan"
+            );
+        }
+        let why = conflict(ShortcutAction::Screenshot, "<alt>8", &[]).unwrap();
+        assert!(why.contains("Laporkan masalah"), "{why}");
+        assert_eq!(conflict(ShortcutAction::Screenshot, "<Alt>9", &[]), None);
     }
 }

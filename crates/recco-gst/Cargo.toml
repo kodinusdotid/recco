@@ -1,0 +1,26 @@
+[package]
+name = "recco-gst"
+description = "Recco: bagian media yang dipakai semua OS (GStreamer): perekam, encoder, finalisasi, thumbnail, keystroke, probe proses anak. Bukan crate netral."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+recco-platform.workspace = true
+recco-core.workspace = true
+gst.workspace = true
+gst-app.workspace = true
+gst-video.workspace = true
+gst-pbutils.workspace = true
+async-io.workspace = true
+futures-lite.workspace = true
+image.workspace = true
+pangocairo.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

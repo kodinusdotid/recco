@@ -11,10 +11,42 @@ use std::time::Instant;
 
 use gst::prelude::*;
 use pangocairo::{cairo, pango};
+use recco_core::keystroke::KeyState;
 use recco_core::keystroke::{KeystrokeStyle, Shown, Tracker, overlay_scale, stack_positions};
 use recco_platform::media::KeystrokeOverlay;
 
-use crate::evdev::{self, Input};
+/// Satu kejadian masukan yang relevan untuk overlay. Kode tombol memakai penomoran evdev Linux
+/// (`linux/input-event-codes.h`) di semua OS; pembaca Windows/macOS menerjemahkan kodenya sendiri ke penomoran ini.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Input {
+    /// Tombol keyboard atau tombol tetikus.
+    Key(u16, KeyState),
+    /// Gulir (`true` = ke atas).
+    Wheel(bool),
+}
+
+/// Penerima kejadian dari pembaca tombol.
+pub type KeySink = Arc<dyn Fn(Input) + Send + Sync>;
+
+/// Pembaca tombol milik OS (evdev di Linux, hook keyboard di Windows, `CGEventTap` di macOS). Kejadian hanya
+/// diteruskan ke overlay di memori, tidak pernah dicatat ke log atau disimpan.
+pub trait KeyReader: Send + Sync {
+    /// Mulai membaca keyboard (dan tetikus bila `mouse`). Pembaca berhenti saat nilai yang dikembalikan di-drop.
+    ///
+    /// # Errors
+    /// Alasan untuk pengguna bila tombol tidak dapat dibaca (mis. izin).
+    fn start(&self, mouse: bool, sink: KeySink) -> Result<Box<dyn Send>, String>;
+}
+
+/// Pembaca yang selalu menolak: untuk uji dan OS tanpa pembaca tombol.
+#[derive(Debug, Default)]
+pub struct NoKeyReader;
+
+impl KeyReader for NoKeyReader {
+    fn start(&self, _mouse: bool, _sink: KeySink) -> Result<Box<dyn Send>, String> {
+        Err("pembaca tombol tidak tersedia".to_owned())
+    }
+}
 
 /// Tinggi huruf keycap pada skala 1 (video 1080p), piksel.
 const BASE_FONT_PX: f64 = 32.0;
@@ -30,19 +62,22 @@ struct Rendered {
 }
 
 /// Status overlay satu rekaman, dibagi antara thread pembaca tombol, thread streaming GStreamer, dan UI.
-pub(crate) struct Keys {
+pub struct Keys {
     style: KeystrokeStyle,
     tracker: Mutex<Tracker>,
     enabled: AtomicBool,
     active: AtomicBool,
-    reader: Mutex<Option<evdev::Reader>>,
+    reader: Mutex<Option<Box<dyn Send>>>,
+    readers: Arc<dyn KeyReader>,
     epoch: Instant,
     frame: Mutex<(u32, u32)>,
     cache: Mutex<Vec<Rendered>>,
 }
 
 impl Keys {
-    pub(crate) fn new(o: &KeystrokeOverlay) -> Arc<Self> {
+    /// Overlay untuk satu rekaman; tombol dibaca lewat `readers` selama rekaman berjalan.
+    #[must_use]
+    pub fn new(o: &KeystrokeOverlay, readers: Arc<dyn KeyReader>) -> Arc<Self> {
         let style = o.style.clamped();
         Arc::new(Self {
             style,
@@ -50,6 +85,7 @@ impl Keys {
             enabled: AtomicBool::new(o.enabled),
             active: AtomicBool::new(false),
             reader: Mutex::new(None),
+            readers,
             epoch: Instant::now(),
             frame: Mutex::new((0, 0)),
             cache: Mutex::new(Vec::new()),
@@ -61,7 +97,7 @@ impl Keys {
     }
 
     /// Teruskan satu kejadian ke penggabung (dari pembaca tombol, atau dari uji).
-    pub(crate) fn feed(&self, input: Input) {
+    pub fn feed(&self, input: Input) {
         let now = self.now_ms();
         if let Ok(mut t) = self.tracker.lock() {
             match input {
@@ -72,14 +108,14 @@ impl Keys {
     }
 
     /// Nyalakan atau matikan selama merekam.
-    pub(crate) fn set_enabled(self: &Arc<Self>, on: bool) {
+    pub fn set_enabled(self: &Arc<Self>, on: bool) {
         self.enabled.store(on, Ordering::SeqCst);
         tracing::info!(on, "keystroke diubah");
         self.sync_reader();
     }
 
     /// Rekaman berjalan (pipeline PLAYING) atau sudah berhenti.
-    pub(crate) fn set_active(self: &Arc<Self>, on: bool) {
+    pub fn set_active(self: &Arc<Self>, on: bool) {
         self.active.store(on, Ordering::SeqCst);
         self.sync_reader();
     }
@@ -97,7 +133,7 @@ impl Keys {
                     k.feed(ev);
                 }
             });
-            match evdev::Reader::start(self.style.mouse, sink) {
+            match self.readers.start(self.style.mouse, sink) {
                 Ok(r) => *reader = Some(r),
                 Err(e) => tracing::warn!(error = %e, "pembaca keystroke tidak dapat dimulai"),
             }
@@ -110,7 +146,7 @@ impl Keys {
     }
 
     /// Elemen `overlaycomposition` yang menggambar overlay ini.
-    pub(crate) fn element(self: &Arc<Self>) -> Result<gst::Element, String> {
+    pub fn element(self: &Arc<Self>) -> Result<gst::Element, String> {
         let el = gst::ElementFactory::make("overlaycomposition")
             .name("keystrokes")
             .build()
@@ -501,14 +537,17 @@ pub(crate) fn rendered_size(
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
-    use recco_core::keystroke::{Anchor, KeyState};
+    use recco_core::keystroke::Anchor;
 
     fn keys(style: KeystrokeStyle) -> Arc<Keys> {
         gst::init().unwrap();
-        Keys::new(&KeystrokeOverlay {
-            style,
-            enabled: true,
-        })
+        Keys::new(
+            &KeystrokeOverlay {
+                style,
+                enabled: true,
+            },
+            Arc::new(NoKeyReader),
+        )
     }
 
     #[test]

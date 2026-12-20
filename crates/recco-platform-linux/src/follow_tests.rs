@@ -15,7 +15,9 @@ use recco_core::naming;
 use recco_platform::media::{Preferences, RecordingEvent, RecordingRequest, SourceKind, resolve};
 use recco_platform::{Receiver, media::RecordingControl};
 
-use crate::recorder::{self, AudioInput, Role, VideoInput};
+use recco_gst::recorder::{self, AudioInput, Role};
+
+use crate::video::{FollowTestVideo, LinuxSources};
 
 /// Node video uji: pola bergerak (atau putih) `w`x`h` di PipeWire dengan `node.name` unik.
 struct TestNode {
@@ -88,6 +90,7 @@ fn request(dir: &Path, container: &str, size: (u32, u32), fps: u32) -> Option<Re
         separate_audio: false,
         follow_size: size,
         keystrokes: None,
+        target: None,
     })
 }
 
@@ -133,8 +136,9 @@ fn record_shots(
     let (tx, rx) = recco_platform::bounded(64);
     let s = recorder::start(
         req,
-        VideoInput::FollowTest(node.name.clone()),
+        FollowTestVideo::new(node.name.clone()),
         vec![(Role::System, AudioInput::Synthetic(440.0))],
+        std::sync::Arc::new(LinuxSources),
         tx,
     )
     .unwrap();
@@ -354,7 +358,7 @@ fn follow_reader_cost_per_frame() {
     use crate::follow_capture::{self, FollowConfig, FollowTarget};
     let node = TestNode::with_fps("perf", 1920, 1080, "smpte", 60);
     for draw_cursor in [false, true] {
-        let appsrc = follow_capture::make_appsrc().unwrap();
+        let appsrc = recco_gst::recorder::make_appsrc().unwrap();
         let sink = gst::ElementFactory::make("fakesink")
             .property("sync", false)
             .build()

@@ -5,8 +5,8 @@
 | **Produk** | Recco — Cross-platform Screen Recording & Screenshot Suite |
 | **Application ID** | `id.kodinus.recco` |
 | **Vendor** | Kodinus Group (PT Kodingin Digital Nusantara) |
-| **Versi dokumen** | 0.7 (Draft; Phase 2 dibuka dengan otorisasi pemilik; scope: Ubuntu 26.10 saja) |
-| **Tanggal** | 2026-12-18 |
+| **Versi dokumen** | 0.8 (Draft; Phase 2 dibuka dengan otorisasi pemilik; satu-satunya platform tervalidasi: Ubuntu 26.10; Windows/macOS eksperimental tanpa validasi) |
+| **Tanggal** | 2026-12-20 |
 | **Platform** | Ubuntu Linux 24.04 LTS+ (GNOME; Wayland-first, X11 compatibility) dan Windows 10 / Windows 11 |
 | **Bahasa** | Rust |
 | **Lisensi source code** | MIT (brand/logo dikecualikan, lihat §18) |
@@ -26,6 +26,7 @@
 | 0.4 | Refinement kesiapan engineering (ADR-0001, ADR-0002, matriks codec, readiness, §12.7, §18.7, §19.4, ENC-13, AC-30, R32, R33, OQ-23..25). |
 | **0.5** | **Phase 1 aktif; lifecycle resmi lima fase.** Phase 0 Foundation & Setup · **Phase 1 Technical Validation & PoC (aktif)** · **Phase 2 Core Product Implementation (implementasi kode; tidak ada fase perencanaan di antara 1 dan 2)** · Phase 3 Platform Completion & Feature Expansion · Phase 4 Stabilization & Release. M1–M4 tetap milestone produk terpisah (§20.2.1). Fase lama 2–9 dilebur (§20.2). Gate A–D didefinisikan ulang sebagai gate transisi Phase 1 → 2 dengan mekanisme penerimaan risiko dan isolasi legal (§28). §26.5 dipetakan ke fase/slice baru. Phase 1 dijalankan: bukti di `docs/adr/evidence/` dan register di `docs/engineering-readiness.md`. Tidak ada ID requirement, OQ, atau milestone yang diubah; tidak ada spike dinyatakan PASSED tanpa bukti. |
 | **0.6** | **Keputusan scope platform (pemilik produk, 2026-12-19): rilis awal hanya Ubuntu 26.10** (GNOME, Wayland, PipeWire, Mutter; GTK4 + libadwaita). Windows, Ubuntu 24.04/GNOME 46, dan distro lain dinyatakan **di luar scope awal** (bukan *validated*, bukan dihapus: ID requirement, OQ, dan spike tetap; status spike Windows menjadi OUT OF SCOPE). Baru: §5.0 (keputusan dan konsekuensi), §20.5 (prioritas pengembangan), OQ-26, OQ-27, R34; M2–M4 dan v1.0 Windows **DITUNDA**; OQ-2, 4, 17, 18, 19, 20 ditutup/moot; Gate A–D dinilai ulang untuk scope baru (§28). Fakta platform 26.10 diverifikasi di host (`docs/adr/evidence/S-14/target_platform_ubuntu-26.10.txt`). Tidak ada perubahan lisensi, kepemilikan, atau ID. |
+| **0.8** | **Permintaan pemilik (2026-12-20): AppImage, lintas distro Linux, serta macOS dan Windows eksperimental tanpa validasi.** Keputusan dan risikonya di `docs/adr/ADR-0004-multi-platform-and-packaging.md`. macOS berubah dari non-goal menjadi **EXPERIMENTAL (tanpa validasi)**; Windows dari DEFERRED menjadi **EXPERIMENTAL (tanpa validasi)**. AppImage (varian slim tanpa x264/libav) dan Flatpak menjadi jalur distribusi untuk distro selain Ubuntu 26.10 dengan tingkat "dikompilasi di CI tanpa uji". Ini **bukan** validasi platform dan **tidak** membuka Gate A–D; Ubuntu 26.10 GNOME Wayland tetap satu-satunya platform tervalidasi (§5.0). Tidak ada ID requirement, OQ, risiko, atau spike yang dihapus. |
 | **0.7** | **Phase 2 dibuka (otorisasi pemilik, 2026-12-19).** Dicatat sebagai *explicit owner authorization to proceed with outstanding Phase 1 risks* (§28.5): Gate A–D **tidak** diubah menjadi PASSED; seluruh bukti, blocker, dan keputusan Phase 1 dipertahankan; risiko terbuka OR-1..OR-11 punya mitigasi dan acceptance criteria. Penegasan scope: **tidak ada fitur AI** di Recco; **"AI-1" adalah *Architecture Issue* 1 (§10.10), bukan fitur produk**; tafsiran keliru pada §20.2.3 v0.6 dihapus. Encode HW bukan blocker M1; jalur software wajib tersedia. Slice 1 (Application Skeleton) dimulai; desain dan batas slice: `docs/ARCHITECTURE.md`. Tidak ada perubahan ID, lisensi, atau kepemilikan. |
 
 ### Konvensi penulisan
@@ -194,7 +195,7 @@ Application ID dipakai konsisten; format metadata menyesuaikan platform. **[A]**
 - Bukan pengganti OBS Studio: tanpa scene composition kompleks, mixer multi-source arbitrer, streaming RTMP.
 - Bukan video editor (trimming sederhana hanya roadmap).
 - **Tanpa** cloud, akun, subscription, upload otomatis, telemetry.
-- **Tanpa** macOS pada fase ini; Windows 7/8.x tidak didukung; ARM64 Windows dan Linux ARM belum ditargetkan.
+- macOS **EXPERIMENTAL (tanpa validasi)** sejak v0.8: kode ada, belum pernah dijalankan di perangkat, tanpa komitmen rilis (ADR-0004). Windows 7/8.x tidak didukung; ARM64 Windows dan Linux ARM belum ditargetkan.
 - **Tanpa** DLL injection/graphics API hooking pada MVP; tidak ada klaim kompatibilitas "semua game" (§13).
 - **Tanpa** dukungan resmi desktop environment non-GNOME di Linux pada MVP (KDE/wlroots/COSMIC/Cinnamon = Tier 3, best effort; lihat §5.1). Distro Debian-based selain Ubuntu dilayani lewat Flatpak (Tier 2).
 - **Tanpa** fitur yang bertentangan dengan privasi (stealth recording, scheduled/auto recording tersembunyi).
@@ -226,6 +227,16 @@ Application ID dipakai konsisten; format metadata menyesuaikan platform. **[A]**
 - **Keterbatasan encode HW di 26.10 (terukur):** arsip 26.10 tidak menyediakan plugin `va` GStreamer; plugin `qsv` memuat 0 elemen pada GPU referensi (Comet Lake, Gen 9.5); driver libva iHD (universe, tidak terpasang default) mampu encode H.264 pada tingkat libva. Jalur HW H.264 via GStreamer **BLOCKED** pada host referensi (ENC-07 memang bukan M1; §19.4).
 - **Rilis sementara (interim):** 26.10 adalah rilis interim Ubuntu, bukan LTS, dengan masa dukungan jauh lebih pendek daripada LTS **[F]**. Ini bukan alasan mengubah keputusan, tetapi menjadi risiko produk (R34, OQ-26).
 
+**Penegasan v0.8 (2026-12-20, ADR-0004).** Keputusan di atas **tetap berlaku**: Ubuntu 26.10 GNOME Wayland adalah satu-satunya platform **tervalidasi** dan satu-satunya yang dihitung untuk Gate dan acceptance criteria. Atas permintaan pemilik, tiga perluasan dikerjakan tanpa mengubah status itu:
+
+| Perluasan | Tingkat dukungan | Arti |
+|---|---|---|
+| AppImage (varian slim) dan Flatpak untuk distro Linux lain; desktop non-GNOME | **Dikompilasi di CI tanpa uji** | Build dan uji asap tanpa layar di CI; tidak ada uji perekaman di sesi desktop nyata; Tier 3 (§5.1) untuk desktop non-GNOME |
+| Windows 10/11 | **EXPERIMENTAL (tanpa validasi)** | Kode lengkap ditulis (`recco-platform-windows`, `recco-windows`); belum pernah dijalankan di perangkat |
+| macOS | **EXPERIMENTAL (tanpa validasi)** | Kode lengkap ditulis (`recco-platform-macos`, `recco-macos`); belum pernah dijalankan di perangkat |
+
+Status EXPERIMENTAL **bukan** *validated*, bukan komitmen rilis, dan tidak menghidupkan kembali M2–M4. Kriteria naik tingkat ada di ADR-0004 §5.
+
 ### 5.1 Target platform (peta jangka panjang; **hanya baris Ubuntu 26.10 yang aktif**, lihat §5.0)
 
 | Platform | Dukungan | Catatan |
@@ -238,10 +249,11 @@ Application ID dipakai konsisten; format metadata menyesuaikan platform. **[A]**
 | Debian 12 (bookworm) | **DI LUAR SCOPE awal (§5.0)**; semula Tier 2 via Flatpak | Library native (GTK4/libadwaita) diperkirakan jauh di bawah baseline **[A]**; build `.deb` native tidak ditargetkan kecuali baseline diturunkan (OQ-17) |
 | Linux Mint (Cinnamon/XFCE/MATE), distro berbasis X11 | **DI LUAR SCOPE awal (§5.0)**; semula Tier 3 | Sesi X11 default; portal ScreenCast belum tentu tersedia di backend portal DE tersebut **[A]** → bila ditargetkan, **backend X11 native (S-2) wajib**; dinaikkan ke Tier 2 hanya jika OQ-18 = ya. Edisi Mint yang berbasis paket Ubuntu 24.04 mungkin dapat memakai `.deb` **[A]** (S-14) |
 | KDE Plasma, wlroots, **Pop!_OS 24.04 (COSMIC)** | **DI LUAR SCOPE awal (§5.0)**; semula Tier 3 | Backend portal masing-masing (COSMIC punya compositor & portal backend sendiri **[A]**); bukan target resmi MVP |
-| **Windows 11** | **DI LUAR SCOPE awal (§5.0; DEFERRED)**; semula actively supported | Build minimum per fitur dicatat di W-10 |
-| **Windows 10** | **DI LUAR SCOPE awal (§5.0; DEFERRED)**; semula compatibility target | Windows 10 telah melewati akhir dukungan standar Microsoft (14 Okt 2025) kecuali program ESU **[F]**; rekomendasi: build minimum 22H2 (19045) **[R]**. API tertentu punya syarat build lebih tinggi (cursor toggle WGC, border WGC, process loopback WASAPI) **[A]**. |
+| **Windows 11** | **EXPERIMENTAL (tanpa validasi), sejak v0.8**; semula actively supported, lalu DEFERRED (v0.6) | Build minimum per fitur dicatat di W-10 |
+| **Windows 10** | **EXPERIMENTAL (tanpa validasi), sejak v0.8**; semula compatibility target, lalu DEFERRED (v0.6) | Windows 10 telah melewati akhir dukungan standar Microsoft (14 Okt 2025) kecuali program ESU **[F]**; rekomendasi: build minimum 22H2 (19045) **[R]**. API tertentu punya syarat build lebih tinggi (cursor toggle WGC, border WGC, process loopback WASAPI) **[A]**. |
 | Windows "N/KN" | **DI LUAR SCOPE awal (§5.0)**; semula perlu penanganan | Tanpa Media Feature Pack, Media Foundation tidak tersedia **[F]**; deteksi + pesan jelas |
-| macOS, Windows ≤ 8.1, ARM | Tidak didukung | Non-goal |
+| **macOS** (Apple silicon) | **EXPERIMENTAL (tanpa validasi), sejak v0.8**; semula non-goal | GStreamer `avfvideosrc`/`osxaudiosrc`, VideoToolbox; izin TCC; tanpa notarisasi (ADR-0004) |
+| Windows ≤ 8.1, ARM Linux/Windows | Tidak didukung | Non-goal |
 
 **Definisi tier Linux:** *Tier 1* = actively supported: diuji tiap rilis, bug P0/P1 memblokir rilis. *Tier 2* = diuji tiap rilis minor via Flatpak (smoke + capture), bug diperbaiki dengan prioritas normal, tidak memblokir rilis. *Tier 3* = tanpa jaminan; laporan komunitas, diagnostik (PLAT-01) menampilkan kemampuan yang terdeteksi.
 
@@ -634,7 +646,7 @@ Kolom: **Wl** = Linux Wayland (GNOME), **X11** = Linux X11, **W10** = Windows 10
 
 | ID | Requirement | Pri | Acceptance Criteria |
 |---|---|---|---|
-| PLAT-01 | **Environment diagnostics**: sesi (Wayland/X11), versi portal/PipeWire/GStreamer, build Windows, encoder, device audio/kamera, izin. Satu halaman, dapat disalin untuk bug report (tanpa data pribadi). | P0/P0 | Semua kapabilitas yang memengaruhi matrix terlihat. |
+| PLAT-01 | **Environment diagnostics**: sesi (Wayland/X11), versi portal/PipeWire/GStreamer, build Windows, encoder, device audio/kamera, izin. Satu halaman, dapat disalin untuk bug report (tanpa data pribadi). Teks yang sama dipakai halaman **Laporkan masalah** (Alt+8), yang menautkan ke GitHub Issues tanpa mengirim apa pun sendiri (v0.8). | P0/P0 | Semua kapabilitas yang memengaruhi matrix terlihat. |
 | PLAT-02 | **`PlatformCapabilities`**: UI capability-driven (§5.2). | P0/P0 | Tidak ada tombol yang gagal diam-diam. |
 | PLAT-03 | Single instance + IPC (CLI: `--record`, `--stop`, `--toggle`, `--pause`, `--screenshot`). | P0/P0 | Instance kedua meneruskan perintah ke instance pertama. |
 | PLAT-04 | Tray/status icon (Windows: kontrol dan indikator saat jendela diminimalkan; mendukung NFR-S2). | P2/P0 | Ikon menampilkan state rekam; menu Stop/Pause berfungsi. |
@@ -922,7 +934,9 @@ recco/
 │   ├── recco-platform/              # traits + tipe netral
 │   ├── recco-platform-linux/        # portal, PipeWire, X11, D-Bus
 │   ├── recco-platform-windows/      # WGC, DXGI, WASAPI, MF, hotkey, tray, game detect
-│   ├── recco-media/                 # pipeline, encoder catalog, finalize/remux/recovery
+│   ├── recco-media/                 # pipeline, encoder catalog, finalize/remux/recovery (diwujudkan sebagai recco-gst, ADR-0004)
+│   ├── recco-platform-macos/        # avfvideosrc, osxaudiosrc, TCC, hotkey (EXPERIMENTAL, ADR-0004)
+│   ├── recco-macos/                 # bin: composition root macOS (EXPERIMENTAL)
 │   ├── recco-replay/                # ring buffer (feature-gated; W-7)
 │   ├── recco-screenshot/
 │   ├── recco-store/                 # config, profiles, library, journal
@@ -940,6 +954,8 @@ recco/
 ├── po/                              # i18n
 ├── packaging/
 │   ├── flatpak/  debian/            # id.kodinus.recco
+│   ├── appimage/  arch/  rpm/       # v0.8 (ADR-0004)
+│   ├── macos/                       # .app/.dmg (EXPERIMENTAL)
 │   └── windows/  wix/ msix/ portable/
 ├── tests/  tools/                   # e2e, benchmark, A/V sync probe
 └── .github/workflows/               # CI Linux + Windows
@@ -1974,7 +1990,7 @@ P = Probabilitas, S = Severity (Rendah / Sedang / Tinggi).
 |---|---|---|---|
 | **`.deb`** | Native Ubuntu; memakai GStreamer/PipeWire sistem; codec lewat paket distro | Terikat versi library per rilis distro; satu build per target (Ubuntu 24.04; Debian 13 bila lolos uji) | **Utama awal untuk Ubuntu 24.04+** (Tier 1) |
 | **Flatpak** (`id.kodinus.recco`) | Sandbox + portal; runtime GNOME mengunci versi GTK/libadwaita/GStreamer **independen dari distro** | Codec H.264/AAC terbatas di runtime (S-14); VA-API perlu extension | **Utama jangka panjang dan satu-satunya jalur untuk distro Debian-based selain Ubuntu (Debian 12/13, Zorin, Mint LMDE)**; Mint edisi Ubuntu-based dan Zorin berbasis Ubuntu 24.04 mungkin dapat memakai `.deb` **[A]** (diverifikasi S-14) |
-| AppImage | Portabel | Bundling GTK4/GStreamer rapuh; integrasi portal/tema kurang | Tidak diprioritaskan |
+| AppImage | Portabel | Bundling GTK4/GStreamer rapuh; integrasi portal/tema kurang; baseline glibc mengikuti mesin build | **Sejak v0.8:** varian slim (tanpa x264/libav) untuk distro selain Ubuntu 26.10, tingkat "dikompilasi di CI tanpa uji" (ADR-0004 K2–K4) |
 | Snap / repo APT | Opsi pasca-1.0 | Maintenance | Evaluasi nanti |
 
 **Kebijakan baseline library [R]:** `.deb` native mengikuti versi Ubuntu 24.04 (di bawah). Fitur yang memerlukan API GTK/libadwaita lebih baru **tidak boleh** dipakai pada kode bersama tanpa fallback, sampai OQ-17 diputuskan. Distro dengan library lebih lama dilayani Flatpak, bukan dengan menurunkan baseline kode.

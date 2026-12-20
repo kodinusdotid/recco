@@ -25,6 +25,13 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         None,
         None,
     ));
+    version.add(&link_row(
+        t!("about.version.report"),
+        t!("about.version.report_subtitle"),
+        "app.report-bug",
+        None,
+        None,
+    ));
 
     let license = group(t!("about.license.title"), None);
     license.add(&value_row(

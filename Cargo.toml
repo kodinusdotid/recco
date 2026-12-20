@@ -7,6 +7,7 @@ version = "0.3.4"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
+repository = "https://github.com/kodinusdotid/recco"
 authors = [
     "Kodinus Group (PT Kodingin Digital Nusantara) <projects@kodinus.co.id>",
     "Cak Adi from Kodinus Group <cakadi@kodinus.co.id>",
@@ -20,6 +21,10 @@ recco-store = { path = "crates/recco-store" }
 recco-ui-gtk = { path = "crates/recco-ui-gtk" }
 recco-platform = { path = "crates/recco-platform" }
 recco-platform-linux = { path = "crates/recco-platform-linux" }
+recco-gst = { path = "crates/recco-gst" }
+recco-desktop = { path = "crates/recco-desktop" }
+recco-platform-windows = { path = "crates/recco-platform-windows" }
+recco-platform-macos = { path = "crates/recco-platform-macos" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 toml = "1"

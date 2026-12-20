@@ -18,6 +18,7 @@ use async_io::Async;
 use futures_lite::AsyncReadExt;
 use futures_lite::future::or;
 use recco_core::keystroke::KeyState;
+use recco_gst::keystroke_overlay::{Input, KeyReader, KeySink};
 
 const EV_KEY: u16 = 1;
 const EV_REL: u16 = 2;
@@ -34,13 +35,14 @@ pub(crate) const NO_PERMISSION: &str = "Recco tidak diizinkan membaca keyboard. 
      dibaca dari perangkat input, yang memerlukan grup input: jalankan \"sudo usermod -aG input $USER\", lalu keluar \
      dan masuk lagi. Anggota grup input dapat membaca semua tombol dari semua aplikasi.";
 
-/// Satu kejadian masukan yang relevan untuk overlay.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Input {
-    /// Tombol keyboard atau tombol tetikus.
-    Key(u16, KeyState),
-    /// Gulir (`true` = ke atas).
-    Wheel(bool),
+/// Pembaca tombol overlay di Linux.
+#[derive(Debug, Default)]
+pub(crate) struct Evdev;
+
+impl KeyReader for Evdev {
+    fn start(&self, mouse: bool, sink: KeySink) -> Result<Box<dyn Send>, String> {
+        Reader::start(mouse, sink).map(|r| Box::new(r) as Box<dyn Send>)
+    }
 }
 
 /// Perangkat input yang ditemukan di sysfs.

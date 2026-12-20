@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Hidup; ditulis **sebelum** kode produksi pertama (aturan rekayasa 2026-12-19) |
 | **Tanggal** | 2026-12-19 |
-| **Scope** | Ubuntu 26.10, GNOME Wayland, GTK4 + libadwaita (PRD §5.0). Windows, 24.04, distro lain: tidak dikerjakan |
+| **Scope** | Tervalidasi: Ubuntu 26.10, GNOME Wayland, GTK4 + libadwaita (PRD §5.0). Dikompilasi di CI tanpa uji: AppImage/Flatpak di distro lain, desktop non-GNOME. Eksperimental, belum diuji di perangkat: Windows, macOS (PRD v0.8, ADR-0004) |
 | **Sumber kebenaran** | PRD (requirement dan ID), ADR-0001/ADR-0002 (PENDING; bukti Phase 1). Dokumen ini hanya menetapkan **bentuk implementasi**; bila bertentangan, PRD menang |
 | **Otorisasi** | Phase 2 dibuka dengan risiko Phase 1 terbuka (PRD §28.5, OR-1..OR-11) |
 
@@ -28,18 +28,25 @@
 
 ## 2. Crate dan arah dependensi
 
-Hanya crate yang dibutuhkan slice berjalan yang dibuat. Crate lain pada PRD §10.9 (`recco-platform*`, `recco-media`, `recco-screenshot`, `recco-replay`, `recco-ui-win`, `recco-windows`) dibuat **ketika slice yang membutuhkannya dimulai**, tidak sebagai kerangka kosong.
+Hanya crate yang dibutuhkan slice berjalan yang dibuat. Sejak ADR-0004, bagian media yang tidak bergantung pada portal/PipeWire/evdev ada di `recco-gst`, dan crate Windows/macOS eksperimental dikompilasi kosong di OS lain. Crate lain pada PRD §10.9 (`recco-platform*`, `recco-media`, `recco-screenshot`, `recco-replay`, `recco-ui-win`, `recco-windows`) dibuat **ketika slice yang membutuhkannya dimulai**, tidak sebagai kerangka kosong.
 
 ```
-recco-linux (bin "recco", composition root)
-  ├── recco-ui-gtk          (GTK4 + libadwaita)
+recco-linux / recco-windows* / recco-macos*   (bin "recco", composition root per OS)
+  ├── recco-desktop            (bersama: logging, muat config, jembatan Settings, jalankan UI; ADR-0004)
+  ├── recco-ui-gtk             (GTK4 + libadwaita; dipakai ulang di semua OS, ADR-0004 K1)
   │     ├── recco-core
-  │     └── recco-platform  (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto)
-  ├── recco-platform-linux  (portal ScreenCast/Screenshot, PipeWire, GStreamer)
-  │     ├── recco-platform
-  │     └── recco-core
-  ├── recco-store           (config, path XDG)
-  └── recco-core            (error, state machine, diagnostics, penamaan berkas; std + thiserror)
+  │     └── recco-platform     (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto,
+  │                             saran paket per distro)
+  ├── recco-platform-linux     (portal ScreenCast/Screenshot/GlobalShortcuts, PipeWire, evdev, host_app, memory)
+  ├── recco-platform-windows*  (d3d11screencapturesrc, wasapi2src, RegisterHotKey, hook keyboard)
+  ├── recco-platform-macos*    (avfvideosrc, osxaudiosrc, izin TCC, CGEventTap untuk hotkey dan keystroke)
+  │     └── semuanya → recco-gst (GStreamer: perekam, encoder, finalisasi, thumbnail, keystroke, probe proses anak)
+  │                       ├── recco-platform
+  │                       └── recco-core
+  ├── recco-store              (config, path per OS: XDG di Linux)
+  └── recco-core               (error, state machine, diagnostics, penamaan berkas; std + thiserror)
+
+* EKSPERIMENTAL: `#![cfg(windows)]` / `#![cfg(target_os = "macos")]`, kosong di OS lain.
 ```
 
 | Crate | Tanggung jawab (Slice 1) | Dependensi eksternal |
@@ -48,8 +55,11 @@ recco-linux (bin "recco", composition root)
 | `recco-store` | Path XDG; `Config` TOML ber-versi skema, migrasi, fallback+backup bila korup (SET-09), tulis atomik | `serde`, `toml`, `thiserror` |
 | `recco-ui-gtk` | `adw::Application` (ID `id.kodinus.recco`), siklus hidup, jendela panel kontrol (toolbar rekam, navigasi samping, halaman), dialog diagnostik dan tentang, aksi; model tampilan murni (`model.rs`: kapabilitas → status kontrol) yang diuji tanpa display. Tidak bergantung pada `recco-store`: pengaturan diterima sebagai struct `Settings` + callback simpan dari composition root | `gtk4`, `libadwaita`, `tracing` |
 | `recco-platform` | Kontrak tanpa dependensi toolkit/media: `MediaPlatform` (inventaris, mulai rekam, finalisasi, inspeksi, screenshot), `RecordingRequest`/`RecordingEvent`/`RecordingControl`, `VideoCodec`/`AudioCodec`/`Container` + matriks kompatibilitas, `resolve()` (rantai Auto PRD §12.7) | `thiserror`, `async-channel` |
-| `recco-platform-linux` | Penemuan encoder dengan uji encode nyata (di proses anak), perangkat audio (penyedia perangkat PipeWire), perekam (portal → `pipewiresrc` video + audio → crop/encoder → MKV kerja; frame pemilihan wilayah), finalisasi/remux + validasi (`Discoverer`), screenshot portal | `gstreamer*`, `ashpd`, `async-io` |
-| `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), jalankan UI | `tracing`, `tracing-subscriber` |
+| `recco-gst` | Perakit pipeline rekaman (crop, skala, jeda, pratinjau, audio, MKV kerja) di belakang trait sumber per platform; penemuan encoder dengan uji encode nyata; finalisasi/remux + validasi (`Discoverer`); thumbnail; ekspor gambar; overlay keystroke (Pango + Cairo); protokol probe proses anak. **Bukan** crate netral | `gstreamer*`, `pangocairo`, `image`, `async-io` |
+| `recco-platform-linux` | Portal ScreenCast/Screenshot/GlobalShortcuts, sumber `pipewiresrc` video dan audio, perangkat audio (penyedia PipeWire), Sekitar Tetikus (konsumen PipeWire sendiri), evdev untuk keystroke, `host_app`, `malloc_trim`. `LinuxMedia` mendelegasikan sisanya ke `recco-gst` | `recco-gst`, `ashpd`, `pipewire`, `async-io` |
+| `recco-platform-windows`, `recco-platform-macos` | EKSPERIMENTAL (ADR-0004 K6): sumber video/audio, kandidat encoder, pintasan global, keystroke per OS | `recco-gst`; Windows: `windows`; macOS: framework sistem lewat `extern "C"` (tanpa crate tambahan) |
+| `recco-desktop` | Composition root bersama: logging, panic hook, muat konfigurasi, jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), banner eksperimental, jalankan UI | `tracing`, `tracing-subscriber` |
+| `recco-linux`, `recco-windows`, `recco-macos` | Binary per OS: pilih backend media dan kumpulkan diagnostik lingkungan, lalu `recco_desktop::run` | crate platform OS-nya |
 
 ## 3. Batas slice 1–5
 
@@ -105,7 +115,7 @@ CLI/IPC (`--record` dst.; PLAT-03 sisanya), `PlatformCapabilities` penuh (Slice 
 
 ### 4.4 Panel kontrol (pembaruan UI pasca-Slice 1)
 
-Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni `toolbar_model(RecordingState, &Capabilities)` dan `audio_indicator(..)`; aksi jendela `win.toggle-record` (Ctrl+R), `win.pause`, dan `win.navigate(s)` (Alt+1…7) menjadi satu-satunya sumber status aktif tombol.
+Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni `toolbar_model(RecordingState, &Capabilities)` dan `audio_indicator(..)`; aksi jendela `win.toggle-record` (Ctrl+R), `win.pause`, dan `win.navigate(s)` (Alt+1…8) menjadi satu-satunya sumber status aktif tombol.
 
 - **Toolbar rekam:** mode sumber (Layar/Jendela/Wilayah), tombol status audio sistem dan mikrofon (membuka halaman Audio), indikator status, waktu dan jeda (hanya saat sesi berjalan), tombol REC/STOP. Saat diam tetapi tidak dapat merekam, indikator menampilkan "Belum siap", bukan "Siap". Log `jendela utama ditampilkan` tetap memuat label `UiState` (uji sistem S1-AC2).
 - **Kapabilitas:** `Capabilities` (rekam, wilayah, jeda, audio sistem, mikrofon) diisi composition root; default konservatif = semua tidak tersedia dengan alasan. Kontrol yang belum berfungsi dinonaktifkan dengan alasan (PLAT-02) atau tidak ditampilkan (screenshot, daftar rekaman terbaru, level input).
@@ -153,7 +163,7 @@ Tata letak tetap tiga wilayah. Semua status kontrol diturunkan oleh fungsi murni
 
 **Meter level.** Selama sesi, tiap sumber audio aktif menampilkan `gtk::LevelBar` dari pesan elemen `level` (puncak dBFS, 10 kali per detik, rentang -60..0 dB, peluruhan 0,08 per pembaruan). Sumber mati atau tidak tersedia menampilkan status teks, bukan meter nol. Tidak ada meter saat diam: membuka mikrofon tanpa merekam akan menyalakan indikator privasi GNOME. Tanpa pesan level tidak ada animasi (tidak ada timer di UI untuk meter).
 
-**Pintasan** (`recco_core::shortcuts`, `recco-ui-gtk/src/shortcuts.rs`, `pages/keys.rs`). Aksi: mulai/hentikan (F12), jeda/lanjutkan (Shift+F12), screenshot (Ctrl+Shift+S); dapat dimatikan, diubah lewat dialog penangkap tombol, dan dikembalikan ke bawaan. Bentrok dideteksi dengan normalisasi tanpa GTK (urutan pengubah, alias Ctrl/Primary, huruf besar/kecil diabaikan) terhadap aksi lain dan pintasan tetap Recco (Ctrl+Q, Ctrl+D, Alt+1..7); tombol tanpa pengubah selain F1..F12 ditolak karena mengganggu pengetikan. Esc tidak dipakai sebagai pintasan berhenti (dipakai semua aplikasi; tetap dipakai untuk membatalkan pemilih wilayah). Di luar jendela: `MediaPlatform::global_shortcuts` (bawaan: tidak didukung) diimplementasikan di `recco-platform-linux/src/global_shortcuts.rs` dengan portal `org.freedesktop.portal.GlobalShortcuts` (ashpd fitur `global_shortcuts`, tanpa crate baru). Recco hanya mengusulkan tombol; GNOME meminta persetujuan dan dapat menggantinya. Tombol yang dipegang sistem tidak dipasang lagi sebagai akselerator jendela agar satu tekanan tidak memicu dua kali. Tanpa X11, tanpa penyadapan keyboard.
+**Pintasan** (`recco_core::shortcuts`, `recco-ui-gtk/src/shortcuts.rs`, `pages/keys.rs`). Aksi: mulai/hentikan (F12), jeda/lanjutkan (Shift+F12), screenshot (Ctrl+Shift+S); dapat dimatikan, diubah lewat dialog penangkap tombol, dan dikembalikan ke bawaan. Bentrok dideteksi dengan normalisasi tanpa GTK (urutan pengubah, alias Ctrl/Primary, huruf besar/kecil diabaikan) terhadap aksi lain dan pintasan tetap Recco (Ctrl+Q, Ctrl+D, Alt+1..8); tombol tanpa pengubah selain F1..F12 ditolak karena mengganggu pengetikan. Esc tidak dipakai sebagai pintasan berhenti (dipakai semua aplikasi; tetap dipakai untuk membatalkan pemilih wilayah). Di luar jendela: `MediaPlatform::global_shortcuts` (bawaan: tidak didukung) diimplementasikan di `recco-platform-linux/src/global_shortcuts.rs` dengan portal `org.freedesktop.portal.GlobalShortcuts` (ashpd fitur `global_shortcuts`, tanpa crate baru). Recco hanya mengusulkan tombol; GNOME meminta persetujuan dan dapat menggantinya. Tombol yang dipegang sistem tidak dipasang lagi sebagai akselerator jendela agar satu tekanan tidak memicu dua kali. Tanpa X11, tanpa penyadapan keyboard.
 
 **Nama berkas** (`recco_core::naming`). Pola `datetime` (bawaan) / `date` / `time` / `custom` dengan token `{prefix}` `{YYYY}` `{MM}` `{DD}` `{hh}` `{mm}` `{ss}` (waktu lokal saat REC). Pola khusus divalidasi sebelum disimpan; pola tidak sah tidak pernah dipakai (jatuh ke bawaan). Batang nama disanitasi (karakter terlarang di Linux/FAT/NTFS dan kontrol menjadi `-`, titik di depan dibuang agar tidak tersembunyi dan tidak bentrok dengan nama berkas kerja, maks. 180 byte). Ekstensi selalu dari kontainer yang dipakai. Tabrakan: `_2`, `_3`, ... terhadap berkas akhir maupun berkas kerja; tidak pernah menimpa. Screenshot memakai pola yang sama.
 

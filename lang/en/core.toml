@@ -38,6 +38,7 @@ audio = "Open Audio"
 recording = "Open Recording"
 output = "Open Output"
 about = "Open About"
+report = "Open Report a Bug"
 
 [naming]
 empty = "The name pattern can't be empty."

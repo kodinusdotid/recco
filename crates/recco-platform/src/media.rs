@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::install::{Installer, MissingComponent as M, install_hint, install_sentence};
 use crate::{Sender, VideoFrame};
 
 /// Codec video.
@@ -216,6 +217,8 @@ pub struct MediaInventory {
     pub system_sources: Vec<AudioDevice>,
     /// Catatan probe (encoder gagal, elemen hilang).
     pub notes: Vec<String>,
+    /// Cara menambah komponen yang hilang (keluarga distro, AppImage, Flatpak), untuk saran di pesan.
+    pub installer: Installer,
 }
 
 impl Default for MediaInventory {
@@ -232,6 +235,7 @@ impl Default for MediaInventory {
             microphones: Vec::new(),
             system_sources: Vec::new(),
             notes: Vec::new(),
+            installer: Installer::Unknown,
         }
     }
 }
@@ -303,9 +307,12 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         }
     };
     if videos.is_empty() {
-        return Err("Recco belum dapat merekam karena tidak ada encoder video yang berfungsi di komputer ini. \
-             Pasang paket gstreamer1.0-plugins-good (WebM) atau gstreamer1.0-plugins-ugly (MP4)."
-            .into());
+        return Err(format!(
+            "Recco belum dapat merekam karena tidak ada encoder video yang berfungsi di komputer ini. Untuk WebM, \
+             {}. Untuk MP4, {}.",
+            install_hint(inv.installer, &[M::GstGood]),
+            install_hint(inv.installer, &[M::GstUgly])
+        ));
     }
 
     let audios: Vec<Option<&AudioEncoder>> = if !p.audio {
@@ -314,9 +321,11 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         let mut a: Vec<_> = inv.audio_encoders.iter().collect();
         a.sort_by_key(|e| audio_rank(e));
         if a.is_empty() {
-            return Err("Audio aktif, tetapi tidak ada encoder audio yang berfungsi di komputer ini. Matikan audio \
-                 sistem dan mikrofon di halaman Audio, atau pasang paket gstreamer1.0-plugins-base."
-                .into());
+            return Err(format!(
+                "Audio aktif, tetapi tidak ada encoder audio yang berfungsi di komputer ini. Matikan audio sistem \
+                 dan mikrofon di halaman Audio, atau {}.",
+                install_hint(inv.installer, &[M::GstBase])
+            ));
         }
         a.into_iter().map(Some).collect()
     } else {
@@ -356,11 +365,10 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         vec![c]
     };
     if containers.is_empty() {
-        return Err(
-            "Tidak ada format berkas video yang tersedia di komputer ini. Pasang paket \
-             gstreamer1.0-plugins-good."
-                .into(),
-        );
+        return Err(format!(
+            "Tidak ada format berkas video yang tersedia di komputer ini. {}.",
+            install_sentence(inv.installer, &[M::GstGood])
+        ));
     }
 
     // Container lebih dulu (urutan format di atas), lalu encoder video dan audio sesuai peringkat.
@@ -377,7 +385,7 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
                             container: *c,
                             notice: None,
                         };
-                        return Ok(with_notice(sel, p));
+                        return Ok(with_notice(sel, p, inv.installer));
                     }
                     Err(e) => {
                         first_err.get_or_insert(e);
@@ -406,18 +414,21 @@ fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>, c: Container) -> S
         .audio_encoders
         .iter()
         .any(|e| e.codec == AudioCodec::Aac);
+    let hint = |m: &[M]| install_hint(inv.installer, m);
     match (h264, aac || !p.audio) {
         (false, false) => format!(
             "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264 dan audio AAC. Pilih \
-             WebM, atau pasang paket gstreamer1.0-plugins-ugly dan gstreamer1.0-libav."
+             WebM, atau {}.",
+            hint(&[M::GstUgly, M::GstLibav])
         ),
         (false, true) => format!(
-            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih WebM, atau \
-             pasang paket gstreamer1.0-plugins-ugly."
+            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih WebM, atau {}.",
+            hint(&[M::GstUgly])
         ),
         (true, false) => format!(
             "{f} dengan suara belum bisa dipakai karena komputer ini belum punya encoder audio AAC. Pilih \
-             WebM, matikan audio, atau pasang paket gstreamer1.0-libav."
+             WebM, matikan audio, atau {}.",
+            hint(&[M::GstLibav])
         ),
         (true, true) => format!(
             "Pilihan encoder saat ini tidak dapat disimpan sebagai {f}. Pilih encoder video Otomatis atau \
@@ -426,15 +437,15 @@ fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>, c: Container) -> S
     }
 }
 
-fn with_notice(mut s: Selection, p: &Preferences<'_>) -> Selection {
+fn with_notice(mut s: Selection, p: &Preferences<'_>, installer: Installer) -> Selection {
     let default_path = s.video.codec == VideoCodec::H264
         && s.container == Container::Mp4
         && s.audio.as_ref().is_none_or(|a| a.codec == AudioCodec::Aac);
     if p.container == AUTO && p.video_encoder == AUTO && !default_path {
         s.notice = Some(format!(
-            "MP4 belum tersedia di komputer ini, jadi rekaman disimpan sebagai {}. Untuk MP4, pasang paket \
-             gstreamer1.0-plugins-ugly dan gstreamer1.0-libav.",
-            s.container.label()
+            "MP4 belum tersedia di komputer ini, jadi rekaman disimpan sebagai {}. Untuk MP4, {}.",
+            s.container.label(),
+            install_hint(installer, &[M::GstUgly, M::GstLibav])
         ));
     }
     s
@@ -494,6 +505,18 @@ pub struct RecordingRequest {
     /// Overlay keystroke yang digambar ke dalam video. `None` = tidak dipasang (pembaca tombol tidak tersedia);
     /// `Some` dengan `enabled: false` = dipasang tetapi kosong, sehingga dapat dinyalakan selama merekam.
     pub keystrokes: Option<KeystrokeOverlay>,
+    /// Layar atau jendela yang dipilih di pemilih Recco ([`CaptureTarget::id`]). `None` di Linux: portal yang
+    /// menampilkan pilihannya.
+    pub target: Option<String>,
+}
+
+/// Layar atau jendela yang dapat direkam, untuk OS tanpa dialog pemilihan sistem (Windows, macOS).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaptureTarget {
+    /// ID untuk [`RecordingRequest::target`]; hanya bermakna bagi backend yang membuatnya.
+    pub id: String,
+    /// Nama untuk pengguna (nama layar beserta ukurannya, atau judul jendela).
+    pub label: String,
 }
 
 /// Overlay keystroke untuk satu rekaman.
@@ -695,6 +718,12 @@ pub trait MediaPlatform: Send + Sync {
     /// Kembalikan memori yang sudah dibebaskan ke sistem (mis. buffer encoder setelah rekaman selesai). Dipanggil
     /// dari thread pekerja; boleh dipanggil kapan saja. Bawaan: tidak melakukan apa-apa.
     fn release_memory(&self) {}
+
+    /// Daftar layar (`Monitor`, `Region`, `FollowMouse`) atau jendela (`Window`) untuk dipilih di Recco. `None` =
+    /// sistem menampilkan pemilihnya sendiri (portal Linux). Memblokir sebentar. Bawaan: `None`.
+    fn capture_targets(&self, _kind: SourceKind) -> Option<Result<Vec<CaptureTarget>, String>> {
+        None
+    }
 }
 
 /// Pintasan yang diminta dari sistem.
@@ -745,6 +774,7 @@ mod tests {
             video_encoders: videos,
             audio_encoders: audios,
             containers: Container::ALL.to_vec(),
+            installer: crate::install::Installer::Apt,
             ..Default::default()
         }
     }
@@ -819,6 +849,33 @@ mod tests {
             notice.contains("WebM") && notice.contains("gstreamer1.0-plugins-ugly"),
             "{notice}"
         );
+    }
+
+    #[test]
+    fn package_hints_follow_the_installer() {
+        use crate::install::Installer;
+        let mut i = inv(
+            vec![v("vp9enc", VideoCodec::Vp9, false)],
+            vec![a("opusenc", AudioCodec::Opus)],
+        );
+        i.installer = Installer::Dnf;
+        let notice = resolve(&i, &auto(true)).unwrap().notice.unwrap();
+        assert!(
+            notice.contains("gstreamer1-plugins-ugly") && notice.contains("RPM Fusion"),
+            "{notice}"
+        );
+        assert!(!notice.contains("gstreamer1.0"), "{notice}");
+        i.installer = Installer::AppImage;
+        let notice = resolve(&i, &auto(true)).unwrap().notice.unwrap();
+        assert!(
+            notice.contains("AppImage") && !notice.contains("pasang paket"),
+            "{notice}"
+        );
+        let mut p = auto(true);
+        p.container = "mp4";
+        i.installer = Installer::Pacman;
+        let why = resolve(&i, &p).unwrap_err();
+        assert!(why.contains("gst-plugins-ugly dan gst-libav"), "{why}");
     }
 
     #[test]

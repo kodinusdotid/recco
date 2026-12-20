@@ -48,7 +48,29 @@ make run                # build lalu jalankan
 make install-desktop    # opsional: tampilkan Recco di menu aplikasi GNOME
 ```
 
-Belum ada paket deb, Flatpak, atau AppImage.
+Paket `.deb` untuk Ubuntu 26.10 dibangun dengan `make build:release`. AppImage, Flatpak, Windows, dan macOS: lihat
+[Dukungan platform](#dukungan-platform).
+
+## Dukungan platform
+
+| Platform | Tingkat | Keterangan |
+|---|---|---|
+| Ubuntu 26.10, GNOME Wayland (`.deb`) | **Tervalidasi** | Satu-satunya platform yang diuji di perangkat nyata |
+| Distro Linux lain (AppImage, Flatpak), desktop selain GNOME | **Dikompilasi di CI tanpa uji** | Dibangun dan diuji tanpa layar di CI; perekaman belum diuji di sesi desktop nyata |
+| Windows 10/11, macOS | **Eksperimental** | Kodenya ada, tetapi belum pernah dijalankan di perangkat. Jangan dipakai untuk rekaman penting |
+
+Job CI untuk AppImage, distro lain, Windows, dan macOS sudah ditulis tetapi belum pernah dijalankan di GitHub
+Actions, jadi tingkat kedua dan ketiga di tabel ini masih target, belum bukti. Keputusan dan batasannya:
+[ADR-0004](docs/adr/ADR-0004-multi-platform-and-packaging.md), cara membangun: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Unduhan resmi saat ini hanya paket `.deb` di halaman Releases.
+
+## Melaporkan masalah
+
+Laporkan galat di [GitHub Issues](https://github.com/kodinusdotid/recco/issues). Cari dulu laporan yang sudah ada,
+lalu buat laporan baru dengan [formulir galat](https://github.com/kodinusdotid/recco/issues/new?template=bug_report.yml).
+Di Recco, halaman **Laporkan masalah** (Alt+8) menyalin informasi sistem yang perlu ditempel di formulir dan membuka
+folder log. Recco tidak mengirim apa pun sendiri. Laporan bersifat publik: jangan lampirkan rekaman yang memuat data
+pribadi.
 
 ## Pengembangan
 

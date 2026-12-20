@@ -24,7 +24,7 @@ done = "Pintasan dikembalikan ke bawaan."
 [fixed]
 title = "Pintasan lain"
 navigate = "Pindah halaman"
-navigate_accel = "Alt+1 sampai Alt+7"
+navigate_accel = "Alt+1 sampai Alt+8"
 diagnostics = "Informasi sistem"
 quit = "Keluar"
 

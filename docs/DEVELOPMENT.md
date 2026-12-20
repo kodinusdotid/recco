@@ -30,6 +30,8 @@ jalankan `source scripts/dev-env.sh` lebih dulu.
 | `make help` | Daftar semua target |
 | `make build` / `make build-release` | Build pengembangan / rilis (biner `target/debug/recco`, `target/release/recco`) |
 | `make build:release` | Build rilis, paket `.deb`, checksum, dan pemeriksaan paket di `dist/release/` (lihat Rilis di bawah) |
+| `make build:appimage` / `make test-appimage` | AppImage slim x86_64 dan ujinya (lihat AppImage di bawah) |
+| `make deps-debian` (`-fedora`, `-arch`, `-opensuse`) | Paket build dan runtime per keluarga distro |
 | `make run` / `make run-release` | Build lalu jalankan Recco |
 | `make verify` | `fmt`, `check`, `clippy -D warnings`, uji otomatis, dan pemeriksaan batas crate |
 | `make test` / `make test-verbose` | Uji otomatis; tidak membuka layar, mikrofon, atau portal |
@@ -42,8 +44,9 @@ jalankan `source scripts/dev-env.sh` lebih dulu.
 Variabel dapat diganti dari baris perintah: `CARGO`, `APP_NAME`, `PACKAGE`, `BUILD_PROFILE` (`dev`/`release`),
 `CARGO_FLAGS`, `RUN_ARGS`, `TARGET_DIR`, `DIST_DIR`. Contoh: `make run BUILD_PROFILE=release`.
 
-Paket `.deb` tersedia lewat `make build:release`; AppImage dan Flatpak belum ada. Cross-compilation belum didukung;
-build hanya diuji untuk host x86_64 Linux (amd64).
+Paket `.deb` lewat `make build:release`, AppImage lewat `make build:appimage` (lihat [AppImage](#appimage)). Windows
+dan macOS dibangun di mesin OS itu sendiri (lihat [Windows dan macOS](#windows-dan-macos-eksperimental)); dari
+Linux hanya pemeriksaan tipe silang yang tersedia.
 
 ## Teks antarmuka dan bahasa
 
@@ -114,6 +117,124 @@ Mode ini merekam area berukuran tetap yang mengikuti tetikus di satu monitor (ca
 - **Pemecahan masalah:** area diam di tengah = belum ada posisi kursor dari sistem; video berpinggiran hitam =
   monitor lebih kecil dari ukuran area (pilih ukuran lebih kecil).
 
+## Tingkat dukungan
+
+| Tingkat | Platform | Artinya |
+|---|---|---|
+| **Tervalidasi** | Ubuntu 26.10, GNOME, Wayland, paket `.deb` atau build sumber | Uji otomatis, uji PipeWire, dan uji manual di perangkat nyata |
+| **Dikompilasi di CI tanpa uji** | AppImage di distro lain; build sumber di Debian, Fedora, Arch; desktop selain GNOME | Dibangun (dan AppImage diuji tanpa layar) di CI; perekaman belum diuji di sesi desktop nyata |
+| **Eksperimental** | Windows 10/11, macOS 11+ | Kodenya lengkap dan lolos pemeriksaan tipe silang, tetapi belum pernah dijalankan di perangkat. UI menampilkan banner "Eksperimental, belum diuji" |
+
+Status sebuah job CI baru boleh disebut "dikompilasi di CI" setelah job itu benar-benar hijau di GitHub Actions. Per
+2026-12-20 job `appimage`, `distro-check`, `windows-experimental`, dan `macos-experimental` belum pernah dijalankan.
+
+## Distro Linux
+
+Daftar paket per keluarga distro ada di satu tempat, `scripts/deps.sh`, dan ditampilkan lewat `make deps-debian`,
+`make deps-fedora`, `make deps-arch`, `make deps-opensuse`. Pesan "komponen belum lengkap" di Recco memakai daftar
+yang sama sesuai `ID`/`ID_LIKE` di `/etc/os-release`; di AppImage dan Flatpak pesannya menjelaskan bahwa komponen ada
+di dalam paket, bukan di sistem.
+
+Job CI `distro-check` menjalankan `cargo check --locked --workspace` di `ubuntu:26.10` (wajib lulus),
+`debian:trixie`, `fedora:latest`, dan `archlinux:latest` (boleh gagal). Batas yang diketahui:
+
+- GTK minimal 4.16 dan libadwaita minimal 1.6 (fitur crate `v4_16`, `v1_6`). Distro yang lebih lama gagal di
+  `cargo check`. Ukuran yang dibutuhkan untuk menurunkannya ke GTK 4.14 + libadwaita 1.5 (Ubuntu 24.04) ada di
+  ADR-0004 §2.8 sebagai usulan; belum diterapkan.
+- Desktop selain GNOME bergantung pada backend portal desktop itu (`ScreenCast`, `GlobalShortcuts`). Informasi sistem
+  (Ctrl+D) menampilkan distro, jenis sesi, desktop, backend portal, versi PipeWire, dan versi `xdg-desktop-portal`.
+
+## AppImage
+
+```sh
+make build:appimage                           # slim: dist/release/Recco-<versi>-x86_64.AppImage, .zsync, .sha256
+RECCO_APPIMAGE_CODECS=full make build:appimage   # lokal saja, lihat di bawah
+make test-appimage                            # uji ulang AppImage terbaru; CONTAINERS=1 untuk uji di kontainer distro
+```
+
+Resep: `scripts/package-appimage.sh` (linuxdeploy, linuxdeploy-plugin-gtk, linuxdeploy-plugin-gstreamer, appimagetool;
+diunduh sekali ke `target/appimage-tools`, dijalankan dalam mode ekstrak sehingga FUSE tidak dibutuhkan saat build),
+`packaging/appimage/AppRun`, dan daftar plugin `packaging/appimage/plugins-{slim,full}.txt`. Keputusan: ADR-0004 K2–K4.
+
+**Varian codec.** `slim` (bawaan, satu-satunya yang boleh dipublikasikan) hanya membawa GStreamer core, base, good,
+VP8/VP9, Opus/Vorbis, Matroska/WebM. MP4/MOV hanya tersedia bila sistem punya encoder H.264 dan AAC yang dapat
+dimuat; bila tidak, Auto jatuh ke WebM/MKV dengan pemberitahuan. `full` menambah x264 dan gst-libav, diberi nama
+berakhiran `-full`, tanpa informasi pembaruan, dengan peringatan di `build-info.txt`, dan tidak pernah diunggah CI.
+
+**Baseline glibc** = glibc mesin build. Build publik dibuat di `debian:trixie` (glibc 2.41, GTK 4.18, libadwaita 1.7).
+Distro dengan glibc lebih lama (mis. Debian 12, Ubuntu 24.04) menolak dengan pesan glibc yang jelas dari `AppRun`.
+
+**Yang diambil dari sistem, tidak dibundel** (ADR-0004 K4): `libpipewire-0.3` dan modul SPA, layanan `pipewire` dan
+`wireplumber`, `xdg-desktop-portal` dan backend-nya, Mesa/libGL/EGL/`libdrm`/`libgbm`/`libva` dan driver GPU, serta
+`libwayland-*`. Semuanya harus cocok dengan kernel, compositor, dan driver yang berjalan. Plugin GStreamer `va` dan
+`nvcodec` boleh dibundel karena hanya memuat pustaka driver milik sistem saat dipakai.
+
+**`AppRun`** memeriksa glibc, memuat hook linuxdeploy, lalu mengarahkan `GST_PLUGIN_SYSTEM_PATH_1_0` dan
+`GST_PLUGIN_SCANNER` ke isi bundel (plugin sistem tidak dicampur), `GST_REGISTRY_1_0` ke `~/.cache/recco` (mount
+AppImage hanya-baca), dan menambah `$APPDIR/usr/share` ke `XDG_DATA_DIRS`.
+
+**Tanpa FUSE.** Runtime AppImage membutuhkan FUSE untuk mount. Di sistem tanpanya:
+`APPIMAGE_EXTRACT_AND_RUN=1 ./Recco-*.AppImage` atau `./Recco-*.AppImage --appimage-extract-and-run`.
+
+**Nama dan ikon di dialog berbagi layar.** Portal mencari `id.kodinus.recco.desktop` yang terpasang. AppImage tidak
+memasangnya sendiri, jadi tanpa integrasi dialog sistem dapat menampilkan nama kosong. Integrasikan lewat alat
+pilihan pengguna: Gear Lever, AppImageLauncher, atau `appimaged`.
+
+**Pembaruan.** Informasi pembaruan `gh-releases-zsync|kodinusdotid|recco|latest|Recco-*x86_64.AppImage.zsync`
+tertanam di varian slim. AppImage baru dilampirkan ke GitHub Release setelah pemilik menyetujuinya.
+
+## Flatpak, Arch, RPM (belum diuji)
+
+- `packaging/flatpak/id.kodinus.recco.yml`: runtime GNOME, tanpa `--share=network`. Sumber cargo dibuat dengan
+  `flatpak-cargo-generator` dari `Cargo.lock`. H.264/AAC dari ekstensi codec runtime, tidak dibundel.
+- `packaging/arch/PKGBUILD`, `packaging/rpm/recco.spec`: kontribusi minimal. Versinya ditulis tangan; samakan saat rilis.
+
+Ketiganya belum pernah dibangun.
+
+## Windows dan macOS (eksperimental)
+
+Keputusan: ADR-0004 K1, K5, K6. UI yang sama (`recco-ui-gtk` lewat `recco-desktop`), perekam dan finalisasi yang sama
+(`recco-gst`); yang berbeda hanya sumber video/audio, kandidat encoder, pembaca tombol, dan pintasan global. Di Linux,
+`recco-platform-windows` dan `recco-platform-macos` hanya mengompilasi modul murni untuk uji, dan binary
+`recco-windows`/`recco-macos` keluar dengan kode 2.
+
+Pemeriksaan tipe silang dari Linux (tanpa tautan, jadi bukan bukti binary berjalan):
+
+```sh
+rustup target add x86_64-pc-windows-gnu aarch64-apple-darwin
+PKG_CONFIG_ALLOW_CROSS=1 CARGO_TARGET_DIR=target/cross \
+  cargo clippy -p recco-windows -p recco-platform-windows --target x86_64-pc-windows-gnu -- -D warnings
+PKG_CONFIG_ALLOW_CROSS=1 CARGO_TARGET_DIR=target/cross \
+  cargo clippy -p recco-macos -p recco-platform-macos --target aarch64-apple-darwin -- -D warnings
+```
+
+**Windows** (MSYS2 UCRT64): pasang `mingw-w64-ucrt-x86_64-{rust,pkgconf,binutils,gtk4,libadwaita,gstreamer,
+gst-plugins-base,gst-plugins-good,gst-plugins-bad}`, lalu `cargo build --release --locked -p recco-windows` dan
+`pwsh scripts/package-windows.ps1 -Exe target/release/recco-windows.exe -Prefix C:/msys64/ucrt64 -Out dist/windows`.
+Hasil: zip portabel; kerangka penginstal di `packaging/windows/recco.iss`. Tanpa tanda tangan kode: SmartScreen
+memperingatkan saat pertama dibuka (Info selengkapnya, lalu Tetap jalankan).
+
+- Tersedia (belum diuji): layar dan jendela lewat `d3d11screencapturesrc` (Windows 10 1903+), mikrofon dan audio
+  sistem lewat `wasapi2src`, encoder Media Foundation/NVENC/Quick Sync/AMF, pintasan global `RegisterHotKey`, overlay
+  keystroke lewat hook keyboard tingkat rendah (hanya selama merekam), screenshot.
+- Dinonaktifkan dengan alasan: Sekitar Tetikus.
+- Edisi Windows N tanpa Media Feature Pack tidak punya encoder H.264/AAC Media Foundation; Informasi sistem mencatatnya.
+
+**macOS** (Homebrew, Apple Silicon): `brew install gtk4 libadwaita gstreamer pkgconf dylibbundler`, lalu
+`cargo build --release --locked -p recco-macos` dan `bash scripts/package-macos.sh target/release/recco-macos dist/macos`.
+Hasil: `Recco.app` dan `.dmg`. Tanpa tanda tangan dan notarisasi: buka dengan klik kanan, Buka, lalu Buka lagi, atau
+`xattr -dr com.apple.quarantine /Applications/Recco.app`.
+
+- Tersedia (belum diuji): layar utama lewat `avfvideosrc`, mikrofon lewat `osxaudiosrc`, encoder VideoToolbox dan AAC
+  AudioToolbox (`atenc`), pintasan global dan overlay keystroke lewat `CGEventTap` hanya-dengar, screenshot. Izin
+  Perekaman Layar dan Pemantauan Input diminta lewat dialog sistem; pesan galatnya menunjuk lokasi di Pengaturan Sistem.
+- Dinonaktifkan dengan alasan: rekam satu jendela dan layar selain layar utama (`avfvideosrc` tidak punya pemilih layar
+  yang berfungsi; jalur ScreenCaptureKit belum ditulis), Sekitar Tetikus. Audio sistem hanya lewat perangkat virtual
+  seperti BlackHole.
+
+Job CI `windows-experimental` dan `macos-experimental` membangun dan mengemas keduanya dengan `continue-on-error`;
+artefaknya berlabel `EKSPERIMENTAL-belum-diuji` dan tidak dilampirkan ke Release.
+
 ## Rilis dan paket .deb
 
 ```sh
@@ -158,3 +279,11 @@ GitHub Actions (`.github/workflows/release.yml`) menjalankan `make verify` dan `
 Ubuntu 26.10. Pull request hanya diperiksa; run manual mengunggah artefak `recco-linux-amd64-deb`,
 `recco-linux-amd64-binary`, dan `recco-linux-amd64-checksums`; tag `v*` (harus sama dengan versi Cargo) juga
 melampirkan `.deb` dan checksum ke GitHub Release.
+
+## Laporan masalah
+
+URL tracker diturunkan dari `repository` di `[workspace.package]` (`Cargo.toml`); `recco-ui-gtk/src/links.rs` membentuk
+`/issues` dan `/issues/new?template=bug_report.yml` darinya, dan `package-deb.sh` mengisi `Homepage` dari nilai yang
+sama. Nama template di URL harus sama dengan berkas `.github/ISSUE_TEMPLATE/bug_report.yml` (diuji). Halaman
+Laporkan masalah (Alt+8) hanya membuka tautan lewat sistem dan menyalin teks informasi sistem yang sama dengan dialog
+Ctrl+D; tidak ada data yang dikirim Recco dan isi diagnostik tidak dimasukkan ke URL.
