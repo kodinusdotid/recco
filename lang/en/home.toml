@@ -1,0 +1,102 @@
+[recovery]
+button = "Recover"
+
+[recovery.title]
+one = "{n} recording wasn't finished saving, for example because Recco closed unexpectedly. The part already recorded can be recovered."
+other = "{n} recordings weren't finished saving, for example because Recco closed unexpectedly. The parts already recorded can be recovered."
+
+[tab]
+record = "Record"
+videos = "Videos"
+screenshots = "Screenshots"
+
+[record]
+heading = "Choose the part of the screen to record"
+preview = "Recording preview"
+start = "Start recording"
+screenshot = "Take screenshot"
+screenshot_tooltip = "Save a picture of the screen to the screenshots folder"
+mode_hint = "{mode}. {hint}"
+cannot = "Can't record yet"
+
+[record.countdown]
+one = "Recording starts in {n} second. Press STOP to cancel."
+other = "Recording starts in {n} seconds. Press STOP to cancel."
+
+[hint]
+screen = "You choose the screen in the system dialog when recording starts."
+window = "You choose the window in the system dialog when recording starts."
+region = "Choose a screen in the system dialog, then drag a box over its picture."
+mouse = "Choose a screen in the system dialog. The recorded area moves with the mouse on that screen."
+
+[summary]
+saved_as = "Saved as {format} at {fps} fps."
+recorded_at = "Recorded at {fps} fps."
+
+[audio]
+both = "System audio and the microphone are recorded too."
+system_only = "System audio is recorded too, the microphone isn't."
+mic_only = "The microphone is recorded too, system audio isn't."
+none = "No sound: system audio and the microphone aren't recorded."
+
+[duration]
+pair = "{first} {second}"
+
+[duration.hours]
+one = "{n} hour"
+other = "{n} hours"
+
+[duration.minutes]
+one = "{n} minute"
+other = "{n} minutes"
+
+[duration.seconds]
+one = "{n} second"
+other = "{n} seconds"
+
+[time]
+clock = "at {hour}:{minute}"
+today = "today {clock}"
+yesterday = "yesterday {clock}"
+date = "{month} {day}, {year} {clock}"
+
+[month]
+jan = "Jan"
+feb = "Feb"
+mar = "Mar"
+apr = "Apr"
+may = "May"
+jun = "Jun"
+jul = "Jul"
+aug = "Aug"
+sep = "Sep"
+oct = "Oct"
+nov = "Nov"
+dec = "Dec"
+
+[item]
+thumbnail = "Thumbnail of {name}"
+recorded = "Recorded {when}."
+taken = "Taken {when}."
+open_video = "Play in the default video player"
+open_image = "Open in the default image viewer"
+show_tooltip = "Show in folder"
+show_label = "Show {name} in folder"
+
+[list]
+open = "Open folder"
+open_tooltip = "Open the folder in Files"
+loading = "Loading files…"
+unreadable = "This folder can't be read"
+unreadable_subtitle = "Check the folder's permissions, or choose another folder on the Output page."
+
+[videos]
+title = "Recent recordings"
+empty = "No recordings yet"
+empty_subtitle = "Saved recordings appear here. Choose a mode in the Record tab, then press Start recording."
+low_space = "Only {free} of free space left. Long recordings may be cut short. Free up space or choose another folder on the Output page."
+
+[screenshots]
+title = "Recent screenshots"
+empty = "No screenshots yet"
+empty_subtitle = "Press Take screenshot in the Record tab or the camera button in the top bar. They appear here."

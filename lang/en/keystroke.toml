@@ -1,0 +1,41 @@
+title = "Keystrokes"
+subtitle = "Pressed keys are drawn into the video, inside the recording area."
+see_below = "Not available on this computer. See the explanation below."
+
+[position]
+title = "Position"
+subtitle = "Or click and drag in the preview."
+
+[mouse]
+title = "Mouse clicks and scrolling"
+subtitle = "Left, right, and middle clicks and scrolling are shown too."
+
+[enable]
+title = "Show pressed keys"
+subtitle = "Words you type appear as text, combinations like Ctrl+Shift+S appear as keys, then both fade out. Can be changed while recording."
+locked = "Can't be changed during this recording."
+
+[appearance]
+title = "Appearance"
+subtitle = "Size, color, display time, and history length."
+size = "Size"
+size_subtitle = "Follows the size of the recording area: a smaller area means smaller keys."
+color = "Color"
+opacity = "Background opacity"
+opacity_subtitle = "Lower values show more of the video behind it."
+duration = "Display time"
+duration_subtitle = "From when the key is released until it fades."
+history = "History"
+history_subtitle = "How many combinations are shown stacked."
+margin = "Distance from edge"
+margin_subtitle = "For positions other than Custom."
+
+[offset]
+left = "Distance from left"
+top = "Distance from top"
+subtitle = "Pixels from the edge of the recording area."
+
+[preview]
+title = "Position preview"
+tooltip = "Click to pick a position, or drag for a custom position."
+label = "Preview of the keystroke position in the recording area"

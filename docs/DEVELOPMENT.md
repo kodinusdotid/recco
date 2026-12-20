@@ -45,6 +45,36 @@ Variabel dapat diganti dari baris perintah: `CARGO`, `APP_NAME`, `PACKAGE`, `BUI
 Paket `.deb` tersedia lewat `make build:release`; AppImage dan Flatpak belum ada. Cross-compilation belum didukung;
 build hanya diuji untuk host x86_64 Linux (amd64).
 
+## Teks antarmuka dan bahasa
+
+Teks yang tampil di UI tidak ditulis langsung di kode, tapi diambil dari kamus `lang/{bahasa}/{namespace}.toml`
+lewat crate `recco-i18n`. Nama berkas menjadi awalan key, dan tabel bersarang menjadi key bertitik:
+
+```toml
+# lang/id/general.toml
+[theme]
+title = "Tema"
+```
+
+```rust
+use recco_i18n::{t, tf, tn};
+
+t!("general.theme.title")                     // "Tema"
+tf!("home.saved", name = file)                // "{name}" diganti nilai `file`
+tn!("media.count", n)                         // en: media.count.one / media.count.other, id: media.count
+```
+
+- `lang/id` adalah sumber: semua key wajib ada di sana. Key yang tidak ada di bahasa aktif memakai teks Indonesia,
+  lalu key itu sendiri, jadi teks yang hilang terlihat di UI.
+- Satu kalimat satu key. Jangan menyambung potongan terjemahan dengan `format!`: urutan kata tiap bahasa berbeda,
+  pakai `tf!` dengan placeholder `{nama}`.
+- Kamus di-embed saat build (`crates/recco-i18n/build.rs`), jadi `cargo build` cukup setelah mengubah berkas TOML.
+- Bahasa baru: salin `lang/id` ke `lang/{kode}`, isi `name` di `meta.toml` dengan nama bahasa itu dalam bahasanya
+  sendiri, lalu terjemahkan. Bahasa itu langsung muncul di pilihan Bahasa.
+- `cargo test -p recco-i18n` gagal bila ada key di kode yang tidak ada di `lang/id`, atau bila bahasa lain kurang
+  atau kelebihan key maupun placeholder dibanding `lang/id`.
+- Log (`tracing`), komentar, dan pesan galat internal tetap berbahasa Indonesia dan tidak lewat kamus.
+
 ## Format keluaran
 
 Berkas kerja selama merekam selalu MKV (tahan crash), lalu di-remux tanpa transkode ke format pilihan saat STOP.

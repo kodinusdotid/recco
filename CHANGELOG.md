@@ -5,6 +5,18 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Ditambahkan
+- Antarmuka tersedia dalam Bahasa Indonesia dan English. Pilihan Bahasa ada di Umum, bawaannya mengikuti bahasa
+  sistem, dan perubahan berlaku setelah Recco dibuka ulang. Bila bahasa sistem bukan salah satu dari keduanya,
+  Recco memakai Bahasa Indonesia. Catatan perubahan di halaman Tentang tetap berbahasa Indonesia.
+
+### Diubah
+- Keystroke kini menampilkan ketikan sebagai kata: huruf, angka, tanda baca, dan spasi yang diketik berturut-turut
+  terkumpul dalam satu panel, misalnya "Halo dunia, apa kabar?", dengan garis kursor oranye di ujungnya. Shift
+  menghasilkan huruf besar dan simbol, Backspace menghapus huruf terakhir, dan teks yang panjang menampilkan bagian
+  terakhirnya. Kombinasi seperti Ctrl + S serta tombol seperti Enter, Tab, Esc, panah, dan F1 tetap tampil sebagai
+  tombol. Huruf mengikuti tata letak keyboard US, dan Caps Lock belum diperhitungkan.
+
 ## [0.2.2] - 2026-12-20
 
 ### Ditambahkan

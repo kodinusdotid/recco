@@ -1,6 +1,7 @@
 //! Kebijakan tombol rekam berbasis kapabilitas (PLAT-02): tidak ada tombol yang gagal diam-diam.
 
 use recco_core::RecordingState;
+use recco_i18n::t;
 
 /// Apakah tombol rekam dapat dipakai, beserta alasan yang ditampilkan bila tidak.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,13 +18,13 @@ pub fn record_availability(state: RecordingState, capture_supported: bool) -> Re
     if !capture_supported {
         return RecordAvailability {
             enabled: false,
-            reason: Some("Penangkapan layar belum tersedia pada versi ini."),
+            reason: Some(t!("availability.no_capture")),
         };
     }
     if state != RecordingState::Idle {
         return RecordAvailability {
             enabled: false,
-            reason: Some("Rekaman sedang berlangsung atau disiapkan."),
+            reason: Some(t!("availability.busy")),
         };
     }
     RecordAvailability {

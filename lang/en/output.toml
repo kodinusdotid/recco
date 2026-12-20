@@ -1,0 +1,40 @@
+example = "Example"
+
+[preset]
+datetime = "Date and time"
+date = "Date only"
+time = "Time only"
+custom = "Custom format"
+
+[format]
+png = "No detail lost; text stays sharp. Recommended."
+jpg = "Small files, some detail lost. Good for photos."
+jpeg = "Same as JPG, with the .jpeg extension."
+gif = "Still image, 256 colors at most. Gradients look grainy."
+webp = "No detail lost, smaller than PNG. Older apps may not open it."
+
+[quality]
+very_high = "Very high"
+high = "High (default)"
+balanced = "Balanced"
+small = "Small file"
+custom = "Quality {value}"
+
+[recordings]
+title = "Recordings"
+subtitle = "Existing files are never overwritten. If the name is taken, Recco adds _2, _3, and so on."
+
+[name]
+pattern = "Name pattern"
+prefix = "Name prefix"
+prefix_too_long = "The prefix can be at most {max} characters."
+template = "Custom format"
+template_too_long = "The format can be at most {max} characters."
+tokens = "Available codes"
+
+[screenshots]
+title = "Screenshots"
+subtitle = "Press the camera button in the top bar, then pick an area in the system dialog. File names follow the pattern above."
+format = "Image format"
+quality = "Image quality"
+quality_subtitle = "Lower means smaller files and more lost detail."

@@ -8,6 +8,7 @@ use recco_core::image::{ImageExport, ImageFormat};
 use recco_core::naming::{self, FilenamePreset, LocalStamp};
 use recco_core::shortcuts::ShortcutAction;
 use recco_core::{RecordingState, UiState};
+use recco_i18n::{t, tf, tn};
 use recco_platform::media::{
     AudioDevice, Container, MediaInventory, Preferences, RecordingEvent, Selection, SourceKind,
     resolve,
@@ -74,30 +75,18 @@ impl Default for Capabilities {
     /// Kondisi konservatif: tidak ada yang tersedia sampai backend membuktikannya.
     fn default() -> Self {
         Self {
-            recording: Capability::unavailable("Penangkapan layar belum tersedia pada versi ini."),
-            region: Capability::unavailable("Perekaman wilayah belum didukung."),
-            follow_mouse: Capability::unavailable("Sekitar Tetikus belum didukung."),
-            screen: Capability::unavailable("Penangkapan layar belum tersedia pada versi ini."),
-            pause: Capability::unavailable("Jeda rekaman belum didukung."),
-            system_audio: Capability::unavailable(
-                "Penangkapan audio sistem belum tersedia pada versi ini.",
-            ),
-            microphone: Capability::unavailable(
-                "Penangkapan mikrofon belum tersedia pada versi ini.",
-            ),
-            screenshot: Capability::unavailable("Screenshot belum tersedia pada versi ini."),
-            keystrokes: Capability::unavailable(KEYS_CHECKING),
+            recording: Capability::unavailable(t!("model.cap.recording_missing")),
+            region: Capability::unavailable(t!("model.cap.region_missing")),
+            follow_mouse: Capability::unavailable(t!("model.cap.follow_missing")),
+            screen: Capability::unavailable(t!("model.cap.recording_missing")),
+            pause: Capability::unavailable(t!("model.cap.pause_missing")),
+            system_audio: Capability::unavailable(t!("model.cap.system_audio_missing")),
+            microphone: Capability::unavailable(t!("model.cap.microphone_missing")),
+            screenshot: Capability::unavailable(t!("model.cap.screenshot_missing")),
+            keystrokes: Capability::unavailable(t!("model.cap.keys_checking")),
         }
     }
 }
-
-const PROBING: &str = "Memeriksa format dan perangkat…";
-const KEYS_CHECKING: &str = "Memeriksa akses keyboard…";
-/// Wilayah dibangun di atas rekaman monitor; tidak tersedia bila rekaman tidak tersedia.
-pub const REGION_UNAVAILABLE: &str = "Rekam wilayah baru tersedia bila rekam layar dapat dipakai.";
-/// Alasan Sekitar Tetikus tidak tersedia karena rekam layar belum dapat dipakai.
-pub const FOLLOW_UNAVAILABLE: &str =
-    "Sekitar Tetikus baru tersedia bila rekam layar dapat dipakai.";
 
 /// Preferensi encoder dari pengaturan; `audio` = ada sumber audio yang benar-benar akan direkam.
 #[must_use]
@@ -117,18 +106,19 @@ pub fn derive_capabilities(
     s: &Settings,
 ) -> (Capabilities, Result<Selection, String>) {
     let Some(inv) = inv else {
+        let probing = t!("model.cap.probing");
         let c = Capabilities {
-            recording: Capability::unavailable(PROBING),
-            region: Capability::unavailable(PROBING),
-            follow_mouse: Capability::unavailable(PROBING),
-            screen: Capability::unavailable(PROBING),
-            pause: Capability::unavailable(PROBING),
-            system_audio: Capability::unavailable(PROBING),
-            microphone: Capability::unavailable(PROBING),
+            recording: Capability::unavailable(probing),
+            region: Capability::unavailable(probing),
+            follow_mouse: Capability::unavailable(probing),
+            screen: Capability::unavailable(probing),
+            pause: Capability::unavailable(probing),
+            system_audio: Capability::unavailable(probing),
+            microphone: Capability::unavailable(probing),
             screenshot: Capability::Available,
-            keystrokes: Capability::unavailable(KEYS_CHECKING),
+            keystrokes: Capability::unavailable(t!("model.cap.keys_checking")),
         };
-        return (c, Err(PROBING.to_owned()));
+        return (c, Err(probing.to_owned()));
     };
     let system_audio = match &inv.audio_capture {
         Err(e) => Capability::unavailable(e.clone()),
@@ -137,7 +127,7 @@ pub fn derive_capabilities(
     let microphone = match &inv.audio_capture {
         Err(e) => Capability::unavailable(e.clone()),
         Ok(()) if inv.microphones.is_empty() => {
-            Capability::unavailable("Tidak ada mikrofon terdeteksi.")
+            Capability::unavailable(t!("model.cap.no_microphone"))
         }
         Ok(()) => Capability::Available,
     };
@@ -148,7 +138,7 @@ pub fn derive_capabilities(
         Ok(()) => resolve(inv, &preferences(s, audio)),
     };
     let follow_mouse = match (&selection, &inv.follow_mouse) {
-        (Err(_), _) => Capability::unavailable(FOLLOW_UNAVAILABLE),
+        (Err(_), _) => Capability::unavailable(t!("model.cap.follow_needs_screen")),
         (Ok(_), Err(e)) => Capability::unavailable(e.clone()),
         (Ok(_), Ok(())) => Capability::Available,
     };
@@ -166,12 +156,12 @@ pub fn derive_capabilities(
     let pause = if recording.is_available() {
         Capability::Available
     } else {
-        Capability::unavailable("Tersedia setelah rekaman dapat dimulai.")
+        Capability::unavailable(t!("model.cap.pause_after_record"))
     };
     let region = if screen.is_available() {
         Capability::Available
     } else {
-        Capability::unavailable(REGION_UNAVAILABLE)
+        Capability::unavailable(t!("model.cap.region_needs_screen"))
     };
     (
         Capabilities {
@@ -183,7 +173,7 @@ pub fn derive_capabilities(
             screenshot: Capability::Available,
             follow_mouse,
             screen,
-            keystrokes: Capability::unavailable(KEYS_CHECKING),
+            keystrokes: Capability::unavailable(t!("model.cap.keys_checking")),
         },
         selection,
     )
@@ -193,10 +183,10 @@ pub fn derive_capabilities(
 #[must_use]
 pub fn mode_label(mode: SourceKind) -> &'static str {
     match mode {
-        SourceKind::Monitor => "Layar penuh",
-        SourceKind::Window => "Jendela",
-        SourceKind::Region => "Wilayah layar",
-        SourceKind::FollowMouse => "Sekitar tetikus",
+        SourceKind::Monitor => t!("model.mode.screen"),
+        SourceKind::Window => t!("model.mode.window"),
+        SourceKind::Region => t!("model.mode.region"),
+        SourceKind::FollowMouse => t!("model.mode.mouse"),
     }
 }
 
@@ -247,6 +237,8 @@ pub struct Settings {
     pub separate_tracks: bool,
     /// `system` | `dark` | `light`.
     pub theme: String,
+    /// `system` atau kode bahasa (`id` | `en`); berlaku setelah aplikasi dibuka ulang.
+    pub language: String,
     /// Mode rekam terakhir: `screen` | `window` | `region` | `mouse`.
     pub mode: String,
     /// Ukuran area Sekitar Tetikus: `LxT` (preset atau seluruh layar) | `custom`.
@@ -395,21 +387,19 @@ pub struct OutputSize {
 pub fn output_size_summary(s: &Settings, displays: &[(u32, u32)]) -> OutputSize {
     let cap: Option<u32> = s.scale.parse().ok();
     let capped = |d: (u32, u32)| recco_platform::media::output_size(d.0, d.1, cap);
-    let cap_note = match cap {
-        Some(h) => format!(" Lebih tinggi dari {h} piksel diperkecil sesuai batas resolusi."),
-        None => String::new(),
+    // Kalimat tentang batas resolusi, ditambahkan di belakang penjelasan ukuran bila batasnya ada.
+    let with_cap = |first: &str| match cap {
+        Some(h) => format!("{first} {}", tf!("model.output.cap_note", height = h)),
+        None => first.to_owned(),
     };
     match s.source_kind() {
         SourceKind::FollowMouse => {
             let chosen = s.follow_size();
             let area = s.follow_area(largest_display(displays));
             let detail = if area == chosen {
-                "Sama dengan ukuran area Sekitar Tetikus. Batas resolusi tidak berlaku.".to_owned()
+                t!("model.output.follow_same").to_owned()
             } else {
-                format!(
-                    "Area {} diperkecil agar muat di layar. Batas resolusi tidak berlaku.",
-                    dims(chosen)
-                )
+                tf!("model.output.follow_shrunk", size = dims(chosen))
             };
             OutputSize {
                 value: dims(area),
@@ -418,17 +408,17 @@ pub fn output_size_summary(s: &Settings, displays: &[(u32, u32)]) -> OutputSize 
             }
         }
         SourceKind::Window => OutputSize {
-            value: "Mengikuti jendela".to_owned(),
+            value: t!("model.output.window_value").to_owned(),
             detail: format!(
-                "Sama dengan ukuran jendela saat rekaman dimulai.{cap_note} Bila jendela diubah ukurannya, \
-                 dimaksimalkan, atau dipulihkan, isinya disesuaikan ke ukuran itu dengan pinggiran hitam, tidak \
-                 diregangkan atau dipotong."
+                "{} {}",
+                with_cap(t!("model.output.window_detail")),
+                t!("model.output.window_resize")
             ),
             scale_locked: false,
         },
         SourceKind::Region => OutputSize {
-            value: "Mengikuti wilayah".to_owned(),
-            detail: format!("Sama dengan kotak yang ditarik saat rekaman dimulai.{cap_note}"),
+            value: t!("model.output.region_value").to_owned(),
+            detail: with_cap(t!("model.output.region_detail")),
             scale_locked: false,
         },
         SourceKind::Monitor => {
@@ -443,9 +433,9 @@ pub fn output_size_summary(s: &Settings, displays: &[(u32, u32)]) -> OutputSize 
                     let out = capped(*only);
                     let detail = if out == recco_platform::media::output_size(only.0, only.1, None)
                     {
-                        "Sama dengan ukuran layar.".to_owned()
+                        t!("model.output.screen_same").to_owned()
                     } else {
-                        format!("Layar {} diperkecil sesuai batas resolusi.", dims(*only))
+                        tf!("model.output.screen_shrunk", size = dims(*only))
                     };
                     OutputSize {
                         value: dims(out),
@@ -454,23 +444,26 @@ pub fn output_size_summary(s: &Settings, displays: &[(u32, u32)]) -> OutputSize 
                     }
                 }
                 [] => OutputSize {
-                    value: "Mengikuti layar".to_owned(),
-                    detail: format!(
-                        "Sama dengan layar yang dipilih saat rekaman dimulai.{cap_note}"
-                    ),
+                    value: t!("model.output.screen_value").to_owned(),
+                    detail: with_cap(t!("model.output.screen_detail")),
                     scale_locked: false,
                 },
                 many => OutputSize {
-                    value: "Mengikuti layar".to_owned(),
-                    detail: format!(
-                        "Sama dengan layar yang dipilih saat rekaman dimulai: {}.",
-                        many.iter()
+                    value: t!("model.output.screen_value").to_owned(),
+                    detail: tf!(
+                        "model.output.screen_many",
+                        sizes = many
+                            .iter()
                             .map(|d| {
                                 let out = capped(*d);
                                 if out == *d {
                                     dims(*d)
                                 } else {
-                                    format!("{} menjadi {}", dims(*d), dims(out))
+                                    tf!(
+                                        "model.output.size_becomes",
+                                        from = dims(*d),
+                                        to = dims(out)
+                                    )
                                 }
                             })
                             .collect::<Vec<_>>()
@@ -573,18 +566,18 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
         S::Error => (
             PrimaryAction::Record,
             false,
-            Some("Tutup pesan kesalahan rekaman terakhir untuk merekam lagi.".to_owned()),
+            Some(t!("model.toolbar.error_close").to_owned()),
         ),
         S::Countdown => (PrimaryAction::Stop, state.can_transition_to(S::Idle), None),
         S::Selecting | S::Starting => (
             PrimaryAction::Stop,
             false,
-            Some("Menyiapkan rekaman…".to_owned()),
+            Some(t!("model.toolbar.preparing").to_owned()),
         ),
         S::Finalizing => (
             PrimaryAction::Stop,
             false,
-            Some("Menyimpan rekaman…".to_owned()),
+            Some(t!("model.toolbar.saving").to_owned()),
         ),
         S::Recording | S::Paused | S::Interrupted => (
             PrimaryAction::Stop,
@@ -597,7 +590,7 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
         let reason = if let Some(r) = caps.pause.reason() {
             Some(r.to_owned())
         } else if state == S::Interrupted {
-            Some("Rekaman terputus sementara. Tunggu sampai tersambung lagi.".to_owned())
+            Some(t!("model.toolbar.interrupted").to_owned())
         } else {
             None
         };
@@ -609,13 +602,13 @@ pub fn toolbar_model(state: RecordingState, caps: &Capabilities) -> ToolbarModel
     });
 
     let sources_reason = if state != S::Idle {
-        Some("Area rekaman tidak dapat diubah selama merekam.".to_owned())
+        Some(t!("model.toolbar.sources_locked").to_owned())
     } else {
         caps.recording.reason().map(str::to_owned)
     };
 
     let status_label = if state == S::Idle && !primary_enabled {
-        "Belum siap"
+        t!("model.toolbar.not_ready")
     } else {
         ui_state.label()
     };
@@ -671,8 +664,8 @@ impl AudioKind {
     #[must_use]
     pub fn title(self) -> &'static str {
         match self {
-            Self::System => "Audio sistem",
-            Self::Microphone => "Mikrofon",
+            Self::System => t!("model.audio.system"),
+            Self::Microphone => t!("model.audio.microphone"),
         }
     }
 }
@@ -687,20 +680,20 @@ pub fn audio_indicator(kind: AudioKind, enabled: bool, cap: &Capability) -> Audi
     match (enabled, cap) {
         (_, Capability::Unavailable(reason)) => AudioIndicator {
             icon: if enabled { on_icon } else { off_icon },
-            state_label: "Belum tersedia",
+            state_label: t!("model.audio.unavailable"),
             detail: reason.clone(),
             tone: Tone::Unavailable,
         },
         (true, Capability::Available) => AudioIndicator {
             icon: on_icon,
-            state_label: "Aktif",
-            detail: "Ikut direkam.".to_owned(),
+            state_label: t!("model.audio.on"),
+            detail: t!("model.audio.on_detail").to_owned(),
             tone: Tone::Ok,
         },
         (false, Capability::Available) => AudioIndicator {
             icon: off_icon,
-            state_label: "Nonaktif",
-            detail: "Tidak ikut direkam.".to_owned(),
+            state_label: t!("model.audio.off"),
+            detail: t!("model.audio.off_detail").to_owned(),
             tone: Tone::Off,
         },
     }
@@ -768,13 +761,13 @@ impl Section {
     #[must_use]
     pub fn title(self) -> &'static str {
         match self {
-            Self::Home => "Beranda",
-            Self::General => "Umum",
-            Self::Video => "Video",
-            Self::Audio => "Audio",
-            Self::Recording => "Perekaman",
-            Self::Output => "Keluaran",
-            Self::About => "Tentang",
+            Self::Home => t!("model.section.home.title"),
+            Self::General => t!("model.section.general.title"),
+            Self::Video => t!("model.section.video.title"),
+            Self::Audio => t!("model.section.audio.title"),
+            Self::Recording => t!("model.section.recording.title"),
+            Self::Output => t!("model.section.output.title"),
+            Self::About => t!("model.section.about.title"),
         }
     }
 
@@ -796,13 +789,13 @@ impl Section {
     #[must_use]
     pub fn description(self) -> &'static str {
         match self {
-            Self::Home => "Pilih cara merekam, lalu buka hasilnya di tab Video atau Screenshot.",
-            Self::General => "Tampilan aplikasi dan bantuan.",
-            Self::Video => "Format, kualitas, dan area rekaman.",
-            Self::Audio => "Suara yang ikut direkam.",
-            Self::Recording => "Jeda, hitung mundur, dan pintasan keyboard.",
-            Self::Output => "Tempat dan nama berkas rekaman serta screenshot.",
-            Self::About => "Versi dan lisensi Recco.",
+            Self::Home => t!("model.section.home.description"),
+            Self::General => t!("model.section.general.description"),
+            Self::Video => t!("model.section.video.description"),
+            Self::Audio => t!("model.section.audio.description"),
+            Self::Recording => t!("model.section.recording.description"),
+            Self::Output => t!("model.section.output.description"),
+            Self::About => t!("model.section.about.description"),
         }
     }
 }
@@ -811,7 +804,7 @@ impl Section {
 #[must_use]
 pub fn container_label(c: &str) -> String {
     match c {
-        "auto" => "Otomatis".to_owned(),
+        "auto" => t!("model.choice.auto").to_owned(),
         other => {
             Container::from_id(other).map_or_else(|| other.to_uppercase(), |c| c.label().to_owned())
         }
@@ -836,35 +829,35 @@ fn encoder_vendor(id: &str) -> Option<&'static str> {
 #[must_use]
 pub fn encoder_label(inv: Option<&MediaInventory>, id: &str) -> String {
     if id == "auto" {
-        return "Otomatis".to_owned();
+        return t!("model.choice.auto").to_owned();
     }
     let Some(inv) = inv else {
         return id.to_owned();
     };
     if let Some(e) = inv.video_encoders.iter().find(|e| e.id == id) {
-        let kind = if e.hardware {
-            "kartu grafis"
-        } else {
-            "prosesor"
-        };
-        return match encoder_vendor(id) {
-            Some(v) => format!("{}, {kind} ({v})", e.codec.label()),
-            None => format!("{}, {kind}", e.codec.label()),
+        let codec = e.codec.label();
+        return match (e.hardware, encoder_vendor(id)) {
+            (true, Some(vendor)) => tf!("model.choice.encoder_gpu", codec = codec, vendor = vendor),
+            (true, None) => tf!("model.choice.encoder_gpu_plain", codec = codec),
+            (false, Some(vendor)) => {
+                tf!("model.choice.encoder_cpu", codec = codec, vendor = vendor)
+            }
+            (false, None) => tf!("model.choice.encoder_cpu_plain", codec = codec),
         };
     }
     if let Some(e) = inv.audio_encoders.iter().find(|e| e.id == id) {
         return e.codec.label().to_owned();
     }
-    format!("Tidak tersedia di komputer ini ({id})")
+    tf!("model.choice.encoder_missing", id = id)
 }
 
 /// Label tampilan batas resolusi.
 #[must_use]
 pub fn scale_label(s: &str) -> String {
     if s == "native" {
-        "Tanpa batas".to_owned()
+        t!("model.choice.scale_native").to_owned()
     } else {
-        format!("Hingga {s}p")
+        tf!("model.choice.scale_up_to", height = s)
     }
 }
 
@@ -913,7 +906,10 @@ fn auto_resolution(
 
 /// "Otomatis (X)" bila hasilnya diketahui.
 fn auto_label(resolved: Option<&str>) -> String {
-    resolved.map_or_else(|| "Otomatis".to_owned(), |r| format!("Otomatis ({r})"))
+    resolved.map_or_else(
+        || t!("model.choice.auto").to_owned(),
+        |r| tf!("model.choice.auto_with", value = r),
+    )
 }
 
 /// Encoder video yang benar-benar lolos probe, plus Otomatis.
@@ -976,7 +972,7 @@ pub fn container_choices(inv: &MediaInventory, s: &Settings, audio: bool) -> Vec
         }
     }
     keep_current(v, &s.container, |id| {
-        format!("{} (tidak tersedia)", container_label(id))
+        tf!("model.choice.container_missing", name = container_label(id))
     })
 }
 
@@ -1003,24 +999,32 @@ pub fn fps_choices(s: &Settings) -> Vec<Choice> {
 /// Kualitas video. Disimpan sebagai bitrate; bawaan konfigurasi (8 Mbps) adalah "Seimbang".
 #[must_use]
 pub fn video_quality_choices(s: &Settings) -> Vec<Choice> {
-    let v = [(4000, "Hemat ruang"), (8000, "Seimbang"), (16000, "Tinggi")]
-        .into_iter()
-        .map(|(k, l)| Choice::new(k.to_string(), l))
-        .collect();
+    let v = [
+        (4000, t!("model.choice.quality_small")),
+        (8000, t!("model.choice.quality_balanced")),
+        (16000, t!("model.choice.quality_high")),
+    ]
+    .into_iter()
+    .map(|(k, l)| Choice::new(k.to_string(), l))
+    .collect();
     keep_current(v, &s.video_bitrate_kbps.to_string(), |k| {
-        format!("Kustom ({k} kbps)")
+        tf!("model.choice.custom_kbps", kbps = k)
     })
 }
 
 /// Kualitas audio. Disimpan sebagai bitrate; bawaan konfigurasi (160 kbps) adalah "Seimbang".
 #[must_use]
 pub fn audio_bitrate_choices(s: &Settings) -> Vec<Choice> {
-    let v = [(96, "Hemat ruang"), (160, "Seimbang"), (256, "Tinggi")]
-        .into_iter()
-        .map(|(k, l)| Choice::new(k.to_string(), l))
-        .collect();
+    let v = [
+        (96, t!("model.choice.quality_small")),
+        (160, t!("model.choice.quality_balanced")),
+        (256, t!("model.choice.quality_high")),
+    ]
+    .into_iter()
+    .map(|(k, l)| Choice::new(k.to_string(), l))
+    .collect();
     keep_current(v, &s.audio_bitrate_kbps.to_string(), |k| {
-        format!("Kustom ({k} kbps)")
+        tf!("model.choice.custom_kbps", kbps = k)
     })
 }
 
@@ -1030,7 +1034,9 @@ pub fn audio_bitrate_choices(s: &Settings) -> Vec<Choice> {
 pub fn device_choices(devices: &[AudioDevice], current: &str, default_label: &str) -> Vec<Choice> {
     let mut v = vec![Choice::new("default", default_label)];
     v.extend(devices.iter().map(|d| Choice::new(&d.id, &d.name)));
-    keep_current(v, current, |id| format!("{id} (tidak tersambung)"))
+    keep_current(v, current, |id| {
+        tf!("model.choice.device_disconnected", id = id)
+    })
 }
 
 /// Apakah perangkat tersimpan tersedia sekarang.
@@ -1225,8 +1231,8 @@ pub fn next_state(cur: RecordingState, ev: &RecordingEvent) -> Option<RecordingS
 /// "Khusus" beserta ukuran khusus tersimpan, agar terlihat ukuran mana yang kembali saat dipilih.
 fn custom_choice_label(s: &Settings) -> String {
     match recco_core::follow::normalize_custom(s.follow_width, s.follow_height) {
-        Ok(size) => format!("Khusus, {}", dims(size)),
-        Err(_) => "Khusus".to_owned(),
+        Ok(size) => tf!("model.follow.custom_size", size = dims(size)),
+        Err(_) => t!("model.follow.custom").to_owned(),
     }
 }
 
@@ -1240,30 +1246,34 @@ pub fn follow_size_choices(s: &Settings, display: Option<(u32, u32)>) -> Vec<Cho
         .iter()
         .filter(|(_, w, h)| fits(*w, *h))
         .map(|(_, w, h)| {
-            let default = if FollowSize::Fixed(*w, *h) == DEFAULT_SIZE {
-                " (bawaan)"
+            let size = dims((*w, *h));
+            let label = if FollowSize::Fixed(*w, *h) == DEFAULT_SIZE {
+                tf!("model.follow.preset_default", size = size)
             } else {
-                ""
+                size
             };
-            Choice::new(format!("{w}x{h}"), format!("{} × {}{default}", w, h))
+            Choice::new(format!("{w}x{h}"), label)
         })
         .collect();
     if let Some(d) = display {
         let full = (d.0 & !1, d.1 & !1);
         let id = format!("{}x{}", full.0, full.1);
         if full.0 <= MAX_SIDE && full.1 <= MAX_SIDE && !v.iter().any(|c| c.id == id) {
-            v.push(Choice::new(id, format!("{} (seluruh layar)", dims(full))));
+            v.push(Choice::new(
+                id,
+                tf!("model.follow.full_screen", size = dims(full)),
+            ));
         }
     }
     v.push(Choice::new("custom", custom_choice_label(s)));
     keep_current(v, &s.follow_preset, |id| match parse_size(id) {
         Some(size) => match display.map(|d| fit_within(size, d)) {
             Some(fit) if fit != size => {
-                format!("{} (dipakai {})", dims(size), dims(fit))
+                tf!("model.follow.used", size = dims(size), fit = dims(fit))
             }
             _ => dims(size),
         },
-        None => "Khusus".to_owned(),
+        None => t!("model.follow.custom").to_owned(),
     })
 }
 
@@ -1279,8 +1289,8 @@ pub enum FollowSide {
 impl FollowSide {
     fn name(self) -> &'static str {
         match self {
-            Self::Width => "Lebar",
-            Self::Height => "Tinggi",
+            Self::Width => t!("model.follow.width"),
+            Self::Height => t!("model.follow.height"),
         }
     }
 }
@@ -1292,24 +1302,21 @@ pub fn check_follow_side(text: &str, side: FollowSide, max: Option<u32>) -> Resu
     let v: u32 = text
         .trim()
         .parse()
-        .map_err(|_| "Masukkan bilangan bulat dalam piksel, misalnya 1280.".to_owned())?;
+        .map_err(|_| t!("model.follow.not_number").to_owned())?;
     if v < MIN_SIDE {
-        return Err(format!(
-            "{} terlalu kecil. Paling sedikit {MIN_SIDE} piksel.",
-            side.name()
+        return Err(tf!(
+            "model.follow.too_small",
+            side = side.name(),
+            min = MIN_SIDE
         ));
     }
     let limit = max.map_or(MAX_SIDE, |m| m.min(MAX_SIDE));
     if v > limit {
         return Err(match max {
-            Some(m) if m <= MAX_SIDE => format!(
-                "{} terlalu besar. Layar terbesar hanya {m} piksel.",
-                side.name()
-            ),
-            _ => format!(
-                "{} terlalu besar. Paling banyak {MAX_SIDE} piksel.",
-                side.name()
-            ),
+            Some(m) if m <= MAX_SIDE => {
+                tf!("model.follow.too_big_screen", side = side.name(), max = m)
+            }
+            _ => tf!("model.follow.too_big", side = side.name(), max = MAX_SIDE),
         });
     }
     Ok(v)
@@ -1352,9 +1359,11 @@ pub fn set_follow_side(
             FollowSide::Height => FollowSide::Width,
         };
         check_follow_side(&o.to_string(), other_side, max_other).map_err(|why| {
-            format!(
-                "Dengan rasio terkunci, {} menjadi {o} piksel. {why} Matikan kunci rasio atau pilih ukuran lain.",
-                other_side.name().to_lowercase()
+            tf!(
+                "model.follow.locked",
+                side = other_side.name().to_lowercase(),
+                value = o,
+                why = why
             )
         })?
     } else {
@@ -1380,7 +1389,7 @@ pub fn check_follow_custom(
 ) -> Result<(Px, Px), String> {
     let (w, h) = check_follow_sides(width, height, display)?;
     let chosen = recco_core::follow::normalize_custom(w, h)
-        .map_err(|_| "Ukuran di luar batas yang dapat direkam.".to_owned())?;
+        .map_err(|_| t!("model.follow.out_of_range").to_owned())?;
     let area = display.map_or(chosen, |d| recco_core::follow::fit_within(chosen, d));
     Ok((chosen, area))
 }
@@ -1435,16 +1444,13 @@ pub fn follow_area_note(s: &Settings, displays: &[(u32, u32)]) -> String {
     let mut parts = Vec::new();
     let typed = (s.follow_width, s.follow_height);
     if s.follow_preset == "custom" && typed != chosen && typed.0 >= 2 && typed.1 >= 2 {
-        parts.push(format!(
-            "Dibulatkan dari {} ke angka genap karena encoder video membutuhkan sisi genap.",
-            dims(typed)
-        ));
+        parts.push(tf!("model.follow.rounded", size = dims(typed)));
     }
     match largest {
-        Some(d) if area != chosen => parts.push(format!(
-            "Diperkecil dari {} agar muat di layar {}. Rasio tetap.",
-            dims(chosen),
-            dims(d)
+        Some(d) if area != chosen => parts.push(tf!(
+            "model.follow.shrunk",
+            size = dims(chosen),
+            screen = dims(d)
         )),
         _ => {}
     }
@@ -1455,29 +1461,25 @@ pub fn follow_area_note(s: &Settings, displays: &[(u32, u32)]) -> String {
         .filter(|d| Some(*d) != largest && d.0 > 0 && d.1 > 0)
     {
         let fit = recco_core::follow::fit_within(chosen, d);
-        let line = format!("di layar {} menjadi {}", dims(d), dims(fit));
+        let line = tf!(
+            "model.follow.other_screen",
+            screen = dims(d),
+            size = dims(fit)
+        );
         if fit != area && !others.contains(&line) {
             others.push(line);
         }
     }
     if !others.is_empty() {
-        parts.push(format!(
-            "Bila layar lain dipilih saat mulai merekam, area diperkecil dengan rasio tetap: {}.",
-            others.join(", ")
-        ));
+        parts.push(tf!("model.follow.others", list = others.join(", ")));
     }
     if largest.is_none() {
-        parts.push(
-            "Ukuran layar belum diketahui. Saat merekam, area diperkecil dengan rasio tetap bila lebih besar dari \
-             layar yang dipilih."
-                .to_owned(),
-        );
+        parts.push(t!("model.follow.unknown_screen").to_owned());
     }
     if parts.is_empty() {
-        "Juga ukuran video dan screenshot selama merekam. Area tidak pernah keluar dari layar."
-            .to_owned()
+        t!("model.follow.plain_note").to_owned()
     } else {
-        parts.push("Video dan screenshot memakai ukuran yang sama.".to_owned());
+        parts.push(t!("model.follow.same_size").to_owned());
         parts.join(" ")
     }
 }
@@ -1495,7 +1497,7 @@ pub fn ratio_label(w: u32, h: u32) -> String {
         return format!("{a}:{b}");
     }
     let r = f64::from(w) / f64::from(h.max(1));
-    format!("{r:.2}:1").replace('.', ",")
+    format!("{r:.2}:1").replace('.', t!("model.format.decimal"))
 }
 
 /// Ukuran berkas yang mudah dibaca.
@@ -1519,8 +1521,10 @@ pub fn format_size(bytes: u64) -> String {
 // --- Keystroke
 
 /// Peringatan privasi di halaman Video.
-pub const KEYSTROKE_PRIVACY: &str = "Semua tombol yang ditekan terlihat di video, termasuk kata sandi. Matikan \
-     keystroke sebelum mengetik kata sandi. Recco tidak menyimpan tombol yang ditekan ke berkas atau log.";
+#[must_use]
+pub fn keystroke_privacy() -> &'static str {
+    t!("model.keystroke.privacy")
+}
 
 /// Status tombol keystroke di bilah atas.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1546,11 +1550,7 @@ pub fn keystroke_toggle(
         return Err(why.to_owned());
     }
     if overlay == Some(false) && state != RecordingState::Idle {
-        return Err(
-            "Tidak dapat diubah selama rekaman ini karena keyboard belum dapat dibaca saat rekaman dimulai. \
-             Berlaku untuk rekaman berikutnya."
-                .to_owned(),
-        );
+        return Err(t!("model.keystroke.locked").to_owned());
     }
     Ok(())
 }
@@ -1564,23 +1564,27 @@ pub fn keystroke_indicator(
     overlay: Option<bool>,
 ) -> KeystrokeIndicator {
     match keystroke_toggle(cap, state, overlay) {
-        Ok(()) => {
-            let status = if on { "aktif" } else { "nonaktif" };
-            KeystrokeIndicator {
-                active: on,
-                enabled: true,
-                tooltip: format!(
-                    "Keystroke: {status}\nKlik untuk {} tombol yang ditekan di video.",
-                    if on { "menyembunyikan" } else { "menampilkan" }
-                ),
-                label: format!("Keystroke: {status}"),
+        Ok(()) => KeystrokeIndicator {
+            active: on,
+            enabled: true,
+            tooltip: if on {
+                t!("model.keystroke.on_tooltip")
+            } else {
+                t!("model.keystroke.off_tooltip")
             }
-        }
+            .to_owned(),
+            label: if on {
+                t!("model.keystroke.on_label")
+            } else {
+                t!("model.keystroke.off_label")
+            }
+            .to_owned(),
+        },
         Err(why) => KeystrokeIndicator {
             active: false,
             enabled: false,
-            tooltip: format!("Keystroke: tidak tersedia\n{why}"),
-            label: "Keystroke: tidak tersedia".to_owned(),
+            tooltip: tf!("model.keystroke.unavailable_tooltip", why = why),
+            label: t!("model.keystroke.unavailable_label").to_owned(),
         },
     }
 }
@@ -1610,10 +1614,10 @@ pub fn keystroke_position_choices() -> Vec<Choice> {
 #[must_use]
 pub fn keystroke_scale_choices(s: &Settings) -> Vec<Choice> {
     let v = [
-        (75, "Kecil"),
-        (100, "Sedang"),
-        (130, "Besar"),
-        (170, "Sangat besar"),
+        (75, t!("model.keystroke.size_small")),
+        (100, t!("model.keystroke.size_medium")),
+        (130, t!("model.keystroke.size_large")),
+        (170, t!("model.keystroke.size_huge")),
     ]
     .into_iter()
     .map(|(p, l)| Choice::new(p.to_string(), l))
@@ -1637,8 +1641,8 @@ pub fn keystroke_opacity_choices(s: &Settings) -> Vec<Choice> {
 #[must_use]
 pub fn keystroke_color_choices() -> Vec<Choice> {
     vec![
-        Choice::new("dark", "Gelap, teks terang"),
-        Choice::new("light", "Terang, teks gelap"),
+        Choice::new("dark", t!("model.keystroke.color_dark")),
+        Choice::new("light", t!("model.keystroke.color_light")),
     ]
 }
 
@@ -1647,10 +1651,13 @@ pub fn keystroke_color_choices() -> Vec<Choice> {
 pub fn keystroke_duration_choices(s: &Settings) -> Vec<Choice> {
     let label = |ms: u32| {
         let whole = ms / 1000;
-        match ms % 1000 {
-            0 => format!("{whole} detik"),
-            r => format!("{whole},{} detik", r / 100),
-        }
+        let value = match ms % 1000 {
+            0 => whole.to_string(),
+            r => format!("{whole}{}{}", t!("model.format.decimal"), r / 100),
+        };
+        // Bentuk tunggal hanya untuk tepat satu detik; 1,5 detik memakai bentuk jamak.
+        let n = if ms == 1000 { 1 } else { 2 };
+        tn!("model.keystroke.seconds", n, value = value)
     };
     let v = [1000, 1500, 2000, 3000, 5000]
         .into_iter()
@@ -1666,7 +1673,7 @@ pub fn keystroke_history_choices(s: &Settings) -> Vec<Choice> {
     let v = recco_core::keystroke::limits::MAX_ITEMS
         .map(|n| {
             let l = if n == 1 {
-                "1 (terakhir saja)".to_owned()
+                t!("model.keystroke.history_last").to_owned()
             } else {
                 n.to_string()
             };
@@ -2631,6 +2638,7 @@ pub(crate) mod tests_support {
             start_minimized: false,
             separate_tracks: false,
             theme: "system".into(),
+            language: "system".into(),
             mode: "screen".into(),
             filename_preset: "datetime".into(),
             filename_prefix: "Recco".into(),

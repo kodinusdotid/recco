@@ -16,8 +16,9 @@ use super::{Folder, group, notice_label};
 use crate::icons;
 use crate::model::{AudioKind, PrimaryAction, Tone, ToolbarModel, audio_indicator, format_size};
 use crate::session::{LOW_SPACE, LibraryItem, LibraryState};
-use crate::toolbar::MODES;
+use crate::toolbar::modes;
 use crate::window::Ctx;
+use recco_i18n::{t, tf, tn};
 
 /// Ukuran tampil gambar mini (16:9). Berkasnya dua kali lebih besar agar tajam pada skala 2×.
 const THUMB_W: i32 = 96;
@@ -30,16 +31,14 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
 /// Banner rekaman yang belum selesai (berkas kerja yang tertinggal setelah crash/mati listrik).
 fn recovery(ctx: &Rc<Ctx>) -> gtk::Widget {
     let banner = adw::Banner::builder()
-        .button_label("Pulihkan")
+        .button_label(t!("home.recovery.button"))
         .action_name("win.recover")
         .build();
     {
         let banner = banner.clone();
         ctx.on_library(move |l: &LibraryState| {
             let n = l.unfinished.len();
-            banner.set_title(&format!(
-                "Ada {n} rekaman yang belum selesai disimpan, misalnya karena Recco tertutup mendadak. Bagian yang sudah terekam dapat dipulihkan."
-            ));
+            banner.set_title(&tn!("home.recovery.title", n));
             banner.set_revealed(n > 0);
             // Banner yang tertutup tetap mendapat jarak antarbagian halaman; disembunyikan agar tab menempel di atas.
             banner.set_visible(n > 0);
@@ -55,9 +54,13 @@ fn tabs(ctx: &Rc<Ctx>) -> gtk::Box {
         .vhomogeneous(false)
         .transition_type(gtk::StackTransitionType::None)
         .build();
-    stack.add_titled(&record_tab(ctx), Some("record"), "Rekam");
-    stack.add_titled(&videos_tab(ctx), Some("videos"), "Video");
-    stack.add_titled(&screenshots_tab(ctx), Some("screenshots"), "Screenshot");
+    stack.add_titled(&record_tab(ctx), Some("record"), t!("home.tab.record"));
+    stack.add_titled(&videos_tab(ctx), Some("videos"), t!("home.tab.videos"));
+    stack.add_titled(
+        &screenshots_tab(ctx),
+        Some("screenshots"),
+        t!("home.tab.screenshots"),
+    );
 
     let switcher = gtk::StackSwitcher::builder()
         .stack(&stack)
@@ -86,7 +89,7 @@ fn record_tab(ctx: &Rc<Ctx>) -> gtk::Box {
         .spacing(12)
         .build();
     let heading = gtk::Label::builder()
-        .label("Pilih bagian layar yang ingin direkam")
+        .label(t!("home.record.heading"))
         .xalign(0.0)
         .wrap(true)
         .css_classes(["heading"])
@@ -112,7 +115,7 @@ fn mode_id(mode: SourceKind) -> &'static str {
 fn mode_tiles(ctx: &Rc<Ctx>) -> gtk::Box {
     let row = gtk::Box::builder().spacing(8).homogeneous(true).build();
     let mut tiles = Vec::new();
-    for (id, icon, title, sub) in MODES {
+    for (id, icon, title, sub) in modes() {
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(8)
@@ -168,12 +171,10 @@ fn mode_tiles(ctx: &Rc<Ctx>) -> gtk::Box {
 /// Cara area rekaman dipilih untuk mode rekam.
 fn mode_hint(mode: SourceKind) -> &'static str {
     match mode {
-        SourceKind::Monitor => "Layarnya dipilih di dialog sistem saat rekaman dimulai.",
-        SourceKind::Window => "Jendelanya dipilih di dialog sistem saat rekaman dimulai.",
-        SourceKind::Region => "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya.",
-        SourceKind::FollowMouse => {
-            "Pilih layar di dialog sistem. Area rekaman bergerak mengikuti tetikus di layar itu."
-        }
+        SourceKind::Monitor => t!("home.hint.screen"),
+        SourceKind::Window => t!("home.hint.window"),
+        SourceKind::Region => t!("home.hint.region"),
+        SourceKind::FollowMouse => t!("home.hint.mouse"),
     }
 }
 
@@ -200,12 +201,12 @@ fn summary(c: &Ctx) -> String {
     let s = c.settings();
     let caps = c.caps();
     let video = match c.selection().as_ref() {
-        Ok(sel) => format!(
-            "Disimpan sebagai {} dengan {} fps.",
-            sel.container.label(),
-            s.fps
+        Ok(sel) => tf!(
+            "home.summary.saved_as",
+            format = sel.container.label(),
+            fps = s.fps
         ),
-        Err(_) => format!("Direkam dengan {} fps.", s.fps),
+        Err(_) => tf!("home.summary.recorded_at", fps = s.fps),
     };
     let on = |kind, enabled, cap| audio_indicator(kind, enabled, cap).tone == Tone::Ok;
     let system = on(AudioKind::System, s.system_audio, &caps.system_audio);
@@ -216,10 +217,10 @@ fn summary(c: &Ctx) -> String {
 /// Kalimat tentang suara yang ikut direkam.
 fn audio_sentence(system: bool, mic: bool) -> &'static str {
     match (system, mic) {
-        (true, true) => "Audio sistem dan mikrofon ikut direkam.",
-        (true, false) => "Audio sistem ikut direkam, mikrofon tidak.",
-        (false, true) => "Mikrofon ikut direkam, audio sistem tidak.",
-        (false, false) => "Tanpa suara: audio sistem dan mikrofon tidak direkam.",
+        (true, true) => t!("home.audio.both"),
+        (true, false) => t!("home.audio.system_only"),
+        (false, true) => t!("home.audio.mic_only"),
+        (false, false) => t!("home.audio.none"),
     }
 }
 
@@ -261,7 +262,7 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         .height_request(200)
         .visible(false)
         .build();
-    picture.update_property(&[gtk::accessible::Property::Label("Pratinjau rekaman")]);
+    picture.update_property(&[gtk::accessible::Property::Label(t!("home.record.preview"))]);
     {
         let picture = picture.clone();
         ctx.preview
@@ -279,7 +280,7 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
 
     let rec_content = gtk::Box::builder().spacing(8).build();
     rec_content.append(&gtk::Image::from_icon_name(icons::RECORD));
-    rec_content.append(&gtk::Label::new(Some("Mulai merekam")));
+    rec_content.append(&gtk::Label::new(Some(t!("home.record.start"))));
     let hero = gtk::Button::builder()
         .child(&rec_content)
         .css_classes(["recco-rec", "recco-hero"])
@@ -287,12 +288,12 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         .build();
     let shot_content = gtk::Box::builder().spacing(8).build();
     shot_content.append(&gtk::Image::from_icon_name(icons::SCREENSHOT));
-    shot_content.append(&gtk::Label::new(Some("Ambil screenshot")));
+    shot_content.append(&gtk::Label::new(Some(t!("home.record.screenshot"))));
     let shot = gtk::Button::builder()
         .child(&shot_content)
         .css_classes(["recco-secondary"])
         .action_name("win.screenshot")
-        .tooltip_text("Simpan gambar layar ke folder screenshot")
+        .tooltip_text(t!("home.record.screenshot_tooltip"))
         .build();
     // Satu grup tombol berbentuk pil: kedua tombol menempel, hanya ujung luar yang membulat.
     let actions = gtk::Box::builder()
@@ -325,20 +326,24 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
                 return;
             };
             let mode = c.mode.get();
-            let (_, icon_name, mode_title, mode_sub) = MODES
+            let (_, icon_name, mode_title, mode_sub) = modes()
                 .iter()
                 .find(|(id, ..)| *id == mode_id(mode))
                 .copied()
-                .unwrap_or(MODES[0]);
+                .unwrap_or(modes()[0]);
             icon.set_icon_name(Some(icon_name));
             let (t, h, d) = match (m.primary, m.primary_enabled) {
                 (PrimaryAction::Record, true) => (
                     mode_title.to_owned(),
-                    format!("{mode_sub}. {}", mode_hint(mode)),
+                    tf!(
+                        "home.record.mode_hint",
+                        mode = mode_sub,
+                        hint = mode_hint(mode)
+                    ),
                     summary(&c),
                 ),
                 (PrimaryAction::Record, false) => (
-                    "Belum dapat merekam".to_owned(),
+                    t!("home.record.cannot").to_owned(),
                     m.primary_reason.clone().unwrap_or_default(),
                     String::new(),
                 ),
@@ -360,7 +365,11 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
             } else {
                 shot.add_css_class("alone");
             }
-            hero.set_tooltip_text(Some(m.primary_reason.as_deref().unwrap_or("Mulai merekam")));
+            hero.set_tooltip_text(Some(
+                m.primary_reason
+                    .as_deref()
+                    .unwrap_or(t!("home.record.start")),
+            ));
         })
     };
     {
@@ -373,9 +382,7 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
     ctx.on_settings(move |_| refresh());
     ctx.countdown.connect(move |n| {
         detail.set_visible(true);
-        detail.set_label(&format!(
-            "Rekaman dimulai dalam {n} detik. Tekan STOP untuk membatalkan."
-        ));
+        detail.set_label(&tn!("home.record.countdown", *n));
     });
     card
 }
@@ -431,7 +438,7 @@ fn thumbnail(item: &LibraryItem, fallback_icon: &str) -> gtk::Widget {
             let pic = gtk::Picture::builder()
                 .paintable(&paintable)
                 .content_fit(gtk::ContentFit::Cover)
-                .alternative_text(format!("Gambar mini {}", item.name))
+                .alternative_text(tf!("home.item.thumbnail", name = item.name))
                 .build();
             frame.append(&pic);
         }
@@ -455,36 +462,62 @@ fn thumbnail(item: &LibraryItem, fallback_icon: &str) -> gtk::Widget {
 fn spoken_duration(d: std::time::Duration) -> String {
     let t = d.as_secs();
     let (h, m, s) = (t / 3600, (t / 60) % 60, t % 60);
+    let hours = || tn!("home.duration.hours", h);
+    let minutes = || tn!("home.duration.minutes", m);
+    let seconds = || tn!("home.duration.seconds", s);
+    let pair = |a: String, b: String| tf!("home.duration.pair", first = a, second = b);
     match (h, m) {
-        (0, 0) => format!("{s} detik"),
-        (0, _) if s == 0 => format!("{m} menit"),
-        (0, _) => format!("{m} menit {s} detik"),
-        (_, 0) => format!("{h} jam"),
-        _ => format!("{h} jam {m} menit"),
+        (0, 0) => seconds(),
+        (0, _) if s == 0 => minutes(),
+        (0, _) => pair(minutes(), seconds()),
+        (_, 0) => hours(),
+        _ => pair(hours(), minutes()),
     }
 }
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-];
+fn short_month(n: i32) -> Option<&'static str> {
+    Some(match n {
+        1 => t!("home.month.jan"),
+        2 => t!("home.month.feb"),
+        3 => t!("home.month.mar"),
+        4 => t!("home.month.apr"),
+        5 => t!("home.month.may"),
+        6 => t!("home.month.jun"),
+        7 => t!("home.month.jul"),
+        8 => t!("home.month.aug"),
+        9 => t!("home.month.sep"),
+        10 => t!("home.month.oct"),
+        11 => t!("home.month.nov"),
+        12 => t!("home.month.dec"),
+        _ => return None,
+    })
+}
 
 /// Waktu berkas dalam kata: "hari ini pukul 02.00", "kemarin pukul 21.51", atau "19 Des 2026 pukul 14.59".
 fn spoken_time(t: std::time::SystemTime) -> Option<String> {
     let secs = i64::try_from(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()?;
     let d = glib::DateTime::from_unix_local(secs).ok()?;
     let now = glib::DateTime::now_local().ok()?;
-    let clock = format!("pukul {:02}.{:02}", d.hour(), d.minute());
+    let (hour, minute) = (format!("{:02}", d.hour()), format!("{:02}", d.minute()));
+    let clock = tf!("home.time.clock", hour = hour, minute = minute);
     let same_day = |a: &glib::DateTime, b: &glib::DateTime| {
         a.year() == b.year() && a.day_of_year() == b.day_of_year()
     };
     if same_day(&d, &now) {
-        return Some(format!("hari ini {clock}"));
+        return Some(tf!("home.time.today", clock = clock));
     }
     if now.add_days(-1).is_ok_and(|y| same_day(&d, &y)) {
-        return Some(format!("kemarin {clock}"));
+        return Some(tf!("home.time.yesterday", clock = clock));
     }
-    let month = MONTHS.get(usize::try_from(d.month() - 1).ok()?)?;
-    Some(format!("{} {month} {} {clock}", d.day_of_month(), d.year()))
+    let month = short_month(d.month())?;
+    let (day, year) = (d.day_of_month(), d.year());
+    Some(tf!(
+        "home.time.date",
+        day = day,
+        month = month,
+        year = year,
+        clock = clock
+    ))
 }
 
 /// Keterangan berkas dalam kalimat, mis. "1 menit 27 detik, 608 × 1080, 44.1 MB. Direkam hari ini pukul 02.00."
@@ -511,11 +544,12 @@ fn item_details(item: &LibraryItem, kind: Kind) -> String {
     parts.push(format_size(item.size));
     let mut text = format!("{}.", parts.join(", "));
     if let Some(when) = item.modified.and_then(spoken_time) {
-        let verb = match kind {
-            Kind::Video => "Direkam",
-            Kind::Image => "Diambil",
+        let sentence = match kind {
+            Kind::Video => tf!("home.item.recorded", when = when),
+            Kind::Image => tf!("home.item.taken", when = when),
         };
-        text.push_str(&format!(" {verb} {when}."));
+        text.push(' ');
+        text.push_str(&sentence);
     }
     text
 }
@@ -542,8 +576,8 @@ impl Kind {
     }
     fn open_tip(self) -> &'static str {
         match self {
-            Self::Video => "Putar dengan pemutar video bawaan",
-            Self::Image => "Buka dengan penampil gambar bawaan",
+            Self::Video => t!("home.item.open_video"),
+            Self::Image => t!("home.item.open_image"),
         }
     }
 }
@@ -564,13 +598,13 @@ fn item_row(item: &LibraryItem, kind: Kind) -> adw::ActionRow {
         .icon_name(icons::FOLDER_OPEN)
         .css_classes(["flat"])
         .valign(gtk::Align::Center)
-        .tooltip_text("Tampilkan di folder")
+        .tooltip_text(t!("home.item.show_tooltip"))
         .action_name("win.show-file")
         .action_target(&path.to_variant())
         .build();
-    folder.update_property(&[gtk::accessible::Property::Label(&format!(
-        "Tampilkan {} di folder",
-        item.name
+    folder.update_property(&[gtk::accessible::Property::Label(&tf!(
+        "home.item.show_label",
+        name = item.name
     ))]);
     row.add_suffix(&folder);
     row.set_tooltip_text(Some(kind.open_tip()));
@@ -605,11 +639,11 @@ fn file_list(
     let open = gtk::Button::builder()
         .css_classes(["flat"])
         .valign(gtk::Align::Center)
-        .tooltip_text("Buka folder di aplikasi Berkas")
+        .tooltip_text(t!("home.list.open_tooltip"))
         .build();
     let open_content = gtk::Box::builder().spacing(6).build();
     open_content.append(&gtk::Image::from_icon_name(icons::FOLDER_OPEN));
-    open_content.append(&gtk::Label::new(Some("Buka folder")));
+    open_content.append(&gtk::Label::new(Some(t!("home.list.open"))));
     open.set_child(Some(&open_content));
     {
         let c = Rc::downgrade(ctx);
@@ -622,15 +656,15 @@ fn file_list(
     g.set_header_suffix(Some(&open));
 
     let rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::default();
-    let loading = status_row("Memuat daftar berkas…");
+    let loading = status_row(t!("home.list.loading"));
     loading.add_prefix(&adw::Spinner::new());
     g.add(&loading);
     let empty = status_row(empty_title);
     empty.set_subtitle(empty_sub);
     empty.set_visible(false);
     g.add(&empty);
-    let unreadable = status_row("Folder ini tidak dapat dibaca");
-    unreadable.set_subtitle("Periksa izin foldernya, atau pilih folder lain di halaman Keluaran.");
+    let unreadable = status_row(t!("home.list.unreadable"));
+    unreadable.set_subtitle(t!("home.list.unreadable_subtitle"));
     unreadable.add_prefix(&gtk::Image::from_icon_name(icons::INFO));
     unreadable.set_visible(false);
     g.add(&unreadable);
@@ -664,10 +698,7 @@ fn videos_tab(ctx: &Rc<Ctx>) -> gtk::Box {
     ctx.on_library(move |l| {
         let low = l.free_bytes.is_some_and(|f| f < LOW_SPACE);
         if let Some(f) = l.free_bytes {
-            space_label.set_label(&format!(
-                "Ruang kosong tinggal {}. Rekaman panjang dapat terpotong. Kosongkan ruang atau pilih folder lain di halaman Keluaran.",
-                format_size(f)
-            ));
+            space_label.set_label(&tf!("home.videos.low_space", free = format_size(f)));
         }
         notice.set_visible(low);
     });
@@ -675,9 +706,9 @@ fn videos_tab(ctx: &Rc<Ctx>) -> gtk::Box {
     b.append(&file_list(
         ctx,
         Kind::Video,
-        "Rekaman terbaru",
-        "Belum ada rekaman",
-        "Rekaman yang selesai disimpan muncul di sini. Pilih mode di tab Rekam, lalu tekan Mulai merekam.",
+        t!("home.videos.title"),
+        t!("home.videos.empty"),
+        t!("home.videos.empty_subtitle"),
         |l| (&l.recent, l.unreadable),
     ));
     b
@@ -691,9 +722,9 @@ fn screenshots_tab(ctx: &Rc<Ctx>) -> gtk::Box {
     b.append(&file_list(
         ctx,
         Kind::Image,
-        "Screenshot terbaru",
-        "Belum ada screenshot",
-        "Tekan Ambil screenshot di tab Rekam atau tombol kamera di bilah atas. Hasilnya muncul di sini.",
+        t!("home.screenshots.title"),
+        t!("home.screenshots.empty"),
+        t!("home.screenshots.empty_subtitle"),
         |l| (&l.images, l.images_unreadable),
     ));
     b

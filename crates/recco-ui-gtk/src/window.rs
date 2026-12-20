@@ -10,6 +10,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::shortcuts::ShortcutAction;
 use recco_core::{DiagnosticsReport, RecordingState};
+use recco_i18n::{t, tf};
 use recco_platform::VideoFrame;
 use recco_platform::media::{
     GlobalShortcutSession, MediaInventory, RecordingControl, Selection, SourceKind,
@@ -224,9 +225,7 @@ impl Ctx {
                 }
                 Err(_) => {
                     tracing::error!("pemeriksaan media berakhir dengan panic");
-                    ctx.toast(
-                        "Format dan perangkat tidak dapat diperiksa. Coba Cari ulang perangkat di halaman Audio.",
-                    );
+                    ctx.toast(t!("window.toast.probe_failed"));
                 }
             }
             ctx.refresh();
@@ -253,7 +252,7 @@ impl Ctx {
     /// Simpan pengaturan di thread pekerja; UI diperbarui hanya bila penyimpanan berhasil.
     pub(crate) fn save_settings(self: &Rc<Self>, new: Settings, ok_msg: &'static str) {
         if self.saving.replace(true) {
-            self.toast("Pengaturan sebelumnya masih disimpan. Coba lagi sebentar lagi.");
+            self.toast(t!("window.toast.still_saving"));
             // Kembalikan kontrol ke nilai tersimpan.
             self.refresh();
             return;
@@ -274,11 +273,11 @@ impl Ctx {
                 }
                 Ok(Err(e)) => {
                     tracing::warn!(error = %e, "pengaturan gagal disimpan");
-                    ctx.toast("Pengaturan tidak dapat disimpan. Coba lagi.");
+                    ctx.toast(t!("window.toast.save_failed"));
                 }
                 Err(_) => {
                     tracing::error!("thread penyimpanan pengaturan berakhir dengan panic");
-                    ctx.toast("Pengaturan tidak dapat disimpan. Coba lagi.");
+                    ctx.toast(t!("window.toast.save_failed"));
                 }
             }
             // Berhasil: nilai baru; gagal: kontrol kembali ke nilai tersimpan.
@@ -513,7 +512,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     // Pada layar sangat kecil (breakpoint) navigasi menjadi panel overlay; tombol ini hanya tampil saat itu.
     let sidebar_toggle = gtk::ToggleButton::builder()
         .icon_name(icons::SIDEBAR)
-        .tooltip_text("Tampilkan navigasi")
+        .tooltip_text(t!("window.header.show_navigation"))
         .build();
     split
         .bind_property("show-sidebar", &sidebar_toggle, "active")
@@ -526,14 +525,14 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         .build();
 
     let menu = gio::Menu::new();
-    menu.append(Some("Informasi sistem"), Some("app.diagnostics"));
-    menu.append(Some("Tentang Recco"), Some("app.about"));
-    menu.append(Some("Keluar"), Some("app.quit"));
+    menu.append(Some(t!("window.menu.diagnostics")), Some("app.diagnostics"));
+    menu.append(Some(t!("window.menu.about")), Some("app.about"));
+    menu.append(Some(t!("window.menu.quit")), Some("app.quit"));
     let menu_btn = gtk::MenuButton::builder()
         .icon_name(icons::MENU)
         .menu_model(&menu)
         .primary(true)
-        .tooltip_text("Menu utama")
+        .tooltip_text(t!("window.header.main_menu"))
         .build();
 
     let header = adw::HeaderBar::builder().title_widget(&title).build();
@@ -610,7 +609,9 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox, Vec<gtk::Widget>) {
         .css_classes(["navigation-sidebar", "recco-sidebar"])
         .selection_mode(gtk::SelectionMode::Browse)
         .build();
-    nav.update_property(&[gtk::accessible::Property::Label("Navigasi")]);
+    nav.update_property(&[gtk::accessible::Property::Label(t!(
+        "window.header.navigation"
+    ))]);
     let mut labels: Vec<gtk::Widget> = Vec::new();
     for s in Section::ALL {
         let content = gtk::Box::builder()
@@ -738,45 +739,45 @@ fn full_report(init: &UiInit) -> DiagnosticsReport {
 pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventory>) {
     let Some(inv) = inv else {
         r.not_checked(
-            "Tangkap layar dan audio",
-            "Encoder dan perangkat",
-            "pemeriksaan belum selesai",
+            t!("window.report.capture"),
+            t!("window.report.encoders_and_devices"),
+            t!("window.report.not_finished"),
         );
         return;
     };
-    const CAPTURE: &str = "Tangkap layar dan audio";
-    const ENCODERS: &str = "Encoder dan format";
-    const DEVICES: &str = "Perangkat audio";
-    r.value(CAPTURE, "Runtime", inv.runtime.clone());
+    let capture = t!("window.report.capture");
+    let encoders = t!("window.report.encoders");
+    let devices = t!("window.report.devices");
+    r.value(capture, "Runtime", inv.runtime.clone());
     let res = |x: &Result<(), String>| match x {
-        Ok(()) => "tersedia".to_owned(),
-        Err(e) => format!("tidak tersedia: {e}"),
+        Ok(()) => t!("window.report.available").to_owned(),
+        Err(e) => tf!("window.report.unavailable", reason = e),
     };
     r.value(
-        CAPTURE,
-        "Tangkap layar (portal + PipeWire)",
+        capture,
+        t!("window.report.screen_capture"),
         res(&inv.screen_capture),
     );
     r.value(
-        CAPTURE,
-        "Sekitar Tetikus (posisi kursor)",
+        capture,
+        t!("window.report.follow_mouse"),
         res(&inv.follow_mouse),
     );
     r.value(
-        CAPTURE,
-        "Tangkap audio (PulseAudio/PipeWire)",
+        capture,
+        t!("window.report.audio_capture"),
         res(&inv.audio_capture),
     );
     let list = |v: Vec<String>| {
         if v.is_empty() {
-            "tidak ada".to_owned()
+            t!("window.report.none").to_owned()
         } else {
             v.join(", ")
         }
     };
     r.value(
-        ENCODERS,
-        "Encoder video (lolos uji encode)",
+        encoders,
+        t!("window.report.video_encoders"),
         list(
             inv.video_encoders
                 .iter()
@@ -785,27 +786,31 @@ pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventor
         ),
     );
     r.value(
-        ENCODERS,
-        "Encoder audio",
+        encoders,
+        t!("window.report.audio_encoders"),
         list(inv.audio_encoders.iter().map(|e| e.id.clone()).collect()),
     );
     r.value(
-        ENCODERS,
-        "Kontainer",
+        encoders,
+        t!("window.report.containers"),
         list(inv.containers.iter().map(|c| c.id().to_owned()).collect()),
     );
     r.value(
-        DEVICES,
-        "Mikrofon",
+        devices,
+        t!("window.report.microphones"),
         list(inv.microphones.iter().map(|d| d.name.clone()).collect()),
     );
     r.value(
-        DEVICES,
-        "Keluaran audio",
+        devices,
+        t!("window.report.audio_outputs"),
         list(inv.system_sources.iter().map(|d| d.name.clone()).collect()),
     );
     for n in &inv.notes {
-        r.value("Catatan", "Catatan", n.clone());
+        r.value(
+            t!("window.report.notes"),
+            t!("window.report.notes"),
+            n.clone(),
+        );
     }
 }
 

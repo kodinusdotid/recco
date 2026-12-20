@@ -1,0 +1,19 @@
+[look]
+title = "Tampilan"
+
+[theme]
+title = "Tema"
+subtitle = "Ikuti sistem memakai pilihan terang atau gelap di Pengaturan GNOME."
+system = "Ikuti sistem"
+dark = "Gelap"
+light = "Terang"
+
+[language]
+title = "Bahasa"
+subtitle = "Berlaku setelah Recco dibuka ulang."
+system = "Ikuti sistem"
+
+[help]
+title = "Bantuan"
+diagnostics = "Informasi sistem"
+diagnostics_subtitle = "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D)."

@@ -1,0 +1,146 @@
+# Text from crates/recco-ui-gtk/src/model.rs: reasons for disabled controls, choice labels, and size explanations.
+
+[format]
+# Decimal separator for numbers formatted by hand (ratios, keystroke display time).
+decimal = "."
+
+[cap]
+recording_missing = "Screen capture isn't available in this version yet."
+region_missing = "Region recording isn't supported yet."
+follow_missing = "Around Mouse isn't supported yet."
+pause_missing = "Pausing a recording isn't supported yet."
+system_audio_missing = "System audio capture isn't available in this version yet."
+microphone_missing = "Microphone capture isn't available in this version yet."
+screenshot_missing = "Screenshots aren't available in this version yet."
+probing = "Checking formats and devices…"
+keys_checking = "Checking keyboard access…"
+region_needs_screen = "Region recording becomes available once screen recording works."
+follow_needs_screen = "Around Mouse becomes available once screen recording works."
+no_microphone = "No microphone detected."
+pause_after_record = "Available once recording can start."
+
+[mode]
+screen = "Full screen"
+window = "Window"
+region = "Screen region"
+mouse = "Around Mouse"
+
+[output]
+cap_note = "Anything taller than {height} pixels is scaled down to the resolution limit."
+follow_same = "Same as the Around Mouse area. The resolution limit doesn't apply."
+follow_shrunk = "The {size} area is scaled down to fit the screen. The resolution limit doesn't apply."
+window_value = "Follows the window"
+window_detail = "Same as the window size when recording starts."
+window_resize = "If the window is resized, maximized, or restored, its content is fitted to that size with black borders, not stretched or cropped."
+region_value = "Follows the region"
+region_detail = "Same as the box drawn when recording starts."
+screen_value = "Follows the screen"
+screen_same = "Same as the screen size."
+screen_shrunk = "The {size} screen is scaled down to the resolution limit."
+screen_detail = "Same as the screen chosen when recording starts."
+screen_many = "Same as the screen chosen when recording starts: {sizes}."
+size_becomes = "{from} becomes {to}"
+
+[toolbar]
+error_close = "Close the error message from the last recording to record again."
+preparing = "Preparing the recording…"
+saving = "Saving the recording…"
+interrupted = "The recording was briefly interrupted. Wait until it reconnects."
+sources_locked = "The recording area can't be changed while recording."
+not_ready = "Not ready"
+
+[audio]
+system = "System audio"
+microphone = "Microphone"
+unavailable = "Not available yet"
+on = "On"
+on_detail = "Included in the recording."
+off = "Off"
+off_detail = "Not included in the recording."
+
+[section.home]
+title = "Home"
+description = "Choose how to record, then open the results in the Videos or Screenshots tab."
+
+[section.general]
+title = "General"
+description = "App appearance, language, and help."
+
+[section.video]
+title = "Video"
+description = "Format, quality, and recording area."
+
+[section.audio]
+title = "Audio"
+description = "Sound included in the recording."
+
+[section.recording]
+title = "Recording"
+description = "Pause, countdown, and keyboard shortcuts."
+
+[section.output]
+title = "Output"
+description = "Where recordings and screenshots are saved, and their file names."
+
+[section.about]
+title = "About"
+description = "Recco version and licenses."
+
+[choice]
+auto = "Automatic"
+auto_with = "Automatic ({value})"
+encoder_gpu = "{codec}, graphics card ({vendor})"
+encoder_gpu_plain = "{codec}, graphics card"
+encoder_cpu = "{codec}, processor ({vendor})"
+encoder_cpu_plain = "{codec}, processor"
+encoder_missing = "Not available on this computer ({id})"
+scale_native = "No limit"
+scale_up_to = "Up to {height}p"
+container_missing = "{name} (not available)"
+quality_small = "Save space"
+quality_balanced = "Balanced"
+quality_high = "High"
+custom_kbps = "Custom ({kbps} kbps)"
+device_disconnected = "{id} (not connected)"
+
+[follow]
+custom = "Custom"
+custom_size = "Custom, {size}"
+preset_default = "{size} (default)"
+full_screen = "{size} (full screen)"
+used = "{size} (uses {fit})"
+width = "Width"
+height = "Height"
+not_number = "Enter a whole number of pixels, for example 1280."
+too_small = "{side} is too small. It must be at least {min} pixels."
+too_big_screen = "{side} is too large. The largest screen is only {max} pixels."
+too_big = "{side} is too large. It can be at most {max} pixels."
+# {side} is lowercase, e.g. "height".
+locked = "With the ratio locked, the {side} becomes {value} pixels. {why} Unlock the ratio or choose another size."
+out_of_range = "This size is outside what can be recorded."
+rounded = "Rounded from {size} to even numbers because the video encoder needs even sides."
+shrunk = "Scaled down from {size} to fit the {screen} screen. The ratio stays the same."
+other_screen = "on the {screen} screen it becomes {size}"
+others = "If another screen is chosen when recording starts, the area is scaled down with the same ratio: {list}."
+unknown_screen = "The screen size isn't known yet. While recording, the area is scaled down with the same ratio if it's larger than the chosen screen."
+plain_note = "Also the size of videos and screenshots while recording. The area never extends past the screen."
+same_size = "Videos and screenshots use the same size."
+
+[keystroke]
+privacy = "Every key you press shows in the video, including passwords. Turn keystrokes off before typing a password. Recco doesn't save the keys you press to a file or log."
+locked = "Can't be changed during this recording because the keyboard couldn't be read when it started. Applies to the next recording."
+on_label = "Keystrokes: on"
+off_label = "Keystrokes: off"
+on_tooltip = "Keystrokes: on\nClick to hide pressed keys in the video."
+off_tooltip = "Keystrokes: off\nClick to show pressed keys in the video."
+unavailable_label = "Keystrokes: not available"
+unavailable_tooltip = "Keystrokes: not available\n{why}"
+size_small = "Small"
+size_medium = "Medium"
+size_large = "Large"
+size_huge = "Extra large"
+color_dark = "Dark, light text"
+color_light = "Light, dark text"
+seconds.one = "{value} second"
+seconds.other = "{value} seconds"
+history_last = "1 (latest only)"

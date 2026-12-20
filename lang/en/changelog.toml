@@ -1,0 +1,22 @@
+# The changelog entries come from CHANGELOG.md (in Indonesian); this file only holds the text around them.
+date = "{month} {day}, {year}"
+
+[section]
+added = "What's new"
+changed = "What changed"
+fixed = "What's fixed"
+removed = "What's removed"
+
+[month]
+jan = "January"
+feb = "February"
+mar = "March"
+apr = "April"
+may = "May"
+jun = "June"
+jul = "July"
+aug = "August"
+sep = "September"
+oct = "October"
+nov = "November"
+dec = "December"

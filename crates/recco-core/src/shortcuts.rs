@@ -39,9 +39,9 @@ impl ShortcutAction {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::ToggleRecord => "Mulai atau hentikan rekaman",
-            Self::Pause => "Jeda atau lanjutkan rekaman",
-            Self::Screenshot => "Ambil screenshot",
+            Self::ToggleRecord => recco_i18n::t!("core.shortcut.toggle_record"),
+            Self::Pause => recco_i18n::t!("core.shortcut.pause"),
+            Self::Screenshot => recco_i18n::t!("core.shortcut.screenshot"),
         }
     }
 
@@ -57,17 +57,20 @@ impl ShortcutAction {
 }
 
 /// Pintasan lain di Recco yang tidak boleh dipakai ulang (akselerator GTK, nama fungsinya).
-pub const RESERVED: [(&str, &str); 9] = [
-    ("<Control>q", "Keluar"),
-    ("<Control>d", "Informasi sistem"),
-    ("<Alt>1", "Buka Beranda"),
-    ("<Alt>2", "Buka Umum"),
-    ("<Alt>3", "Buka Video"),
-    ("<Alt>4", "Buka Audio"),
-    ("<Alt>5", "Buka Perekaman"),
-    ("<Alt>6", "Buka Keluaran"),
-    ("<Alt>7", "Buka Tentang"),
-];
+#[must_use]
+pub fn reserved() -> [(&'static str, &'static str); 9] {
+    [
+        ("<Control>q", recco_i18n::t!("core.reserved.quit")),
+        ("<Control>d", recco_i18n::t!("core.reserved.diagnostics")),
+        ("<Alt>1", recco_i18n::t!("core.reserved.home")),
+        ("<Alt>2", recco_i18n::t!("core.reserved.general")),
+        ("<Alt>3", recco_i18n::t!("core.reserved.video")),
+        ("<Alt>4", recco_i18n::t!("core.reserved.audio")),
+        ("<Alt>5", recco_i18n::t!("core.reserved.recording")),
+        ("<Alt>6", recco_i18n::t!("core.reserved.output")),
+        ("<Alt>7", recco_i18n::t!("core.reserved.about")),
+    ]
+}
 
 /// Bentuk baku untuk perbandingan: pengubah terurut (`ctrl`, `shift`, `alt`, `super`) diikuti nama tombol
 /// huruf kecil, dipisah `+`. `None` bila kosong atau tidak memuat tombol.
@@ -131,7 +134,7 @@ pub fn to_portal_trigger(accel: &str) -> Option<String> {
 #[must_use]
 pub fn display(accel: &str) -> String {
     let Some(n) = normalize(accel) else {
-        return "Tidak ada".into();
+        return recco_i18n::t!("core.shortcut.none").into();
     };
     n.split('+')
         .map(|p| match p {
@@ -174,25 +177,29 @@ pub fn conflict(
 ) -> Option<String> {
     let n = normalize(accel)?;
     if needs_modifier(accel) {
-        return Some(format!(
-            "{} dipakai saat mengetik. Tambahkan Ctrl, Shift, Alt, atau pakai tombol F1 sampai F12.",
-            display(accel)
+        return Some(recco_i18n::tf!(
+            "core.shortcut.needs_modifier",
+            key = display(accel)
         ));
     }
-    if let Some((_, what)) = RESERVED
+    if let Some((_, what)) = reserved()
         .iter()
         .find(|(r, _)| normalize(r).as_deref() == Some(&n))
     {
-        return Some(format!("{} sudah dipakai untuk {what}.", display(accel)));
+        return Some(recco_i18n::tf!(
+            "core.shortcut.taken",
+            key = display(accel),
+            what = what
+        ));
     }
     others
         .iter()
         .find(|(a, other)| *a != action && normalize(other).as_deref() == Some(&n))
         .map(|(a, _)| {
-            format!(
-                "{} sudah dipakai untuk {}.",
-                display(accel),
-                a.label().to_lowercase()
+            recco_i18n::tf!(
+                "core.shortcut.taken",
+                key = display(accel),
+                what = a.label().to_lowercase()
             )
         })
 }

@@ -1,0 +1,34 @@
+change = "Ubah…"
+change_tooltip = "Pilih tombol untuk {action}"
+enabled = "Gunakan pintasan keyboard"
+
+[group]
+title = "Pintasan keyboard"
+description = "Tombol untuk merekam tanpa mengklik bilah atas. Tombol yang dipakai saat mengetik tidak dapat dipilih."
+
+[row]
+conflict = "Tidak aktif: {problem}"
+none = "Tanpa pintasan."
+held = "Di luar jendela memakai {accel}, sesuai pilihan di dialog sistem."
+
+[global]
+title = "Juga saat Recco tidak aktif"
+off = "GNOME akan meminta persetujuan Anda. Bila mati, pintasan hanya berlaku saat jendela Recco aktif."
+requesting = "Menunggu persetujuan di dialog sistem…"
+active = "Aktif. Tombolnya dapat diubah di Pengaturan GNOME, bagian Keyboard."
+
+[reset]
+title = "Kembalikan pintasan bawaan"
+done = "Pintasan dikembalikan ke bawaan."
+
+[fixed]
+title = "Pintasan lain"
+navigate = "Pindah halaman"
+navigate_accel = "Alt+1 sampai Alt+7"
+diagnostics = "Informasi sistem"
+quit = "Keluar"
+
+[capture]
+body = "Tekan tombol baru, misalnya F9 atau Ctrl+Shift+R.\nBackspace menghapus pintasan, Esc membatalkan."
+cancel = "Batal"
+conflict = "{reason}\nTekan tombol lain, atau Esc untuk membatalkan."

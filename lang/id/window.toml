@@ -1,0 +1,35 @@
+# Jendela utama: header bar, navigasi, pesan penyimpanan, dan laporan Informasi sistem.
+
+[toast]
+probe_failed = "Format dan perangkat tidak dapat diperiksa. Coba Cari ulang perangkat di halaman Audio."
+still_saving = "Pengaturan sebelumnya masih disimpan. Coba lagi sebentar lagi."
+save_failed = "Pengaturan tidak dapat disimpan. Coba lagi."
+
+[header]
+show_navigation = "Tampilkan navigasi"
+main_menu = "Menu utama"
+navigation = "Navigasi"
+
+[menu]
+diagnostics = "Informasi sistem"
+about = "Tentang Recco"
+quit = "Keluar"
+
+[report]
+capture = "Tangkap layar dan audio"
+encoders_and_devices = "Encoder dan perangkat"
+not_finished = "pemeriksaan belum selesai"
+encoders = "Encoder dan format"
+devices = "Perangkat audio"
+available = "tersedia"
+unavailable = "tidak tersedia: {reason}"
+screen_capture = "Tangkap layar (portal + PipeWire)"
+follow_mouse = "Sekitar Tetikus (posisi kursor)"
+audio_capture = "Tangkap audio (PulseAudio/PipeWire)"
+none = "tidak ada"
+video_encoders = "Encoder video (lolos uji encode)"
+audio_encoders = "Encoder audio"
+containers = "Kontainer"
+microphones = "Mikrofon"
+audio_outputs = "Keluaran audio"
+notes = "Catatan"

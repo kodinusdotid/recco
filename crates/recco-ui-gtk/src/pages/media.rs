@@ -9,7 +9,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 use super::{
-    LOCKED, choice_row, choice_row_with, group, live_capability_row, notice_label, switch_row,
+    choice_row, choice_row_with, group, live_capability_row, locked, notice_label, switch_row,
 };
 use crate::displays;
 use crate::icons;
@@ -21,10 +21,16 @@ use crate::model::{
 };
 use crate::window::Ctx;
 use recco_core::UiState;
+use recco_i18n::{t, tf, tn};
 
-const PROBING: &str = "Memeriksa format dan perangkat…";
+fn probing() -> String {
+    t!("media.probing").to_owned()
+}
+
 /// Label pilihan perangkat bawaan.
-const SYSTEM_DEFAULT: &str = "Bawaan sistem";
+fn system_default() -> &'static str {
+    t!("media.system_default")
+}
 
 fn audio_wanted(ctx: &Ctx, s: &Settings) -> bool {
     let caps = ctx.caps();
@@ -55,7 +61,7 @@ fn format_notice(ctx: &Rc<Ctx>) -> gtk::Widget {
 /// Baris yang tertutup secara bawaan, berisi pengaturan yang biasanya tidak perlu diubah.
 fn advanced(subtitle: &str, rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
     let e = adw::ExpanderRow::builder()
-        .title("Pengaturan lanjutan")
+        .title(t!("media.advanced"))
         .subtitle(subtitle)
         .use_markup(false)
         .build();
@@ -66,23 +72,23 @@ fn advanced(subtitle: &str, rows: &[&adw::ComboRow]) -> adw::ExpanderRow {
 }
 
 pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let result = group("Hasil video", None);
+    let result = group(t!("media.video.title"), None);
     result.add(&choice_row(
         ctx,
-        "Format video",
-        Some("MP4 dapat diputar di hampir semua perangkat dan aplikasi."),
+        t!("media.video.format"),
+        Some(t!("media.video.format_subtitle")),
         |c, s| {
             c.inventory()
                 .map(|i| container_choices(&i, s, audio_wanted(c, s)))
-                .ok_or_else(|| PROBING.to_owned())
+                .ok_or_else(probing)
         },
         |s| s.container.clone(),
         |s, v| v.clone_into(&mut s.container),
     ));
     result.add(&choice_row(
         ctx,
-        "Kualitas video",
-        Some("Makin tinggi, makin tajam dan makin besar berkasnya."),
+        t!("media.video.quality"),
+        Some(t!("media.video.quality_subtitle")),
         |_, s| Ok(video_quality_choices(s)),
         |s| s.video_bitrate_kbps.to_string(),
         |s, v| {
@@ -93,8 +99,8 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     result.add(&choice_row(
         ctx,
-        "Frame rate",
-        Some("30 fps cukup untuk sebagian besar rekaman. Pilih 60 fps untuk gerakan cepat."),
+        t!("media.video.fps"),
+        Some(t!("media.video.fps_subtitle")),
         |_, s| Ok(fps_choices(s)),
         |s| s.fps.to_string(),
         |s, v| {
@@ -106,16 +112,11 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     result.add(&output_size_row(ctx));
     let scale = choice_row(
         ctx,
-        "Batas resolusi",
-        Some(
-            "Video yang lebih tinggi dari batas ini diperkecil dengan rasio tetap. Tidak pernah diperbesar.",
-        ),
+        t!("media.video.scale"),
+        Some(t!("media.video.scale_subtitle")),
         |_, s| {
             if output_size_summary(s, &[]).scale_locked {
-                Err(
-                    "Tidak berlaku untuk Sekitar Tetikus: ukuran video sama dengan ukuran area."
-                        .to_owned(),
-                )
+                Err(t!("media.video.scale_locked").to_owned())
             } else {
                 Ok(scale_choices(s))
             }
@@ -125,18 +126,18 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     );
     let encoder = choice_row(
         ctx,
-        "Encoder video",
-        Some("Hanya encoder yang berfungsi di komputer ini yang ditampilkan."),
+        t!("media.video.encoder"),
+        Some(t!("media.video.encoder_subtitle")),
         |c, s| {
             c.inventory()
                 .map(|i| video_encoder_choices(&i, s, audio_wanted(c, s)))
-                .ok_or_else(|| PROBING.to_owned())
+                .ok_or_else(probing)
         },
         |s| s.encoder.clone(),
         |s, v| v.clone_into(&mut s.encoder),
     );
     result.add(&advanced(
-        "Batas resolusi dan encoder. Biasanya tidak perlu diubah.",
+        t!("media.video.advanced_subtitle"),
         &[&scale, &encoder],
     ));
 
@@ -149,24 +150,30 @@ pub(super) fn video(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
 }
 
 /// Mode di bilah atas, dalam urutan yang sama: (id, nama, penjelasan saat dipilih).
-const MODES: [(&str, &str, &str); 4] = [
-    (
-        "screen",
-        "Layar",
-        "Seluruh layar, dipilih di dialog sistem.",
-    ),
-    ("region", "Wilayah", "Kotak yang ditarik di atas layar."),
-    (
-        "window",
-        "Jendela",
-        "Satu jendela, dipilih di dialog sistem.",
-    ),
-    (
-        "mouse",
-        "Sekitar Tetikus",
-        "Area tetap yang mengikuti tetikus.",
-    ),
-];
+fn modes() -> [(&'static str, &'static str, &'static str); 4] {
+    [
+        (
+            "screen",
+            t!("media.mode.screen"),
+            t!("media.mode.screen_about"),
+        ),
+        (
+            "region",
+            t!("media.mode.region"),
+            t!("media.mode.region_about"),
+        ),
+        (
+            "window",
+            t!("media.mode.window"),
+            t!("media.mode.window_about"),
+        ),
+        (
+            "mouse",
+            t!("media.mode.mouse"),
+            t!("media.mode.mouse_about"),
+        ),
+    ]
+}
 
 /// Alasan mode tidak dapat dipakai, atau `None` bila dapat.
 fn mode_unavailable(ctx: &Ctx, id: &str) -> Option<String> {
@@ -184,16 +191,21 @@ fn mode_unavailable(ctx: &Ctx, id: &str) -> Option<String> {
 fn mode_row(ctx: &Rc<Ctx>) -> adw::ComboRow {
     choice_row_with(
         ctx,
-        "Mode",
+        t!("media.mode.title"),
         |c, s| {
-            let mut text = MODES
+            let mut text = modes()
                 .iter()
                 .find(|(id, ..)| *id == s.mode)
                 .map_or("", |(_, _, about)| *about)
                 .to_owned();
-            for (id, name, _) in MODES {
+            for (id, name, _) in modes() {
                 if let Some(why) = mode_unavailable(c, id) {
-                    text.push_str(&format!(" {name} tidak tersedia: {why}"));
+                    text.push(' ');
+                    text.push_str(&tf!(
+                        "media.mode.unavailable_reason",
+                        name = name,
+                        why = why
+                    ));
                 }
             }
             text
@@ -202,14 +214,14 @@ fn mode_row(ctx: &Rc<Ctx>) -> adw::ComboRow {
             if let Some(why) = c.caps().screen.reason() {
                 return Err(why.to_owned());
             }
-            Ok(MODES
+            Ok(modes()
                 .iter()
                 .filter_map(|(id, name, _)| {
                     let off = mode_unavailable(c, id).is_some();
                     (!off || *id == s.mode).then(|| Choice {
                         id: (*id).to_owned(),
                         label: if off {
-                            format!("{name} (tidak tersedia)")
+                            tf!("media.mode.unavailable", name = name)
                         } else {
                             (*name).to_owned()
                         },
@@ -228,10 +240,7 @@ fn mode_row(ctx: &Rc<Ctx>) -> adw::ComboRow {
 
 /// Area rekaman: mode, ukuran area Sekitar Tetikus (hanya saat mode itu dipilih), dan kursor.
 fn area_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
-    let g = group(
-        "Area rekaman",
-        Some("Mode juga dapat diganti dari bilah atas."),
-    );
+    let g = group(t!("media.area.title"), Some(t!("media.area.subtitle")));
     g.add(&mode_row(ctx));
     let follow = follow_rows(ctx);
     for r in &follow {
@@ -239,8 +248,8 @@ fn area_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     }
     g.add(&switch_row(
         ctx,
-        "Tampilkan kursor",
-        "Penunjuk tetikus terlihat di rekaman.",
+        t!("media.area.cursor"),
+        t!("media.area.cursor_subtitle"),
         |c| c.caps().screen.clone(),
         |s| s.cursor,
         |s, v| s.cursor = v,
@@ -265,7 +274,7 @@ fn area_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
 /// monitor berubah. Disembunyikan untuk Sekitar Tetikus: ukurannya sudah tampil di "Ukuran yang direkam".
 fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
-        .title("Ukuran video")
+        .title(t!("media.video.size"))
         .use_markup(false)
         .build();
     let value = gtk::Label::builder()
@@ -289,8 +298,8 @@ fn output_size_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
 /// saat pengaturan lain berubah, dan hasilnya tampil di baris petunjuk sebelum diterapkan.
 fn follow_side_row(ctx: &Rc<Ctx>, side: FollowSide) -> adw::EntryRow {
     let title = match side {
-        FollowSide::Width => "Lebar (px)",
-        FollowSide::Height => "Tinggi (px)",
+        FollowSide::Width => t!("media.follow.width"),
+        FollowSide::Height => t!("media.follow.height"),
     };
     let row = adw::EntryRow::builder()
         .title(title)
@@ -318,7 +327,7 @@ fn follow_side_row(ctx: &Rc<Ctx>, side: FollowSide) -> adw::EntryRow {
         ctx.on_state(move |m| {
             let idle = m.ui_state == UiState::Idle;
             row.set_sensitive(idle);
-            row.set_tooltip_text((!idle).then_some(LOCKED));
+            row.set_tooltip_text((!idle).then_some(locked()));
         });
     }
     row
@@ -354,13 +363,17 @@ fn refresh_follow_hint(s: &Settings, rows: &[(FollowSide, adw::EntryRow)], hint:
         match follow_draft(s, *side, row) {
             Some(Err(why)) => {
                 row.add_css_class("error");
-                message.get_or_insert(("Ukuran ini tidak dapat dipakai", why, true));
+                message.get_or_insert((t!("media.follow.invalid"), why, true));
             }
             Some(Ok(area)) => {
                 row.remove_css_class("error");
                 message.get_or_insert((
-                    "Belum diterapkan",
-                    format!("Tekan Enter untuk merekam {} × {} piksel.", area.0, area.1),
+                    t!("media.follow.pending"),
+                    tf!(
+                        "media.follow.pending_subtitle",
+                        width = area.0,
+                        height = area.1
+                    ),
                     false,
                 ));
             }
@@ -387,8 +400,8 @@ fn refresh_follow_hint(s: &Settings, rows: &[(FollowSide, adw::EntryRow)], hint:
 fn follow_rows(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let preset = choice_row(
         ctx,
-        "Ukuran area",
-        Some("Atau ketik lebar dan tinggi di bawah."),
+        t!("media.follow.size"),
+        Some(t!("media.follow.size_subtitle")),
         |_, s| Ok(follow_size_choices(s, largest_display(&displays::sizes()))),
         |s| s.follow_preset.clone(),
         |s, v| v.clone_into(&mut s.follow_preset),
@@ -432,14 +445,14 @@ fn follow_rows(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     }
     let lock = switch_row(
         ctx,
-        "Kunci rasio",
-        "Tinggi ikut berubah saat lebar diubah, dan sebaliknya.",
+        t!("media.follow.lock"),
+        t!("media.follow.lock_subtitle"),
         |_| Capability::Available,
         |s| s.follow_lock_aspect,
         |s, v| s.follow_lock_aspect = v,
     );
     let effective = adw::ActionRow::builder()
-        .title("Ukuran yang direkam")
+        .title(t!("media.follow.effective"))
         .use_markup(false)
         .build();
     let effective_value = gtk::Label::builder()
@@ -457,13 +470,14 @@ fn follow_rows(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         );
         ctx.on_settings(move |s| {
             let (w, h) = follow_fields(s);
-            lock.set_subtitle(&format!(
-                "Tinggi ikut berubah saat lebar diubah, dan sebaliknya. Rasio sekarang {}.",
-                ratio_label(w, h)
-            ));
+            lock.set_subtitle(&tf!("media.follow.lock_ratio", ratio = ratio_label(w, h)));
             let sizes = displays::sizes();
             let area = s.follow_area(largest_display(&sizes));
-            effective_value.set_label(&format!("{} × {} px", area.0, area.1));
+            effective_value.set_label(&tf!(
+                "media.follow.effective_value",
+                width = area.0,
+                height = area.1
+            ));
             effective.set_subtitle(&follow_area_note(s, &sizes));
             refresh_follow_hint(s, &rows[..], &hint);
         });
@@ -500,7 +514,7 @@ fn level_bar() -> gtk::LevelBar {
         .valign(gtk::Align::Center)
         .visible(false)
         .build();
-    b.update_property(&[gtk::accessible::Property::Label("Level suara")]);
+    b.update_property(&[gtk::accessible::Property::Label(t!("media.audio.level"))]);
     b
 }
 
@@ -511,13 +525,13 @@ fn level_fraction(db: f64) -> f64 {
 
 pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let system = group(
-        "Audio sistem",
-        Some("Suara yang diputar komputer, misalnya video, musik, atau panggilan."),
+        t!("media.audio.system"),
+        Some(t!("media.audio.system_subtitle")),
     );
     let sys_switch = switch_row(
         ctx,
-        "Rekam audio sistem",
-        "Hanya memengaruhi rekaman. Suara di komputer tetap terdengar seperti biasa.",
+        t!("media.audio.system_switch"),
+        t!("media.audio.system_switch_subtitle"),
         |c| c.caps().system_audio.clone(),
         |s| s.system_audio,
         |s, v| s.system_audio = v,
@@ -527,25 +541,25 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     system.add(&sys_switch);
     system.add(&choice_row(
         ctx,
-        "Perangkat",
+        t!("media.audio.device"),
         None,
         |c, s| match c.inventory() {
-            None => Err(PROBING.to_owned()),
+            None => Err(probing()),
             Some(i) => Ok(device_choices(
                 &i.system_sources,
                 &s.system_device,
-                SYSTEM_DEFAULT,
+                system_default(),
             )),
         },
         |s| s.system_device.clone(),
         |s, v| v.clone_into(&mut s.system_device),
     ));
 
-    let mic = group("Mikrofon", Some("Mikrofon hanya dibuka selama merekam."));
+    let mic = group(t!("media.audio.mic"), Some(t!("media.audio.mic_subtitle")));
     let mic_switch = switch_row(
         ctx,
-        "Rekam mikrofon",
-        "Direkam bersama audio sistem. Atur pemisahannya di Trek audio di bawah.",
+        t!("media.audio.mic_switch"),
+        t!("media.audio.mic_switch_subtitle"),
         |c| c.caps().microphone.clone(),
         |s| s.mic,
         |s, v| s.mic = v,
@@ -555,24 +569,22 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     mic.add(&mic_switch);
     mic.add(&choice_row(
         ctx,
-        "Mikrofon yang dipakai",
+        t!("media.audio.mic_device"),
         None,
         |c, s| match c.inventory() {
-            None => Err(PROBING.to_owned()),
-            Some(i) if i.microphones.is_empty() => {
-                Err("Tidak ada mikrofon yang tersambung.".to_owned())
-            }
+            None => Err(probing()),
+            Some(i) if i.microphones.is_empty() => Err(t!("media.audio.no_mic").to_owned()),
             Some(i) => Ok(device_choices(
                 &i.microphones,
                 &s.mic_device,
-                SYSTEM_DEFAULT,
+                system_default(),
             )),
         },
         |s| s.mic_device.clone(),
         |s, v| v.clone_into(&mut s.mic_device),
     ));
     let refresh = adw::ButtonRow::builder()
-        .title("Cari ulang perangkat")
+        .title(t!("media.audio.reprobe"))
         .start_icon_name(icons::REFRESH)
         .action_name("win.reprobe")
         .build();
@@ -593,12 +605,11 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         }
     });
 
-    let tracks = group("Trek audio", None);
+    let tracks = group(t!("media.audio.tracks"), None);
     tracks.add(&switch_row(
         ctx,
-        "Pisahkan audio sistem dan mikrofon",
-        "Disimpan sebagai dua trek, \"Suara sistem\" dan \"Mikrofon\", agar volumenya dapat diatur sendiri di \
-         aplikasi penyunting. Bila mati, keduanya digabung dalam satu trek.",
+        t!("media.audio.separate"),
+        t!("media.audio.separate_subtitle"),
         |c| {
             let s = c.settings();
             let caps = c.caps();
@@ -609,20 +620,18 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             if both {
                 Capability::Available
             } else {
-                Capability::unavailable(
-                    "Nyalakan audio sistem dan mikrofon untuk merekamnya sebagai dua trek.",
-                )
+                Capability::unavailable(t!("media.audio.separate_unavailable"))
             }
         },
         |s| s.separate_tracks,
         |s, v| s.separate_tracks = v,
     ));
 
-    let quality = group("Kualitas", None);
+    let quality = group(t!("media.audio.quality_group"), None);
     quality.add(&choice_row(
         ctx,
-        "Kualitas audio",
-        Some("Berlaku untuk audio sistem dan mikrofon."),
+        t!("media.audio.quality"),
+        Some(t!("media.audio.quality_subtitle")),
         |_, s| Ok(audio_bitrate_choices(s)),
         |s| s.audio_bitrate_kbps.to_string(),
         |s, v| {
@@ -633,20 +642,17 @@ pub(super) fn audio(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     let encoder = choice_row(
         ctx,
-        "Encoder audio",
-        Some("Hanya encoder yang cocok dengan format video yang ditampilkan."),
+        t!("media.audio.encoder"),
+        Some(t!("media.audio.encoder_subtitle")),
         |c, s| {
             c.inventory()
                 .map(|i| audio_encoder_choices(&i, s))
-                .ok_or_else(|| PROBING.to_owned())
+                .ok_or_else(probing)
         },
         |s| s.audio_encoder.clone(),
         |s, v| v.clone_into(&mut s.audio_encoder),
     );
-    quality.add(&advanced(
-        "Biasanya tidak perlu diubah. Otomatis memilih yang berfungsi di komputer ini.",
-        &[&encoder],
-    ));
+    quality.add(&advanced(t!("media.audio.advanced_subtitle"), &[&encoder]));
 
     vec![
         system.upcast(),
@@ -662,35 +668,33 @@ fn countdown_choices(s: &Settings) -> Vec<Choice> {
         .map(|n| Choice {
             id: n.to_string(),
             label: if n == 0 {
-                "Tidak ada".to_owned()
+                t!("media.countdown.none").to_owned()
             } else {
-                format!("{n} detik")
+                tn!("media.countdown.seconds", n)
             },
         })
         .collect();
     if !v.iter().any(|c| c.id == s.countdown_s.to_string()) {
         v.push(Choice {
             id: s.countdown_s.to_string(),
-            label: format!("{} detik", s.countdown_s),
+            label: tn!("media.countdown.seconds", s.countdown_s),
         });
     }
     v
 }
 
 pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let session = group("Saat merekam", None);
+    let session = group(t!("media.recording.title"), None);
     session.add(&live_capability_row(
         ctx,
-        "Jeda dan lanjutkan",
-        "Bagian yang dijeda tidak ikut terekam, dan hasilnya tetap satu berkas.",
+        t!("media.recording.pause"),
+        t!("media.recording.pause_subtitle"),
         |c| c.caps().pause.clone(),
     ));
     session.add(&choice_row(
         ctx,
-        "Hitung mundur",
-        Some(
-            "Waktu bersiap setelah memilih layar, sebelum rekaman dimulai. Tekan STOP untuk membatalkan.",
-        ),
+        t!("media.countdown.title"),
+        Some(t!("media.countdown.subtitle")),
         |_, s| Ok(countdown_choices(s)),
         |s| s.countdown_s.to_string(),
         |s, v| {
@@ -701,25 +705,27 @@ pub(super) fn recording(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     session.add(
         &adw::ActionRow::builder()
-            .title("Tanda sedang merekam")
-            .subtitle(
-                "Selalu tampil: GNOME menampilkan tanda berbagi layar di bilah atas, dan Recco menampilkan waktu \
-                 rekaman di bilah alatnya.",
-            )
+            .title(t!("media.recording.indicator"))
+            .subtitle(t!("media.recording.indicator_subtitle"))
             .use_markup(false)
             .build(),
     );
 
     let pending = group(
-        "Belum tersedia",
-        Some("Fitur ini belum ada di versi ini, jadi belum ada pengaturannya."),
+        t!("media.pending.title"),
+        Some(t!("media.pending.subtitle")),
     );
-    for t in [
-        "Berhenti otomatis setelah durasi atau ukuran tertentu",
-        "Rekaman terjadwal",
-        "Webcam di atas rekaman layar",
+    for title in [
+        t!("media.pending.auto_stop"),
+        t!("media.pending.scheduled"),
+        t!("media.pending.webcam"),
     ] {
-        pending.add(&adw::ActionRow::builder().title(t).use_markup(false).build());
+        pending.add(
+            &adw::ActionRow::builder()
+                .title(title)
+                .use_markup(false)
+                .build(),
+        );
     }
 
     let mut v = vec![session.upcast()];

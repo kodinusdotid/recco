@@ -1,0 +1,101 @@
+# Video, Audio, and Recording pages.
+probing = "Checking formats and devices…"
+system_default = "System default"
+advanced = "Advanced settings"
+
+[video]
+title = "Video output"
+format = "Video format"
+format_subtitle = "MP4 plays on almost every device and app."
+quality = "Video quality"
+quality_subtitle = "Higher means sharper video and larger files."
+fps = "Frame rate"
+fps_subtitle = "30 fps is enough for most recordings. Choose 60 fps for fast motion."
+scale = "Resolution limit"
+scale_subtitle = "Video taller than this limit is scaled down, keeping its aspect ratio. It is never scaled up."
+scale_locked = "Doesn't apply to Around Mouse: the video is the same size as the area."
+encoder = "Video encoder"
+encoder_subtitle = "Only encoders that work on this computer are shown."
+advanced_subtitle = "Resolution limit and encoder. Usually no need to change these."
+size = "Video size"
+
+[mode]
+title = "Mode"
+screen = "Screen"
+screen_about = "The whole screen, chosen in the system dialog."
+region = "Region"
+region_about = "A box drawn over the screen."
+window = "Window"
+window_about = "A single window, chosen in the system dialog."
+mouse = "Around Mouse"
+mouse_about = "A fixed-size area that follows the mouse."
+unavailable = "{name} (not available)"
+unavailable_reason = "{name} is not available: {why}"
+
+[area]
+title = "Recording area"
+subtitle = "The mode can also be changed from the top bar."
+cursor = "Show cursor"
+cursor_subtitle = "The mouse pointer is visible in the recording."
+
+[follow]
+width = "Width (px)"
+height = "Height (px)"
+invalid = "This size can't be used"
+pending = "Not applied yet"
+pending_subtitle = "Press Enter to record {width} × {height} pixels."
+size = "Area size"
+size_subtitle = "Or type a width and height below."
+lock = "Lock aspect ratio"
+lock_subtitle = "Height changes along with width, and the other way around."
+lock_ratio = "Height changes along with width, and the other way around. Current ratio: {ratio}."
+effective = "Recorded size"
+effective_value = "{width} × {height} px"
+
+[audio]
+level = "Sound level"
+system = "System audio"
+system_subtitle = "Sound the computer plays, such as videos, music, or calls."
+system_switch = "Record system audio"
+system_switch_subtitle = "Only affects the recording. You still hear the computer's sound as usual."
+device = "Device"
+mic = "Microphone"
+mic_subtitle = "The microphone is only opened while recording."
+mic_switch = "Record microphone"
+mic_switch_subtitle = "Recorded together with system audio. Set whether to split them under Audio tracks below."
+mic_device = "Microphone to use"
+no_mic = "No microphone is connected."
+reprobe = "Rescan devices"
+tracks = "Audio tracks"
+separate = "Separate system audio and microphone"
+separate_subtitle = "Saved as two tracks, \"System sound\" and \"Microphone\", so each volume can be adjusted in a video editor. When off, both are mixed into one track."
+separate_unavailable = "Turn on system audio and microphone to record them as two tracks."
+quality_group = "Quality"
+quality = "Audio quality"
+quality_subtitle = "Applies to both system audio and microphone."
+encoder = "Audio encoder"
+encoder_subtitle = "Only encoders that match the video format are shown."
+advanced_subtitle = "Usually no need to change this. Automatic picks one that works on this computer."
+
+[countdown]
+title = "Countdown"
+subtitle = "Time to get ready after choosing the screen, before recording starts. Press STOP to cancel."
+none = "None"
+
+[countdown.seconds]
+one = "{n} second"
+other = "{n} seconds"
+
+[recording]
+title = "While recording"
+pause = "Pause and resume"
+pause_subtitle = "Paused parts are not recorded, and the result is still a single file."
+indicator = "Recording indicator"
+indicator_subtitle = "Always shown: GNOME shows a screen-sharing indicator in the top bar, and Recco shows the recording time in its toolbar."
+
+[pending]
+title = "Not available yet"
+subtitle = "These features aren't in this version yet, so they have no settings."
+auto_stop = "Stop automatically after a set duration or size"
+scheduled = "Scheduled recording"
+webcam = "Webcam over the screen recording"

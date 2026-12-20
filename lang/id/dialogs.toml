@@ -1,0 +1,42 @@
+# Dialog Kredit dan lisensi, dan dialog Informasi sistem.
+
+open_in_browser = "Buka di peramban"
+
+[legal]
+comments = "Perekam layar untuk desktop GNOME di Ubuntu."
+fa_name = "Ikon antarmuka: Font Awesome Free 7.3.1"
+fa_license = "Ikon dilisensikan di bawah Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/."
+fa_changes = "Hanya viewBox dan data path yang diambil, viewBox dibuat persegi (isi dipusatkan), dan atribut fill dihapus agar GTK mewarnai ikon sesuai tema. Komentar atribusi Font Awesome dipertahankan di setiap berkas ikon."
+app_icon = "Ikon aplikasi Recco bukan dari Font Awesome dan tidak termasuk lisensi CC BY 4.0 di atas."
+
+[third_party]
+gtk = "Toolkit antarmuka"
+libadwaita = "Komponen antarmuka GNOME"
+gstreamer = "Pipeline video dan audio. Lisensi plugin encoder berbeda per plugin."
+pipewire = "Aliran layar dan posisi kursor"
+gtk_rs = "Binding Rust untuk GTK, libadwaita, dan GStreamer"
+
+[credits]
+title = "Kredit dan lisensi"
+version = "Versi {version}"
+owner = "Hak cipta dan kepemilikan"
+owner_subtitle = "Pengembang dan pemegang hak cipta Recco."
+license = "Lisensi Recco"
+license_description = "Recco boleh dipakai, diubah, dan dibagikan, termasuk untuk keperluan komersial, selama pemberitahuan hak cipta dan izin di bawah disertakan."
+mit_show = "Tampilkan teks lisensi lengkap"
+mit_link = "Lisensi MIT di opensource.org"
+icons = "Atribusi ikon pihak ketiga"
+icon_changes = "Perubahan pada ikon"
+app_icon = "Ikon aplikasi"
+fa_site = "Situs Font Awesome"
+fa_license = "Lisensi Font Awesome"
+third_party = "Komponen pihak ketiga"
+third_party_description = "Pustaka yang dipakai Recco saat berjalan. Hak cipta dan lisensinya milik masing-masing proyek."
+
+[diagnostics]
+title = "Informasi sistem"
+hint = "Lampirkan saat melaporkan masalah. Tanpa nama pengguna, nama komputer, atau folder pribadi."
+copy = "Salin spesifikasi"
+copy_tooltip = "Salin seluruh laporan ke clipboard"
+copied = "Tersalin"
+copied_toast = "Spesifikasi disalin ke clipboard ({n} baris)."

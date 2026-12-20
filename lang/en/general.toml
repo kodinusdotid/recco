@@ -1,0 +1,19 @@
+[look]
+title = "Appearance"
+
+[theme]
+title = "Theme"
+subtitle = "Follow system uses the light or dark choice in GNOME Settings."
+system = "Follow system"
+dark = "Dark"
+light = "Light"
+
+[language]
+title = "Language"
+subtitle = "Takes effect after Recco is reopened."
+system = "Follow system"
+
+[help]
+title = "Help"
+diagnostics = "System information"
+diagnostics_subtitle = "System and recorder component versions, to attach when reporting a problem (Ctrl+D)."

@@ -1,0 +1,45 @@
+# The Credits and licenses dialog, and the System information dialog.
+
+open_in_browser = "Open in browser"
+
+[legal]
+comments = "Screen recorder for the GNOME desktop on Ubuntu."
+fa_name = "Interface icons: Font Awesome Free 7.3.1"
+fa_license = "Icons are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/."
+fa_changes = "Only the viewBox and path data were taken, the viewBox was made square (content centered), and the fill attribute was removed so GTK colors the icons to match the theme. The Font Awesome attribution comment is kept in every icon file."
+app_icon = "The Recco app icon is not from Font Awesome and is not covered by the CC BY 4.0 license above."
+
+[third_party]
+gtk = "Interface toolkit"
+libadwaita = "GNOME interface components"
+gstreamer = "Video and audio pipeline. Encoder plugin licenses differ per plugin."
+pipewire = "Screen stream and cursor position"
+gtk_rs = "Rust bindings for GTK, libadwaita, and GStreamer"
+
+[credits]
+title = "Credits and licenses"
+version = "Version {version}"
+owner = "Copyright and ownership"
+owner_subtitle = "Developer and copyright holder of Recco."
+license = "Recco license"
+license_description = "Recco may be used, modified, and shared, including for commercial purposes, as long as the copyright and permission notice below is included."
+mit_show = "Show the full license text"
+mit_link = "MIT License at opensource.org"
+icons = "Third-party icon attribution"
+icon_changes = "Changes to the icons"
+app_icon = "App icon"
+fa_site = "Font Awesome website"
+fa_license = "Font Awesome license"
+third_party = "Third-party components"
+third_party_description = "Libraries Recco uses at runtime. Their copyrights and licenses belong to each project."
+
+[diagnostics]
+title = "System information"
+hint = "Attach this when reporting a problem. It leaves out your user name, computer name, and personal folders."
+copy = "Copy specs"
+copy_tooltip = "Copy the whole report to the clipboard"
+copied = "Copied"
+
+[diagnostics.copied_toast]
+one = "Specs copied to the clipboard ({n} line)."
+other = "Specs copied to the clipboard ({n} lines)."

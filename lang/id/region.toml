@@ -1,0 +1,8 @@
+# Pemilih wilayah layar penuh.
+title = "Pilih wilayah rekaman"
+area_label = "Pilih wilayah layar dengan menyeret"
+empty = "Belum ada wilayah"
+size = "{width} × {height} piksel"
+hint = "Seret untuk memilih wilayah. Seret bagian dalam untuk memindah, tepi atau sudut untuk mengubah ukuran."
+cancel = "Batal (Esc)"
+confirm = "Rekam wilayah (Enter)"

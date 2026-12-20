@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, glib};
+use recco_i18n::{t, tf};
 use recco_platform::VideoFrame;
 
 use crate::model::{Drag, Rect, apply_drag, drag_cursor, fit_contain, hit_test};
@@ -87,22 +88,20 @@ pub(crate) fn select(
         .hexpand(true)
         .vexpand(true)
         .build();
-    area.update_property(&[gtk::accessible::Property::Label(
-        "Pilih wilayah layar dengan menyeret",
-    )]);
+    area.update_property(&[gtk::accessible::Property::Label(t!("region.area_label"))]);
 
     let size = gtk::Label::builder()
-        .label("Belum ada wilayah")
+        .label(t!("region.empty"))
         .css_classes(["numeric"])
         .build();
     let hint = gtk::Label::builder()
-        .label("Seret untuk memilih wilayah. Seret bagian dalam untuk memindah, tepi atau sudut untuk mengubah ukuran.")
+        .label(t!("region.hint"))
         .wrap(true)
         .css_classes(["dim-label"])
         .build();
-    let cancel = gtk::Button::builder().label("Batal (Esc)").build();
+    let cancel = gtk::Button::builder().label(t!("region.cancel")).build();
     let confirm = gtk::Button::builder()
-        .label("Rekam wilayah (Enter)")
+        .label(t!("region.confirm"))
         .css_classes(["suggested-action"])
         .sensitive(false)
         .build();
@@ -128,7 +127,7 @@ pub(crate) fn select(
     overlay.add_overlay(&bar);
 
     let win = gtk::Window::builder()
-        .title("Pilih wilayah rekaman")
+        .title(t!("region.title"))
         .transient_for(parent)
         .modal(true)
         .decorated(false)
@@ -208,11 +207,11 @@ pub(crate) fn select(
             area.queue_draw();
             match st.sel.get().and_then(Rect::to_pixels) {
                 Some((_, _, w, h)) => {
-                    size.set_label(&format!("{w} × {h} piksel"));
+                    size.set_label(&tf!("region.size", width = w, height = h));
                     confirm.set_sensitive(true);
                 }
                 None => {
-                    size.set_label("Belum ada wilayah");
+                    size.set_label(t!("region.empty"));
                     confirm.set_sensitive(false);
                 }
             }

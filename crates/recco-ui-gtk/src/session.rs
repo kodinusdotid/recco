@@ -13,6 +13,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::RecordingState;
 use recco_core::naming::{self, LocalStamp};
+use recco_i18n::{t, tf, tn};
 use recco_platform::media::{
     Container, KeystrokeOverlay, RecordingEvent, RecordingRequest, SourceKind,
 };
@@ -171,7 +172,7 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
                 tracing::info!(
                     "jendela ditutup saat merekam; rekaman dihentikan dan difinalisasi dulu"
                 );
-                c.toast("Menyimpan rekaman sebelum keluar…");
+                c.toast(t!("session.toast.saving_before_quit"));
                 if let Some(s) = c.session.borrow().as_ref() {
                     s.stop();
                 }
@@ -211,11 +212,8 @@ fn keystrokes_action(ctx: &Rc<Ctx>) -> gio::SimpleAction {
             let Some(on) = v.and_then(glib::Variant::get::<bool>) else {
                 return;
             };
-            let allowed = crate::model::keystroke_toggle(
-                &c.caps().keystrokes,
-                c.state(),
-                c.keys_overlay(),
-            );
+            let allowed =
+                crate::model::keystroke_toggle(&c.caps().keystrokes, c.state(), c.keys_overlay());
             if let Err(why) = allowed {
                 c.toast(&why);
                 return;
@@ -223,7 +221,7 @@ fn keystrokes_action(ctx: &Rc<Ctx>) -> gio::SimpleAction {
             if let Some(s) = c.session.borrow().as_ref()
                 && !s.set_keystrokes(on)
             {
-                c.toast("Keystroke tidak dapat diubah selama rekaman ini. Berlaku untuk rekaman berikutnya.");
+                c.toast(t!("session.toast.keystrokes_locked"));
             }
             a.set_state(&on.to_variant());
             c.update_settings(|s| s.keystrokes = on);
@@ -309,16 +307,12 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
         if let Some(d) = &microphone
             && !crate::model::device_present(&inv.microphones, d)
         {
-            return Err(format!(
-                "Mikrofon \"{d}\" tidak tersambung. Sambungkan lagi, atau pilih mikrofon lain di halaman Audio."
-            ));
+            return Err(tf!("session.device.mic_missing", device = d));
         }
         if let Some(d) = &system_audio
             && !crate::model::device_present(&inv.system_sources, d)
         {
-            return Err(format!(
-                "Perangkat audio \"{d}\" tidak tersambung. Sambungkan lagi, atau pilih perangkat lain di halaman Audio."
-            ));
+            return Err(tf!("session.device.audio_missing", device = d));
         }
     }
     let source = ctx.mode.get();
@@ -383,19 +377,13 @@ fn toggle_record(ctx: &Rc<Ctx>) {
             && f < MIN_START_SPACE
         {
             ctx.set_state(RecordingState::Idle);
-            ctx.toast(&format!(
-                "Rekaman tidak dimulai: ruang kosong tinggal {}. Kosongkan ruang atau pilih folder lain di halaman Keluaran.",
-                format_size(f)
-            ));
+            ctx.toast(&tf!("session.toast.no_space", size = format_size(f)));
             return;
         }
         if let Some(f) = free
             && f < LOW_SPACE
         {
-            ctx.toast(&format!(
-                "Ruang kosong tinggal {}. Rekaman panjang dapat terpotong.",
-                format_size(f)
-            ));
+            ctx.toast(&tf!("session.toast.low_space", size = format_size(f)));
         }
         start(&ctx, req);
     });
@@ -422,9 +410,8 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
             ctx.set_state(RecordingState::Idle);
             failure_dialog(
                 ctx,
-                "Rekaman tidak dapat dimulai",
-                "Komponen perekam di komputer ini tidak dapat dijalankan. Bila terus terjadi, lampirkan Informasi \
-                 sistem (Ctrl+D) saat melaporkan masalah.",
+                t!("session.failure.start_heading"),
+                t!("session.failure.start_body"),
                 Some(&e),
             );
             return;
@@ -446,9 +433,7 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
         if c.session.borrow_mut().take().is_some() {
             tracing::error!("sesi rekaman berakhir tanpa kejadian akhir");
             c.set_state(RecordingState::Idle);
-            c.toast(
-                "Rekaman berhenti tiba-tiba. Periksa Beranda untuk rekaman yang dapat dipulihkan.",
-            );
+            c.toast(t!("session.toast.stopped_unexpectedly"));
         }
         finish_session(&c);
     });
@@ -516,11 +501,16 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let msg = match &r.notice {
-                Some(n) => format!("Rekaman disimpan: {name}. {n}"),
-                None => format!("Rekaman disimpan: {name}"),
+                Some(n) => tf!("session.toast.saved_with_note", name = name, note = n),
+                None => tf!("session.toast.saved", name = name),
             };
             tracing::info!(path = %r.path.display(), duration = ?r.duration, notice = ?r.notice, "rekaman selesai");
-            ctx.toast_with(&msg, "Buka", "win.open-file", &r.path.to_string_lossy());
+            ctx.toast_with(
+                &msg,
+                t!("session.toast.open"),
+                "win.open-file",
+                &r.path.to_string_lossy(),
+            );
         }
         RecordingEvent::Failed {
             message,
@@ -534,18 +524,21 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
                 ctx.toast(&message);
             } else {
                 let body = match &partial {
-                    Some(_) => format!(
-                        "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulihkan dari Beranda."
-                    ),
+                    Some(_) => tf!("session.failure.partial", message = message),
                     None => message,
                 };
                 let detail = match (&detail, &partial) {
-                    (Some(d), Some(p)) => Some(format!("{d}\nBerkas kerja: {}", p.display())),
+                    (Some(d), Some(p)) => Some(format!(
+                        "{d}\n{}",
+                        tf!("session.failure.working_file", path = p.display())
+                    )),
                     (Some(d), None) => Some(d.clone()),
-                    (None, Some(p)) => Some(format!("Berkas kerja: {}", p.display())),
+                    (None, Some(p)) => {
+                        Some(tf!("session.failure.working_file", path = p.display()))
+                    }
                     (None, None) => None,
                 };
-                failure_dialog(ctx, "Rekaman gagal", &body, detail.as_deref());
+                failure_dialog(ctx, t!("session.failure.heading"), &body, detail.as_deref());
                 if ctx.close_when_idle.get() && ctx.state() == RecordingState::Error {
                     ctx.set_state(RecordingState::Idle);
                 }
@@ -559,7 +552,7 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
 /// dan disalin untuk laporan masalah).
 fn failure_dialog(ctx: &Rc<Ctx>, heading: &str, body: &str, detail: Option<&str>) {
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
-    dialog.add_response("ok", "Tutup");
+    dialog.add_response("ok", t!("session.failure.close"));
     if let Some(d) = detail {
         let text = gtk::Label::builder()
             .label(d)
@@ -570,7 +563,7 @@ fn failure_dialog(ctx: &Rc<Ctx>, heading: &str, body: &str, detail: Option<&str>
             .css_classes(["monospace", "caption"])
             .build();
         let expander = gtk::Expander::builder()
-            .label("Detail teknis")
+            .label(t!("session.failure.details"))
             .child(&text)
             .build();
         dialog.set_extra_child(Some(&expander));
@@ -630,18 +623,21 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
         }
         match res {
             Ok(Ok((w, h))) => ctx.toast_with(
-                &format!(
-                    "Screenshot disimpan: {} ({w} × {h})",
-                    dest.file_name()
+                &tf!(
+                    "session.toast.screenshot_saved",
+                    name = dest
+                        .file_name()
                         .map(|n| n.to_string_lossy())
-                        .unwrap_or_default()
+                        .unwrap_or_default(),
+                    width = w,
+                    height = h
                 ),
-                "Buka",
+                t!("session.toast.open"),
                 "win.open-file",
                 &dest.to_string_lossy(),
             ),
             Ok(Err(e)) => ctx.toast(&e),
-            Err(_) => ctx.toast("Screenshot tidak dapat diambil. Coba lagi."),
+            Err(_) => ctx.toast(t!("session.toast.screenshot_failed")),
         }
     });
 }
@@ -663,9 +659,7 @@ fn launch(ctx: &Rc<Ctx>, path: PathBuf, show_in_folder: bool) {
             && !e.matches(gtk::DialogError::Dismissed)
         {
             tracing::warn!(error = %e, path = %path.display(), "berkas tidak dapat dibuka");
-            ctx.toast(
-                "Berkas tidak dapat dibuka. Pastikan berkasnya masih ada di folder penyimpanan.",
-            );
+            ctx.toast(t!("session.toast.open_failed"));
         }
     });
 }
@@ -871,16 +865,17 @@ fn recover_unfinished(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
                 let ok = results.iter().filter(|r| r.is_ok()).count();
                 let failed: Vec<String> = results.into_iter().filter_map(Result::err).collect();
                 if failed.is_empty() {
-                    ctx.toast(&format!("{ok} rekaman dipulihkan."));
+                    ctx.toast(&tn!("session.toast.recovered", ok));
                 } else {
                     tracing::warn!(errors = ?failed, "sebagian rekaman tidak dapat dipulihkan");
-                    ctx.toast(&format!(
-                        "{ok} rekaman dipulihkan, {} tidak dapat dipulihkan.",
-                        failed.len()
+                    ctx.toast(&tn!(
+                        "session.toast.recovered_partly",
+                        ok,
+                        failed = failed.len()
                     ));
                 }
             }
-            Err(_) => ctx.toast("Rekaman tidak dapat dipulihkan. Coba lagi."),
+            Err(_) => ctx.toast(t!("session.toast.recover_failed")),
         }
         scan_library(&ctx);
     });

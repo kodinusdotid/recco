@@ -41,6 +41,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let lang = recco_i18n::init(&loaded.config.ui.language);
+    tracing::info!(lang, "bahasa antarmuka");
     let startup_notice = match &loaded.outcome {
         LoadOutcome::Created => {
             tracing::info!("konfigurasi default dibuat");
@@ -57,8 +59,8 @@ fn main() -> ExitCode {
         LoadOutcome::Recovered { backup, reason } => {
             tracing::warn!(backup = %backup.display(), ?reason, "konfigurasi tidak valid; default dipakai, berkas lama dicadangkan");
             Some(match reason {
-                RecoveryReason::NewerSchema(_) => "Pengaturan dibuat oleh versi Recco yang lebih baru, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan.".to_string(),
-                _ => "Pengaturan Recco tidak dapat dibaca, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan.".to_string(),
+                RecoveryReason::NewerSchema(_) => recco_i18n::t!("startup.config_newer").to_owned(),
+                _ => recco_i18n::t!("startup.config_unreadable").to_owned(),
             })
         }
     };

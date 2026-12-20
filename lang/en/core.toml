@@ -1,0 +1,55 @@
+# Labels from recco-core that appear in the UI.
+
+[state]
+idle = "Ready"
+preparing = "Preparing"
+recording = "Recording"
+paused = "Paused"
+finalizing = "Saving"
+error = "Failed"
+
+[shortcut]
+toggle_record = "Start or stop recording"
+pause = "Pause or resume recording"
+screenshot = "Take a screenshot"
+none = "None"
+needs_modifier = "{key} is used while typing. Add Ctrl, Shift, or Alt, or use a key from F1 to F12."
+taken = "{key} is already used for {what}."
+
+[anchor]
+top_left = "Top left"
+top_center = "Top center"
+top_right = "Top right"
+middle_left = "Middle left"
+center = "Center"
+middle_right = "Middle right"
+bottom_left = "Bottom left"
+bottom_center = "Bottom center"
+bottom_right = "Bottom right"
+custom = "Custom"
+
+[reserved]
+quit = "Quit"
+diagnostics = "System information"
+home = "Open Home"
+general = "Open General"
+video = "Open Video"
+audio = "Open Audio"
+recording = "Open Recording"
+output = "Open Output"
+about = "Open About"
+
+[naming]
+empty = "The name pattern can't be empty."
+unmatched_close = "There's a } without a matching {."
+unmatched_open = "There's a { without a matching }."
+unknown_token = "{token} isn't a known token."
+
+[naming.token]
+prefix = "name prefix"
+year = "year"
+month = "month"
+day = "day"
+hour = "hour"
+minute = "minute"
+second = "second"

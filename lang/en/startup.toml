@@ -1,0 +1,2 @@
+config_newer = "These settings were made by a newer version of Recco, so the defaults are in use. The old settings file was kept as a backup."
+config_unreadable = "Recco couldn't read its settings, so the defaults are in use. The old settings file was kept as a backup."

@@ -1,0 +1,21 @@
+tagline = "Screen recorder for the GNOME desktop on Ubuntu."
+
+[version]
+title = "Version"
+recco = "Recco version"
+diagnostics = "System information"
+diagnostics_subtitle = "System and recorder component versions, to attach when reporting a problem (Ctrl+D)."
+
+[license]
+title = "License"
+icons = "Interface icons"
+credits = "Credits and license text"
+credits_subtitle = "Developers, copyright, and the full license text."
+
+[changes]
+title = "Changelog"
+description = "What's new and what changed in each version of Recco."
+unavailable = "The changelog isn't available in this build"
+running = "{date}, the version you're using"
+version = "Version {version}"
+head = "{title}: {subtitle}"

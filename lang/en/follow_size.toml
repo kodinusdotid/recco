@@ -1,0 +1,11 @@
+# Custom size dialog for the Around Mouse area.
+heading = "Custom size"
+body = "Width and height of the Around Mouse area in pixels, up to the size of the screen."
+width = "Width (px)"
+height = "Height (px)"
+lock = "Lock ratio"
+ratio = "Ratio {ratio}"
+result = "Recorded size"
+invalid = "This size can't be used"
+cancel = "Cancel"
+apply = "Apply"

@@ -5,6 +5,8 @@
 //! butir `- ` dengan baris lanjutan menjorok, dan paragraf biasa. Tanda Markdown sebaris (`kode`) dibuang karena
 //! label menampilkan teks polos.
 
+use recco_i18n::{t, tf};
+
 const SOURCE: &str = include_str!("../../../CHANGELOG.md");
 
 /// Satu rilis.
@@ -28,7 +30,7 @@ pub(crate) struct Section {
     pub entries: Vec<String>,
 }
 
-/// Semua rilis, terbaru dulu. Bagian "Belum dirilis" yang kosong dilewati.
+/// Semua rilis, terbaru dulu. Bagian "Belum dirilis" dilewati: isinya belum ada di versi yang sedang dipakai.
 pub(crate) fn releases() -> Vec<Release> {
     parse(SOURCE)
 }
@@ -91,7 +93,10 @@ pub(crate) fn parse(text: &str) -> Vec<Release> {
             rel.intro.push(plain(t));
         }
     }
-    out.retain(|r| !(r.intro.is_empty() && r.sections.iter().all(|s| s.entries.is_empty())));
+    out.retain(|r| {
+        r.version.starts_with(|c: char| c.is_ascii_digit())
+            && !(r.intro.is_empty() && r.sections.iter().all(|s| s.entries.is_empty()))
+    });
     // Bagian bertajuk sama tanpa subjudul yang langsung diikuti subbagian hanya menjadi wadah; buang yang kosong.
     for r in &mut out {
         r.sections.retain(|s| !s.entries.is_empty());
@@ -99,20 +104,23 @@ pub(crate) fn parse(text: &str) -> Vec<Release> {
     out
 }
 
-const MONTHS: [&str; 12] = [
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-];
+fn month(n: usize) -> Option<&'static str> {
+    Some(match n {
+        1 => t!("changelog.month.jan"),
+        2 => t!("changelog.month.feb"),
+        3 => t!("changelog.month.mar"),
+        4 => t!("changelog.month.apr"),
+        5 => t!("changelog.month.may"),
+        6 => t!("changelog.month.jun"),
+        7 => t!("changelog.month.jul"),
+        8 => t!("changelog.month.aug"),
+        9 => t!("changelog.month.sep"),
+        10 => t!("changelog.month.oct"),
+        11 => t!("changelog.month.nov"),
+        12 => t!("changelog.month.dec"),
+        _ => return None,
+    })
+}
 
 /// `2026-12-20` -> "20 Desember 2026"; teks lain dikembalikan apa adanya.
 pub(crate) fn spoken_date(iso: &str) -> String {
@@ -120,13 +128,9 @@ pub(crate) fn spoken_date(iso: &str) -> String {
     let (Some(y), Some(m), Some(d)) = (it.next(), it.next(), it.next()) else {
         return iso.to_owned();
     };
-    let month = m
-        .parse::<usize>()
-        .ok()
-        .and_then(|m| m.checked_sub(1))
-        .and_then(|i| MONTHS.get(i));
+    let month = m.parse::<usize>().ok().and_then(month);
     match (d.parse::<u32>(), month) {
-        (Ok(d), Some(month)) => format!("{d} {month} {y}"),
+        (Ok(d), Some(month)) => tf!("changelog.date", day = d, month = month, year = y),
         _ => iso.to_owned(),
     }
 }
@@ -134,10 +138,10 @@ pub(crate) fn spoken_date(iso: &str) -> String {
 /// Judul bagian yang lebih bersahabat untuk pembaca aplikasi.
 pub(crate) fn friendly_title(title: &str) -> &str {
     match title {
-        "Ditambahkan" => "Yang baru",
-        "Diubah" => "Yang berubah",
-        "Diperbaiki" => "Yang diperbaiki",
-        "Dihapus" => "Yang dihapus",
+        "Ditambahkan" => t!("changelog.section.added"),
+        "Diubah" => t!("changelog.section.changed"),
+        "Diperbaiki" => t!("changelog.section.fixed"),
+        "Dihapus" => t!("changelog.section.removed"),
         other => other,
     }
 }
@@ -146,7 +150,8 @@ pub(crate) fn friendly_title(title: &str) -> &str {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "# Catatan\n\nPembuka berkas.\n\n## [Belum dirilis]\n\n## [0.2.0] - 2026-12-20\n\n\
+    const SAMPLE: &str = "# Catatan\n\nPembuka berkas.\n\n## [Belum dirilis]\n\n### Diubah\n- Belum keluar.\n\n\
+## [0.2.0] - 2026-12-20\n\n\
 ### Ditambahkan\n- Format `PNG` dan JPG\n  dapat dipilih.\n- Keystroke.\n\n### Diubah\n- Jendela lebih kecil.\n\n\
 ## [0.1.0] - 2026-12-19\n\nRilis pertama.\n\n### Ditambahkan\n\n#### Perekaman\n- Rekam layar.\n\n\
 [0.1.0]: https://example.invalid\n";
@@ -154,7 +159,7 @@ mod tests {
     #[test]
     fn parses_versions_sections_and_wrapped_entries() {
         let r = parse(SAMPLE);
-        assert_eq!(r.len(), 2, "Belum dirilis yang kosong dilewati");
+        assert_eq!(r.len(), 2, "Belum dirilis dilewati walau ada isinya");
         assert_eq!(r[0].version, "0.2.0");
         assert_eq!(r[0].date, "2026-12-20");
         assert_eq!(r[0].sections[0].title, "Ditambahkan");

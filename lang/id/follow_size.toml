@@ -1,0 +1,11 @@
+# Dialog Ukuran khusus untuk area Sekitar Tetikus.
+heading = "Ukuran khusus"
+body = "Lebar dan tinggi area Sekitar Tetikus dalam piksel, sampai sebesar layar."
+width = "Lebar (px)"
+height = "Tinggi (px)"
+lock = "Kunci rasio"
+ratio = "Rasio {ratio}"
+result = "Ukuran yang direkam"
+invalid = "Ukuran ini tidak dapat dipakai"
+cancel = "Batal"
+apply = "Terapkan"

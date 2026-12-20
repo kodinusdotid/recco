@@ -33,6 +33,7 @@ pub fn to_settings(c: &Config) -> Settings {
         start_minimized: c.ui.start_minimized,
         separate_tracks: c.audio.separate_tracks,
         theme: c.ui.theme.clone(),
+        language: c.ui.language.clone(),
         mode: c.recording.mode.clone(),
         follow_preset: c.recording.follow_preset.clone(),
         follow_width: c.recording.follow_width,
@@ -86,6 +87,7 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.ui.start_minimized = s.start_minimized;
     c.audio.separate_tracks = s.separate_tracks;
     c.ui.theme.clone_from(&s.theme);
+    c.ui.language.clone_from(&s.language);
     c.recording.mode.clone_from(&s.mode);
     c.recording.follow_preset.clone_from(&s.follow_preset);
     c.recording.follow_width = s.follow_width;

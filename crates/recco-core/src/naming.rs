@@ -84,16 +84,22 @@ impl FilenamePreset {
     }
 }
 
-/// Token pola nama berkas dan artinya (waktu lokal saat rekaman dimulai).
-pub const TOKENS: [(&str, &str); 7] = [
-    ("{prefix}", "awalan nama"),
-    ("{YYYY}", "tahun"),
-    ("{MM}", "bulan"),
-    ("{DD}", "tanggal"),
-    ("{hh}", "jam"),
-    ("{mm}", "menit"),
-    ("{ss}", "detik"),
-];
+/// Token pola nama berkas (waktu lokal saat rekaman dimulai).
+pub const TOKENS: [&str; 7] = ["{prefix}", "{YYYY}", "{MM}", "{DD}", "{hh}", "{mm}", "{ss}"];
+
+/// Token beserta artinya dalam bahasa antarmuka aktif.
+#[must_use]
+pub fn token_labels() -> [(&'static str, &'static str); 7] {
+    [
+        ("{prefix}", recco_i18n::t!("core.naming.token.prefix")),
+        ("{YYYY}", recco_i18n::t!("core.naming.token.year")),
+        ("{MM}", recco_i18n::t!("core.naming.token.month")),
+        ("{DD}", recco_i18n::t!("core.naming.token.day")),
+        ("{hh}", recco_i18n::t!("core.naming.token.hour")),
+        ("{mm}", recco_i18n::t!("core.naming.token.minute")),
+        ("{ss}", recco_i18n::t!("core.naming.token.second")),
+    ]
+}
 
 /// Panjang maksimum batang nama (byte), menyisakan ruang untuk sufiks, ekstensi, dan nama berkas kerja.
 const MAX_STEM_BYTES: usize = 180;
@@ -101,25 +107,25 @@ const MAX_STEM_BYTES: usize = 180;
 /// Periksa pola buatan pengguna: tidak kosong, kurung kurawal berpasangan, dan hanya token yang dikenal.
 pub fn validate_template(template: &str) -> Result<(), String> {
     if template.trim().is_empty() {
-        return Err("Pola nama tidak boleh kosong.".into());
+        return Err(recco_i18n::t!("core.naming.empty").into());
     }
     let mut rest = template;
     while let Some(open) = rest.find('{') {
         if rest[..open].contains('}') {
-            return Err("Ada tanda } tanpa pasangan {.".into());
+            return Err(recco_i18n::t!("core.naming.unmatched_close").into());
         }
         let after = &rest[open..];
         let Some(close) = after.find('}') else {
-            return Err("Ada tanda { tanpa pasangan }.".into());
+            return Err(recco_i18n::t!("core.naming.unmatched_open").into());
         };
         let token = &after[..=close];
-        if !TOKENS.iter().any(|(t, _)| *t == token) {
-            return Err(format!("{token} bukan token yang dikenal."));
+        if !TOKENS.contains(&token) {
+            return Err(recco_i18n::tf!("core.naming.unknown_token", token = token));
         }
         rest = &after[close + 1..];
     }
     if rest.contains('}') {
-        return Err("Ada tanda } tanpa pasangan {.".into());
+        return Err(recco_i18n::t!("core.naming.unmatched_close").into());
     }
     Ok(())
 }

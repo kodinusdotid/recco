@@ -1,0 +1,40 @@
+example = "Contoh"
+
+[preset]
+datetime = "Tanggal dan waktu"
+date = "Tanggal saja"
+time = "Waktu saja"
+custom = "Format khusus"
+
+[format]
+png = "Tanpa kehilangan detail; teks tetap tajam. Disarankan."
+jpg = "Berkas kecil, sebagian detail hilang. Cocok untuk foto."
+jpeg = "Sama dengan JPG, dengan akhiran .jpeg."
+gif = "Gambar diam, paling banyak 256 warna. Gradasi tampak berbintik."
+webp = "Tanpa kehilangan detail, lebih kecil dari PNG. Aplikasi lama belum tentu bisa membuka."
+
+[quality]
+very_high = "Sangat tinggi"
+high = "Tinggi (bawaan)"
+balanced = "Seimbang"
+small = "Berkas kecil"
+custom = "Kualitas {value}"
+
+[recordings]
+title = "Rekaman"
+subtitle = "Berkas lama tidak pernah ditimpa. Bila namanya sudah ada, Recco menambahkan _2, _3, dan seterusnya."
+
+[name]
+pattern = "Pola nama"
+prefix = "Awalan nama"
+prefix_too_long = "Awalan paling panjang {max} karakter."
+template = "Format khusus"
+template_too_long = "Format paling panjang {max} karakter."
+tokens = "Kode yang dapat dipakai"
+
+[screenshots]
+title = "Screenshot"
+subtitle = "Tekan tombol kamera di bilah atas, lalu pilih area di dialog sistem. Nama berkas mengikuti pola di atas."
+format = "Format gambar"
+quality = "Kualitas gambar"
+quality_subtitle = "Makin rendah, makin kecil berkasnya dan makin banyak detail yang hilang."

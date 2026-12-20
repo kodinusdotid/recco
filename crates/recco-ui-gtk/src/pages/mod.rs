@@ -20,6 +20,7 @@ use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 
 use recco_core::UiState;
+use recco_i18n::{t, tf};
 
 use crate::icons;
 use crate::model::{Capability, Choice, Section, Settings};
@@ -178,7 +179,9 @@ fn notice_label(text: &str) -> (gtk::Box, gtk::Label) {
 }
 
 /// Penjelasan saat pengaturan dikunci selama sesi.
-const LOCKED: &str = "Tidak dapat diubah selama rekaman berjalan.";
+fn locked() -> &'static str {
+    t!("pages.locked")
+}
 
 type Options = Rc<dyn Fn(&Ctx, &Settings) -> Result<Vec<Choice>, String>>;
 
@@ -273,7 +276,7 @@ fn choice_row_with(
         ctx.on_state(move |m| {
             idle.set(m.ui_state == UiState::Idle);
             sync();
-            row2.set_tooltip_text((!idle.get()).then_some(LOCKED));
+            row2.set_tooltip_text((!idle.get()).then_some(locked()));
         });
     }
     {
@@ -334,7 +337,7 @@ fn switch_row(
         ctx.on_state(move |m| {
             idle.set(m.ui_state == UiState::Idle);
             row2.set_sensitive(available.get() && idle.get());
-            row2.set_tooltip_text((!idle.get()).then_some(LOCKED));
+            row2.set_tooltip_text((!idle.get()).then_some(locked()));
         });
     }
     {
@@ -372,9 +375,9 @@ fn live_capability_row(
         let cap = cap(&c);
         row2.set_subtitle(cap.reason().unwrap_or(available_text));
         p.set_label(if cap.is_available() {
-            "Tersedia"
+            t!("pages.capability.available")
         } else {
-            "Tidak tersedia"
+            t!("pages.capability.unavailable")
         });
         if cap.is_available() {
             p.add_css_class("ok");
@@ -402,8 +405,8 @@ pub(crate) enum Folder {
 impl Folder {
     fn title(self) -> &'static str {
         match self {
-            Self::Videos => "Folder rekaman",
-            Self::Screenshots => "Folder screenshot",
+            Self::Videos => t!("pages.folder.videos"),
+            Self::Screenshots => t!("pages.folder.screenshots"),
         }
     }
     fn get(self, s: &Settings) -> &str {
@@ -435,7 +438,7 @@ impl Folder {
     fn text(self, s: &Settings) -> String {
         let p = self.effective(s).display().to_string();
         if self.get(s).is_empty() {
-            format!("{p} (bawaan)")
+            tf!("pages.folder.default_path", path = p)
         } else {
             p
         }
@@ -454,9 +457,12 @@ fn folder_row(ctx: &Rc<Ctx>, folder: Folder, editable: bool) -> adw::ActionRow {
 
     if editable {
         let choose = gtk::Button::builder()
-            .label("Ganti…")
+            .label(t!("pages.folder.change"))
             .valign(gtk::Align::Center)
-            .tooltip_text(format!("Pilih lokasi lain untuk {}", title.to_lowercase()))
+            .tooltip_text(tf!(
+                "pages.folder.change_tooltip",
+                folder = title.to_lowercase()
+            ))
             .build();
         let c = Rc::clone(ctx);
         choose.connect_clicked(move |_| choose_folder(&c, folder));
@@ -466,11 +472,11 @@ fn folder_row(ctx: &Rc<Ctx>, folder: Folder, editable: bool) -> adw::ActionRow {
         .icon_name(icons::FOLDER_OPEN)
         .valign(gtk::Align::Center)
         .css_classes(["flat"])
-        .tooltip_text("Buka folder di Berkas")
+        .tooltip_text(t!("pages.folder.open_tooltip"))
         .build();
-    open.update_property(&[gtk::accessible::Property::Label(&format!(
-        "Buka {}",
-        title.to_lowercase()
+    open.update_property(&[gtk::accessible::Property::Label(&tf!(
+        "pages.folder.open_label",
+        folder = title.to_lowercase()
     ))]);
     {
         let c = Rc::clone(ctx);
@@ -482,19 +488,19 @@ fn folder_row(ctx: &Rc<Ctx>, folder: Folder, editable: bool) -> adw::ActionRow {
         .icon_name(icons::RESET)
         .valign(gtk::Align::Center)
         .css_classes(["flat"])
-        .tooltip_text("Kembalikan ke folder bawaan")
+        .tooltip_text(t!("pages.folder.reset_tooltip"))
         .visible(false)
         .build();
-    reset.update_property(&[gtk::accessible::Property::Label(&format!(
-        "Kembalikan {} ke folder bawaan",
-        title.to_lowercase()
+    reset.update_property(&[gtk::accessible::Property::Label(&tf!(
+        "pages.folder.reset_label",
+        folder = title.to_lowercase()
     ))]);
     if editable {
         let c = Rc::clone(ctx);
         reset.connect_clicked(move |_| {
             let mut s = c.settings();
             folder.set(&mut s, String::new());
-            c.save_settings(s, "Folder dikembalikan ke folder bawaan.");
+            c.save_settings(s, t!("pages.folder.reset_done"));
         });
         row.add_suffix(&reset);
     }
@@ -520,8 +526,11 @@ fn choose_folder(ctx: &Rc<Ctx>, which: Folder) {
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
         let dialog = gtk::FileDialog::builder()
-            .title(format!("Pilih {}", which.title().to_lowercase()))
-            .accept_label("Pilih")
+            .title(tf!(
+                "pages.folder.dialog_title",
+                folder = which.title().to_lowercase()
+            ))
+            .accept_label(t!("pages.folder.dialog_accept"))
             .modal(true)
             .build();
         let current = which.effective(&ctx.settings());
@@ -531,16 +540,16 @@ fn choose_folder(ctx: &Rc<Ctx>, which: Folder) {
             Err(e) if is_dismissed(&e) => return,
             Err(e) => {
                 tracing::warn!(error = %e, "pemilih folder gagal dibuka");
-                ctx.toast("Pemilih folder tidak dapat dibuka. Coba lagi.");
+                ctx.toast(t!("pages.folder.dialog_failed"));
                 return;
             }
         };
         let Some(path) = folder.path() else {
-            ctx.toast("Pilih folder di komputer ini, bukan di lokasi jaringan.");
+            ctx.toast(t!("pages.folder.not_local"));
             return;
         };
         let Some(path_str) = path.to_str() else {
-            ctx.toast("Nama folder memuat karakter yang tidak didukung. Pilih folder lain.");
+            ctx.toast(t!("pages.folder.bad_name"));
             return;
         };
         match folder
@@ -553,12 +562,12 @@ fn choose_folder(ctx: &Rc<Ctx>, which: Folder) {
         {
             Ok(info) if info.boolean("access::can-write") => {}
             Ok(_) => {
-                ctx.toast("Recco tidak diizinkan menyimpan di folder itu. Pilih folder lain.");
+                ctx.toast(t!("pages.folder.not_writable"));
                 return;
             }
             Err(e) => {
                 tracing::warn!(error = %e, "folder tidak dapat diperiksa");
-                ctx.toast("Folder itu tidak dapat diperiksa. Pilih folder lain.");
+                ctx.toast(t!("pages.folder.unchecked"));
                 return;
             }
         }
@@ -567,7 +576,7 @@ fn choose_folder(ctx: &Rc<Ctx>, which: Folder) {
             return;
         }
         which.set(&mut s, path_str.to_owned());
-        ctx.save_settings(s, "Folder disimpan.");
+        ctx.save_settings(s, t!("pages.folder.saved"));
     });
 }
 
@@ -586,13 +595,11 @@ fn open_folder(ctx: &Rc<Ctx>, which: Folder) {
         {
             Ok(i) if i.file_type() == gio::FileType::Directory => {}
             Ok(_) => {
-                ctx.toast(
-                    "Lokasi penyimpanan bukan folder. Pilih folder lain di halaman Keluaran.",
-                );
+                ctx.toast(t!("pages.folder.not_a_folder"));
                 return;
             }
             Err(_) => {
-                ctx.toast("Folder ini belum ada. Recco membuatnya saat berkas pertama disimpan.");
+                ctx.toast(t!("pages.folder.missing"));
                 return;
             }
         }
@@ -601,7 +608,7 @@ fn open_folder(ctx: &Rc<Ctx>, which: Folder) {
             && !is_dismissed(&e)
         {
             tracing::warn!(error = %e, "folder tidak dapat dibuka");
-            ctx.toast("Folder tidak dapat dibuka di aplikasi Berkas.");
+            ctx.toast(t!("pages.folder.open_failed"));
         }
     });
 }

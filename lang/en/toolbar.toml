@@ -1,0 +1,49 @@
+# Recording bar at the top of the window.
+
+[mode.screen]
+title = "Screen"
+subtitle = "The whole screen you choose"
+
+[mode.region]
+title = "Region"
+subtitle = "A rectangle you mark"
+
+[mode.window]
+title = "Window"
+subtitle = "One app window"
+
+[mode.mouse]
+title = "Around Mouse"
+subtitle = "A fixed area that follows the mouse"
+
+[mode]
+area_tooltip = "Recording area: {mode}. Click to change"
+area_label = "Recording area: {mode}"
+
+[audio]
+chip_label = "{source}: {state}. Open audio settings"
+
+[size]
+heading = "Area size"
+list_label = "Around Mouse area size"
+custom = "Custom size…"
+all_settings = "All size settings"
+item_selected = "Area size {size}, selected"
+item_unselected = "Area size {size}, not selected"
+
+[timer]
+label = "Recording time {time}"
+countdown = "Starting in {n}"
+
+[status]
+label = "Recording status: {state}"
+
+[controls]
+label = "Recording controls"
+screenshot = "Take a screenshot"
+pause = "Pause recording"
+resume = "Resume recording"
+record_short = "REC"
+stop_short = "STOP"
+record = "Start recording"
+stop = "Stop recording"

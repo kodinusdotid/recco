@@ -1,0 +1,8 @@
+# Full-screen region picker.
+title = "Choose the recording region"
+area_label = "Choose a screen region by dragging"
+empty = "No region yet"
+size = "{width} × {height} pixels"
+hint = "Drag to choose a region. Drag inside it to move it, or drag an edge or corner to resize it."
+cancel = "Cancel (Esc)"
+confirm = "Record region (Enter)"

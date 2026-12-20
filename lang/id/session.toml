@@ -1,0 +1,30 @@
+# Sesi rekam dan screenshot: pesan toast dan dialog kegagalan.
+
+[toast]
+saving_before_quit = "Menyimpan rekaman sebelum keluar…"
+keystrokes_locked = "Keystroke tidak dapat diubah selama rekaman ini. Berlaku untuk rekaman berikutnya."
+no_space = "Rekaman tidak dimulai: ruang kosong tinggal {size}. Kosongkan ruang atau pilih folder lain di halaman Keluaran."
+low_space = "Ruang kosong tinggal {size}. Rekaman panjang dapat terpotong."
+stopped_unexpectedly = "Rekaman berhenti tiba-tiba. Periksa Beranda untuk rekaman yang dapat dipulihkan."
+saved = "Rekaman disimpan: {name}"
+saved_with_note = "Rekaman disimpan: {name}. {note}"
+screenshot_saved = "Screenshot disimpan: {name} ({width} × {height})"
+screenshot_failed = "Screenshot tidak dapat diambil. Coba lagi."
+open = "Buka"
+open_failed = "Berkas tidak dapat dibuka. Pastikan berkasnya masih ada di folder penyimpanan."
+recovered = "{n} rekaman dipulihkan."
+recovered_partly = "{n} rekaman dipulihkan, {failed} tidak dapat dipulihkan."
+recover_failed = "Rekaman tidak dapat dipulihkan. Coba lagi."
+
+[device]
+mic_missing = "Mikrofon \"{device}\" tidak tersambung. Sambungkan lagi, atau pilih mikrofon lain di halaman Audio."
+audio_missing = "Perangkat audio \"{device}\" tidak tersambung. Sambungkan lagi, atau pilih perangkat lain di halaman Audio."
+
+[failure]
+start_heading = "Rekaman tidak dapat dimulai"
+start_body = "Komponen perekam di komputer ini tidak dapat dijalankan. Bila terus terjadi, lampirkan Informasi sistem (Ctrl+D) saat melaporkan masalah."
+heading = "Rekaman gagal"
+partial = "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulihkan dari Beranda."
+working_file = "Berkas kerja: {path}"
+close = "Tutup"
+details = "Detail teknis"

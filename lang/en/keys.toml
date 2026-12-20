@@ -1,0 +1,34 @@
+change = "Change…"
+change_tooltip = "Choose a key to {action}"
+enabled = "Use keyboard shortcuts"
+
+[group]
+title = "Keyboard shortcuts"
+description = "Keys for recording without clicking the top bar. Keys used while typing can't be chosen."
+
+[row]
+conflict = "Not active: {problem}"
+none = "No shortcut."
+held = "Outside the window, uses {accel}, as chosen in the system dialog."
+
+[global]
+title = "Also when Recco isn't focused"
+off = "GNOME will ask for your permission. When off, shortcuts only work while the Recco window is focused."
+requesting = "Waiting for permission in the system dialog…"
+active = "On. The keys can be changed in GNOME Settings, under Keyboard."
+
+[reset]
+title = "Restore default shortcuts"
+done = "Shortcuts restored to defaults."
+
+[fixed]
+title = "Other shortcuts"
+navigate = "Switch page"
+navigate_accel = "Alt+1 to Alt+7"
+diagnostics = "System information"
+quit = "Quit"
+
+[capture]
+body = "Press a new key, for example F9 or Ctrl+Shift+R.\nBackspace removes the shortcut, Esc cancels."
+cancel = "Cancel"
+conflict = "{reason}\nPress another key, or Esc to cancel."

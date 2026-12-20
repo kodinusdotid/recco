@@ -1,0 +1,87 @@
+[recovery]
+button = "Pulihkan"
+title = "Ada {n} rekaman yang belum selesai disimpan, misalnya karena Recco tertutup mendadak. Bagian yang sudah terekam dapat dipulihkan."
+
+[tab]
+record = "Rekam"
+videos = "Video"
+screenshots = "Screenshot"
+
+[record]
+heading = "Pilih bagian layar yang ingin direkam"
+preview = "Pratinjau rekaman"
+start = "Mulai merekam"
+screenshot = "Ambil screenshot"
+screenshot_tooltip = "Simpan gambar layar ke folder screenshot"
+mode_hint = "{mode}. {hint}"
+cannot = "Belum dapat merekam"
+countdown = "Rekaman dimulai dalam {n} detik. Tekan STOP untuk membatalkan."
+
+[hint]
+screen = "Layarnya dipilih di dialog sistem saat rekaman dimulai."
+window = "Jendelanya dipilih di dialog sistem saat rekaman dimulai."
+region = "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya."
+mouse = "Pilih layar di dialog sistem. Area rekaman bergerak mengikuti tetikus di layar itu."
+
+[summary]
+saved_as = "Disimpan sebagai {format} dengan {fps} fps."
+recorded_at = "Direkam dengan {fps} fps."
+
+[audio]
+both = "Audio sistem dan mikrofon ikut direkam."
+system_only = "Audio sistem ikut direkam, mikrofon tidak."
+mic_only = "Mikrofon ikut direkam, audio sistem tidak."
+none = "Tanpa suara: audio sistem dan mikrofon tidak direkam."
+
+[duration]
+hours = "{n} jam"
+minutes = "{n} menit"
+seconds = "{n} detik"
+pair = "{first} {second}"
+
+[time]
+clock = "pukul {hour}.{minute}"
+today = "hari ini {clock}"
+yesterday = "kemarin {clock}"
+date = "{day} {month} {year} {clock}"
+
+[month]
+jan = "Jan"
+feb = "Feb"
+mar = "Mar"
+apr = "Apr"
+may = "Mei"
+jun = "Jun"
+jul = "Jul"
+aug = "Agu"
+sep = "Sep"
+oct = "Okt"
+nov = "Nov"
+dec = "Des"
+
+[item]
+thumbnail = "Gambar mini {name}"
+recorded = "Direkam {when}."
+taken = "Diambil {when}."
+open_video = "Putar dengan pemutar video bawaan"
+open_image = "Buka dengan penampil gambar bawaan"
+show_tooltip = "Tampilkan di folder"
+show_label = "Tampilkan {name} di folder"
+
+[list]
+open = "Buka folder"
+open_tooltip = "Buka folder di aplikasi Berkas"
+loading = "Memuat daftar berkas…"
+unreadable = "Folder ini tidak dapat dibaca"
+unreadable_subtitle = "Periksa izin foldernya, atau pilih folder lain di halaman Keluaran."
+
+[videos]
+title = "Rekaman terbaru"
+empty = "Belum ada rekaman"
+empty_subtitle = "Rekaman yang selesai disimpan muncul di sini. Pilih mode di tab Rekam, lalu tekan Mulai merekam."
+low_space = "Ruang kosong tinggal {free}. Rekaman panjang dapat terpotong. Kosongkan ruang atau pilih folder lain di halaman Keluaran."
+
+[screenshots]
+title = "Screenshot terbaru"
+empty = "Belum ada screenshot"
+empty_subtitle = "Tekan Ambil screenshot di tab Rekam atau tombol kamera di bilah atas. Hasilnya muncul di sini."

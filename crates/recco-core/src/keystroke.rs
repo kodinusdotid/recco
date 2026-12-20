@@ -1,5 +1,5 @@
-//! Keystroke di video: label tombol, penggabungan kombinasi, riwayat pendek yang memudar, dan posisi overlay di dalam
-//! area rekaman. Tanpa I/O: masukan berupa kode tombol Linux (evdev, `linux/input-event-codes.h`) dan waktu dalam
+//! Keystroke di video: label tombol, penggabungan kombinasi, ketikan yang terkumpul menjadi kata, riwayat pendek yang
+//! memudar, dan posisi overlay di dalam area rekaman. Tanpa I/O: masukan berupa kode tombol Linux (evdev, `linux/input-event-codes.h`) dan waktu dalam
 //! milidetik dari jam monoton. Tidak ada yang disimpan di luar memori.
 
 use std::collections::VecDeque;
@@ -13,6 +13,8 @@ pub const BTN_MIDDLE: u16 = 0x112;
 
 /// Lama memudar setelah waktu tampil habis.
 pub const FADE_MS: u64 = 300;
+/// Panjang teks ketikan yang tampil; bagian awal yang lebih panjang diganti "…".
+pub const TYPED_MAX_CHARS: usize = 32;
 /// Batas sebuah tampilan dianggap masih ditekan. Melindungi dari pelepasan tombol yang tidak pernah terbaca (mis.
 /// tombol sudah ditekan sebelum perekaman dimulai), agar tampilan tidak tertahan selamanya.
 const LIVE_MAX_MS: u64 = 5_000;
@@ -173,6 +175,52 @@ pub fn key_label(code: u16) -> Option<&'static str> {
     })
 }
 
+/// Karakter yang dihasilkan tombol saat mengetik, (tanpa Shift, dengan Shift), mengikuti tata letak US. `None` untuk
+/// tombol yang bukan karakter (Enter, panah, F1, ...); tombol itu tetap tampil sebagai keycap. Caps Lock tidak
+/// diperhitungkan karena statusnya sebelum perekaman tidak diketahui.
+#[must_use]
+pub fn typed_char(code: u16) -> Option<(char, char)> {
+    if let Some(l) =
+        key_label(code).filter(|l| l.len() == 1 && l.as_bytes()[0].is_ascii_uppercase())
+    {
+        let c = char::from(l.as_bytes()[0]);
+        return Some((c.to_ascii_lowercase(), c));
+    }
+    const DIGITS: [(char, char); 10] = [
+        ('1', '!'),
+        ('2', '@'),
+        ('3', '#'),
+        ('4', '$'),
+        ('5', '%'),
+        ('6', '^'),
+        ('7', '&'),
+        ('8', '*'),
+        ('9', '('),
+        ('0', ')'),
+    ];
+    if (2..=11).contains(&code) {
+        return DIGITS.get(usize::from(code - 2)).copied();
+    }
+    Some(match code {
+        57 => (' ', ' '),
+        12 => ('-', '_'),
+        13 => ('=', '+'),
+        26 => ('[', '{'),
+        27 => (']', '}'),
+        39 => (';', ':'),
+        40 => ('\'', '"'),
+        41 => ('`', '~'),
+        43 => ('\\', '|'),
+        51 => (',', '<'),
+        52 => ('.', '>'),
+        53 => ('/', '?'),
+        _ => return None,
+    })
+}
+
+/// Tombol Backspace.
+const BACKSPACE: u16 = 14;
+
 /// Posisi overlay di area rekaman: sembilan titik jangkar, atau jarak bebas dari tepi kiri dan atas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Anchor {
@@ -244,16 +292,16 @@ impl Anchor {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::TopLeft => "Kiri atas",
-            Self::TopCenter => "Tengah atas",
-            Self::TopRight => "Kanan atas",
-            Self::MiddleLeft => "Kiri tengah",
-            Self::Center => "Tengah",
-            Self::MiddleRight => "Kanan tengah",
-            Self::BottomLeft => "Kiri bawah",
-            Self::BottomCenter => "Tengah bawah",
-            Self::BottomRight => "Kanan bawah",
-            Self::Custom => "Khusus",
+            Self::TopLeft => recco_i18n::t!("core.anchor.top_left"),
+            Self::TopCenter => recco_i18n::t!("core.anchor.top_center"),
+            Self::TopRight => recco_i18n::t!("core.anchor.top_right"),
+            Self::MiddleLeft => recco_i18n::t!("core.anchor.middle_left"),
+            Self::Center => recco_i18n::t!("core.anchor.center"),
+            Self::MiddleRight => recco_i18n::t!("core.anchor.middle_right"),
+            Self::BottomLeft => recco_i18n::t!("core.anchor.bottom_left"),
+            Self::BottomCenter => recco_i18n::t!("core.anchor.bottom_center"),
+            Self::BottomRight => recco_i18n::t!("core.anchor.bottom_right"),
+            Self::Custom => recco_i18n::t!("core.anchor.custom"),
         }
     }
 
@@ -414,6 +462,8 @@ pub fn stack_positions(
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Item {
     keys: Vec<&'static str>,
+    /// Ketikan yang terkumpul (bukan keycap); `keys` kosong.
+    typed: Option<String>,
     count: u32,
     /// Masih ada tombol yang ditekan: tidak memudar.
     live: bool,
@@ -426,8 +476,10 @@ struct Item {
 /// Tampilan yang terlihat sekarang.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shown {
-    /// Label keycap, mis. `["Ctrl", "Shift", "S"]`.
+    /// Label keycap, mis. `["Ctrl", "Shift", "S"]`; kosong untuk ketikan.
     pub keys: Vec<&'static str>,
+    /// Ketikan yang terkumpul, mis. `"Halo dunia"`, paling banyak [`TYPED_MAX_CHARS`] karakter terakhir.
+    pub text: Option<String>,
     /// Ditekan berturut-turut (≥ 1).
     pub count: u32,
     /// 0..=1 (memudar di akhir).
@@ -507,6 +559,7 @@ impl Tracker {
         self.push(
             Item {
                 keys,
+                typed: None,
                 count: 1,
                 live,
                 mods_only: false,
@@ -544,8 +597,16 @@ impl Tracker {
         if !self.held.contains(&code) {
             self.held.push(code);
         }
+        if self.type_key(code, now) {
+            return;
+        }
         let mods = self.modifiers();
         if Modifier::of(code).is_some() {
+            // Shift di tengah ketikan hanya mengubah huruf berikutnya, bukan tampilan baru.
+            if Modifier::of(code) == Some(Modifier::Shift) && mods == ["Shift"] && self.typing(now)
+            {
+                return;
+            }
             match self.items.back_mut() {
                 Some(last) if last.live && last.mods_only => {
                     last.keys = mods;
@@ -554,6 +615,7 @@ impl Tracker {
                 _ => self.push(
                     Item {
                         keys: mods,
+                        typed: None,
                         count: 1,
                         live: true,
                         mods_only: true,
@@ -567,6 +629,74 @@ impl Tracker {
         let mut keys = mods;
         keys.push(label);
         self.combo(keys, true, now);
+    }
+
+    /// Ketikan terakhir masih terlihat dan dapat disambung.
+    fn typing(&self, now: u64) -> bool {
+        self.items
+            .back()
+            .is_some_and(|i| i.typed.is_some() && self.visible(i, now))
+    }
+
+    /// Tombol karakter tanpa Ctrl, Alt, atau Super menyambung ketikan (huruf dan angka juga memulai ketikan baru;
+    /// spasi dan Backspace hanya menyambung). Mengembalikan `true` bila tombol sudah ditangani sebagai ketikan.
+    fn type_key(&mut self, code: u16, now: u64) -> bool {
+        let held_mods: Vec<Modifier> = self.held.iter().filter_map(|c| Modifier::of(*c)).collect();
+        if held_mods.iter().any(|m| *m != Modifier::Shift) {
+            return false;
+        }
+        let shift = !held_mods.is_empty();
+        if code == BACKSPACE {
+            if !self.typing(now) {
+                return false;
+            }
+            if let Some(last) = self.items.back_mut()
+                && let Some(t) = last.typed.as_mut()
+            {
+                t.pop();
+                last.since = now;
+                if t.is_empty() {
+                    self.items.pop_back();
+                }
+            }
+            return true;
+        }
+        let Some((plain, shifted)) = typed_char(code) else {
+            return false;
+        };
+        let c = if shift { shifted } else { plain };
+        if self.typing(now) {
+            if let Some(last) = self.items.back_mut()
+                && let Some(t) = last.typed.as_mut()
+            {
+                t.push(c);
+                last.since = now;
+            }
+            return true;
+        }
+        if c == ' ' {
+            return false;
+        }
+        // Shift yang baru saja ditekan untuk huruf pertama: tampilan "Shift" diganti ketikan.
+        if self
+            .items
+            .back()
+            .is_some_and(|i| i.live && i.mods_only && i.keys == ["Shift"])
+        {
+            self.items.pop_back();
+        }
+        self.push(
+            Item {
+                keys: Vec::new(),
+                typed: Some(c.to_string()),
+                count: 1,
+                live: false,
+                mods_only: false,
+                since: now,
+            },
+            now,
+        );
+        true
     }
 
     /// Gulir tetikus (`up` = menjauhi pengguna). Diabaikan bila klik tetikus tidak ditampilkan.
@@ -608,12 +738,23 @@ impl Tracker {
                 };
                 Shown {
                     keys: i.keys.clone(),
+                    text: i.typed.as_deref().map(tail),
                     count: i.count,
                     alpha,
                 }
             })
             .collect()
     }
+}
+
+/// Bagian akhir ketikan yang muat ditampilkan.
+fn tail(s: &str) -> String {
+    let n = s.chars().count();
+    if n <= TYPED_MAX_CHARS {
+        return s.to_owned();
+    }
+    let rest: String = s.chars().skip(n - (TYPED_MAX_CHARS - 1)).collect();
+    format!("…{rest}")
 }
 
 #[cfg(test)]
@@ -626,7 +767,89 @@ mod tests {
     const ALT: u16 = 56;
     const TAB: u16 = 15;
     const S: u16 = 31;
-    const A: u16 = 30;
+    const F5: u16 = 63;
+    const SPACE: u16 = 57;
+    const ENTER: u16 = 28;
+
+    /// Ketik tombol-tombol `codes` (tekan lalu lepas) mulai `start`, 100 ms per tombol; kembalikan waktu sesudahnya.
+    fn tap(t: &mut Tracker, codes: &[u16], start: u64) -> u64 {
+        let mut now = start;
+        for c in codes {
+            t.key(*c, KeyState::Pressed, now);
+            t.key(*c, KeyState::Released, now + 30);
+            now += 100;
+        }
+        now
+    }
+
+    /// Kode tombol untuk huruf kecil, angka, dan spasi (tata letak US).
+    fn codes(text: &str) -> Vec<u16> {
+        text.chars()
+            .map(|ch| {
+                (0u16..128)
+                    .find(|c| typed_char(*c).is_some_and(|(p, _)| p == ch))
+                    .unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn typing_collects_words_into_one_item() {
+        let mut t = tracker();
+        let now = tap(&mut t, &codes("halo dunia"), 0);
+        assert_eq!(keys(&mut t, now), ["«halo dunia»"]);
+    }
+
+    #[test]
+    fn shift_makes_capitals_and_symbols_without_a_shift_item() {
+        let mut t = tracker();
+        t.key(SHIFT, KeyState::Pressed, 0);
+        let now = tap(&mut t, &codes("h"), 10);
+        t.key(SHIFT, KeyState::Released, now);
+        let now = tap(&mut t, &codes("ai"), now + 10);
+        t.key(SHIFT, KeyState::Pressed, now);
+        let now = tap(&mut t, &codes("1"), now + 10);
+        t.key(SHIFT, KeyState::Released, now);
+        assert_eq!(keys(&mut t, now + 10), ["«Hai!»"]);
+    }
+
+    #[test]
+    fn backspace_edits_and_combos_stay_keycaps() {
+        let mut t = tracker();
+        let now = tap(&mut t, &codes("abx"), 0);
+        let now = tap(&mut t, &[14], now);
+        let now = tap(&mut t, &codes("c"), now);
+        assert_eq!(keys(&mut t, now), ["«abc»"]);
+        // Ctrl + S tetap kombinasi; huruf sesudahnya memulai ketikan baru.
+        t.key(CTRL, KeyState::Pressed, now);
+        let now = tap(&mut t, &[S], now + 10);
+        t.key(CTRL, KeyState::Released, now);
+        let now = tap(&mut t, &[ENTER], now + 10);
+        let now = tap(&mut t, &codes("ok"), now);
+        assert_eq!(keys(&mut t, now), ["Ctrl + S", "Enter", "«ok»"]);
+    }
+
+    #[test]
+    fn lone_space_is_a_keycap_and_long_text_keeps_the_end() {
+        let mut t = tracker();
+        let now = tap(&mut t, &[SPACE], 0);
+        assert_eq!(keys(&mut t, now), ["Space"]);
+        let mut t = tracker();
+        let text = "abcdefghij".repeat(4);
+        let now = tap(&mut t, &codes(&text), 0);
+        let shown = t.shown(now);
+        let s = shown[0].text.as_deref().unwrap();
+        assert_eq!(s.chars().count(), TYPED_MAX_CHARS);
+        assert!(s.starts_with('…') && s.ends_with("ghij"), "{s}");
+    }
+
+    #[test]
+    fn typing_pause_starts_a_new_item_after_it_fades() {
+        let mut t = tracker();
+        let now = tap(&mut t, &codes("satu"), 0);
+        let now = tap(&mut t, &codes("dua"), now + 1_500 + FADE_MS + 10);
+        assert_eq!(keys(&mut t, now), ["«dua»"]);
+    }
 
     fn tracker() -> Tracker {
         Tracker::new(&KeystrokeStyle::default())
@@ -636,6 +859,9 @@ mod tests {
         t.shown(now)
             .into_iter()
             .map(|s| {
+                if let Some(text) = s.text {
+                    return format!("«{text}»");
+                }
                 let k = s.keys.join(" + ");
                 if s.count > 1 {
                     format!("{k} ×{}", s.count)
@@ -712,14 +938,15 @@ mod tests {
     #[test]
     fn history_is_capped_and_newest_last() {
         let mut t = tracker();
-        for (i, code) in [16u16, 17, 18, 19].into_iter().enumerate() {
+        // F1..F4: tombol keycap, bukan karakter (huruf akan terkumpul menjadi ketikan).
+        for (i, code) in [59u16, 60, 61, 62].into_iter().enumerate() {
             let now = i as u64 * 100;
             t.key(code, KeyState::Pressed, now);
             t.key(code, KeyState::Released, now + 10);
         }
         assert_eq!(
             keys(&mut t, 400),
-            ["W", "E", "R"],
+            ["F2", "F3", "F4"],
             "maks. 3, terlama dibuang"
         );
     }
@@ -728,13 +955,13 @@ mod tests {
     fn same_key_again_counts_instead_of_stacking() {
         let mut t = tracker();
         for i in 0..3u64 {
-            t.key(A, KeyState::Pressed, i * 200);
-            t.key(A, KeyState::Released, i * 200 + 50);
+            t.key(F5, KeyState::Pressed, i * 200);
+            t.key(F5, KeyState::Released, i * 200 + 50);
         }
-        assert_eq!(keys(&mut t, 700), ["A ×3"]);
+        assert_eq!(keys(&mut t, 700), ["F5 ×3"]);
         // Setelah hilang, mulai dari satu lagi.
-        t.key(A, KeyState::Pressed, 5_000);
-        assert_eq!(keys(&mut t, 5_010), ["A"]);
+        t.key(F5, KeyState::Pressed, 5_000);
+        assert_eq!(keys(&mut t, 5_010), ["F5"]);
     }
 
     #[test]

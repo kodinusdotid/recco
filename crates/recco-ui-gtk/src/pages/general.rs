@@ -1,27 +1,46 @@
-//! Umum: tampilan aplikasi dan bantuan. Folder rekaman ada di Keluaran.
+//! Umum: tampilan aplikasi, bahasa, dan bantuan. Folder rekaman ada di Keluaran.
 
 use std::rc::Rc;
 
 use adw::prelude::*;
+use recco_i18n::t;
 
 use super::{choice_row, group, link_row};
 use crate::model::Choice;
 use crate::window::Ctx;
 
-const THEMES: [(&str, &str); 3] = [
-    ("system", "Ikuti sistem"),
-    ("dark", "Gelap"),
-    ("light", "Terang"),
-];
+fn themes() -> [(&'static str, &'static str); 3] {
+    [
+        ("system", t!("general.theme.system")),
+        ("dark", t!("general.theme.dark")),
+        ("light", t!("general.theme.light")),
+    ]
+}
+
+fn languages() -> Vec<Choice> {
+    let mut v = vec![Choice {
+        id: recco_i18n::SYSTEM.to_owned(),
+        label: t!("general.language.system").to_owned(),
+    }];
+    v.extend(
+        recco_i18n::languages()
+            .into_iter()
+            .map(|(id, name)| Choice {
+                id: id.to_owned(),
+                label: name.to_owned(),
+            }),
+    );
+    v
+}
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let look = group("Tampilan", None);
+    let look = group(t!("general.look.title"), None);
     look.add(&choice_row(
         ctx,
-        "Tema",
-        Some("Ikuti sistem memakai pilihan terang atau gelap di Pengaturan GNOME."),
+        t!("general.theme.title"),
+        Some(t!("general.theme.subtitle")),
         |_, _| {
-            Ok(THEMES
+            Ok(themes()
                 .iter()
                 .map(|(id, label)| Choice {
                     id: (*id).to_owned(),
@@ -32,11 +51,19 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s| s.theme.clone(),
         |s, v| v.clone_into(&mut s.theme),
     ));
+    look.add(&choice_row(
+        ctx,
+        t!("general.language.title"),
+        Some(t!("general.language.subtitle")),
+        |_, _| Ok(languages()),
+        |s| s.language.clone(),
+        |s, v| v.clone_into(&mut s.language),
+    ));
 
-    let help = group("Bantuan", None);
+    let help = group(t!("general.help.title"), None);
     help.add(&link_row(
-        "Informasi sistem",
-        "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D).",
+        t!("general.help.diagnostics"),
+        t!("general.help.diagnostics_subtitle"),
         "app.diagnostics",
         None,
         None,

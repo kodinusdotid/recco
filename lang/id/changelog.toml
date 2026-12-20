@@ -1,0 +1,22 @@
+# Isi catatan perubahan berasal dari CHANGELOG.md (Bahasa Indonesia); berkas ini hanya teks di sekitarnya.
+date = "{day} {month} {year}"
+
+[section]
+added = "Yang baru"
+changed = "Yang berubah"
+fixed = "Yang diperbaiki"
+removed = "Yang dihapus"
+
+[month]
+jan = "Januari"
+feb = "Februari"
+mar = "Maret"
+apr = "April"
+may = "Mei"
+jun = "Juni"
+jul = "Juli"
+aug = "Agustus"
+sep = "September"
+oct = "Oktober"
+nov = "November"
+dec = "Desember"

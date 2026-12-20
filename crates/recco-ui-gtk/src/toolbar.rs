@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use recco_core::UiState;
+use recco_i18n::{t, tf};
 use recco_platform::media::SourceKind;
 
 use crate::icons;
@@ -14,28 +15,38 @@ use crate::model::{
     mode_label,
 };
 
+/// Satu mode: (id, ikon, judul, subjudul).
+pub(crate) type Mode = (&'static str, &'static str, &'static str, &'static str);
+
 /// Mode di daftar pilihan. Di Wayland, sumber konkret tetap dipilih di dialog sistem; mode membatasi jenisnya.
-pub(crate) const MODES: [(&str, &str, &str, &str); 4] = [
-    (
-        "screen",
-        icons::SCREEN,
-        "Layar",
-        "Seluruh layar yang dipilih",
-    ),
-    (
-        "region",
-        icons::REGION,
-        "Wilayah",
-        "Area persegi yang Anda tandai",
-    ),
-    ("window", icons::WINDOW, "Jendela", "Satu jendela aplikasi"),
-    (
-        "mouse",
-        icons::MOUSE,
-        "Sekitar Tetikus",
-        "Area tetap yang mengikuti tetikus",
-    ),
-];
+pub(crate) fn modes() -> [Mode; 4] {
+    [
+        (
+            "screen",
+            icons::SCREEN,
+            t!("toolbar.mode.screen.title"),
+            t!("toolbar.mode.screen.subtitle"),
+        ),
+        (
+            "region",
+            icons::REGION,
+            t!("toolbar.mode.region.title"),
+            t!("toolbar.mode.region.subtitle"),
+        ),
+        (
+            "window",
+            icons::WINDOW,
+            t!("toolbar.mode.window.title"),
+            t!("toolbar.mode.window.subtitle"),
+        ),
+        (
+            "mouse",
+            icons::MOUSE,
+            t!("toolbar.mode.mouse.title"),
+            t!("toolbar.mode.mouse.subtitle"),
+        ),
+    ]
+}
 
 /// Batas bawah meter (dBFS); di bawahnya dianggap senyap.
 const METER_FLOOR_DB: f64 = -60.0;
@@ -118,10 +129,10 @@ impl Chip {
         self.button
             .set_tooltip_text(Some(&format!("{}: {}", kind.title(), ind.detail)));
         self.button
-            .update_property(&[gtk::accessible::Property::Label(&format!(
-                "{}: {}. Buka pengaturan audio",
-                kind.title(),
-                ind.state_label
+            .update_property(&[gtk::accessible::Property::Label(&tf!(
+                "toolbar.audio.chip_label",
+                source = kind.title(),
+                state = ind.state_label
             ))]);
         set_tone(&self.dot, ind.tone);
     }
@@ -256,7 +267,7 @@ fn size_section(popover: &gtk::Popover) -> (gtk::Box, gtk::Label, gtk::Box) {
         .build();
     section.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let heading = gtk::Label::builder()
-        .label("Ukuran area")
+        .label(t!("toolbar.size.heading"))
         .xalign(0.0)
         .hexpand(true)
         .css_classes(["heading"])
@@ -275,13 +286,13 @@ fn size_section(popover: &gtk::Popover) -> (gtk::Box, gtk::Label, gtk::Box) {
         .orientation(gtk::Orientation::Vertical)
         .spacing(2)
         .build();
-    list.update_property(&[gtk::accessible::Property::Label(
-        "Ukuran area Sekitar Tetikus",
-    )]);
+    list.update_property(&[gtk::accessible::Property::Label(t!(
+        "toolbar.size.list_label"
+    ))]);
     section.append(&list);
     for (label, action) in [
-        ("Ukuran khusus…", "win.follow-custom"),
-        ("Semua pengaturan ukuran", "win.follow-settings"),
+        (t!("toolbar.size.custom"), "win.follow-custom"),
+        (t!("toolbar.size.all_settings"), "win.follow-settings"),
     ] {
         let b = gtk::Button::builder()
             .child(&gtk::Label::builder().label(label).xalign(0.0).build())
@@ -318,11 +329,12 @@ fn size_item(choice: &Choice, active: bool, popover: &gtk::Popover) -> gtk::Butt
         .action_name("win.follow-size")
         .action_target(&choice.id.to_variant())
         .build();
-    let state = if active { "dipilih" } else { "tidak dipilih" };
-    b.update_property(&[gtk::accessible::Property::Label(&format!(
-        "Ukuran area {}, {state}",
-        choice.label
-    ))]);
+    let label = if active {
+        tf!("toolbar.size.item_selected", size = choice.label)
+    } else {
+        tf!("toolbar.size.item_unselected", size = choice.label)
+    };
+    b.update_property(&[gtk::accessible::Property::Label(&label)]);
     let p = popover.clone();
     b.connect_clicked(move |_| p.popdown());
     b
@@ -368,7 +380,7 @@ impl RecordingToolbar {
             .build();
         let popover = gtk::Popover::builder().child(&list).build();
         let mut mode_items = Vec::new();
-        for (id, icon, title, subtitle) in MODES {
+        for (id, icon, title, subtitle) in modes() {
             let (b, check, sub) = mode_item(icon, title, subtitle);
             b.set_action_name(Some("win.capture-mode"));
             b.set_action_target_value(Some(&id.to_variant()));
@@ -382,7 +394,7 @@ impl RecordingToolbar {
 
         let mode_icon = gtk::Image::from_icon_name(icons::SCREEN);
         let mode_name = gtk::Label::builder()
-            .label("Layar")
+            .label(modes()[0].2)
             .xalign(0.0)
             .hexpand(true)
             .build();
@@ -417,7 +429,10 @@ impl RecordingToolbar {
             .css_classes(["recco-timer"])
             .width_chars(8)
             .build();
-        timer.update_property(&[gtk::accessible::Property::Label("Waktu rekaman 00:00:00")]);
+        timer.update_property(&[gtk::accessible::Property::Label(&tf!(
+            "toolbar.timer.label",
+            time = format_elapsed(Duration::ZERO)
+        ))]);
         let clock = gtk::Box::builder()
             .spacing(8)
             .css_classes(["recco-clock", "idle"])
@@ -440,13 +455,15 @@ impl RecordingToolbar {
             .icon_name(icons::SCREENSHOT)
             .css_classes(["recco-round", "flat"])
             .action_name("win.screenshot")
-            .tooltip_text("Ambil screenshot")
+            .tooltip_text(t!("toolbar.controls.screenshot"))
             .valign(gtk::Align::Center)
             .build();
-        shot.update_property(&[gtk::accessible::Property::Label("Ambil screenshot")]);
+        shot.update_property(&[gtk::accessible::Property::Label(t!(
+            "toolbar.controls.screenshot"
+        ))]);
 
         let rec_icon = gtk::Image::from_icon_name(icons::RECORD);
-        let rec_label = gtk::Label::new(Some("REC"));
+        let rec_label = gtk::Label::new(Some(t!("toolbar.controls.record_short")));
         let rec_content = gtk::Box::builder().spacing(8).build();
         rec_content.append(&rec_icon);
         rec_content.append(&rec_label);
@@ -473,7 +490,9 @@ impl RecordingToolbar {
 
         let root = gtk::Box::builder().css_classes(["recco-toolbar"]).build();
         root.append(&row);
-        root.update_property(&[gtk::accessible::Property::Label("Kontrol perekaman")]);
+        root.update_property(&[gtk::accessible::Property::Label(t!(
+            "toolbar.controls.label"
+        ))]);
         root.set_accessible_role(gtk::AccessibleRole::Toolbar);
 
         Self {
@@ -579,7 +598,7 @@ impl RecordingToolbar {
                 b.set_action_target_value(Some(&id.to_variant()));
             }
             b.set_sensitive(reason.is_none());
-            let (title, default_sub) = MODES
+            let (title, default_sub) = modes()
                 .iter()
                 .find(|(i, ..)| i == id)
                 .map_or(("", ""), |(_, _, t, s)| (*t, *s));
@@ -590,7 +609,7 @@ impl RecordingToolbar {
             ))]);
             check.set_opacity(if *id == current { 1.0 } else { 0.0 });
             if *id == current
-                && let Some((_, icon, title, _)) = MODES.iter().find(|(i, ..)| i == id)
+                && let Some((_, icon, title, _)) = modes().into_iter().find(|(i, ..)| i == id)
             {
                 self.mode_icon.set_icon_name(Some(icon));
                 self.mode_name.set_label(title);
@@ -598,14 +617,14 @@ impl RecordingToolbar {
         }
         self.mode_button.set_sensitive(m.sources_reason.is_none());
         let tip = m.sources_reason.as_deref().map_or_else(
-            || format!("Area rekaman: {}. Klik untuk mengganti", mode_label(mode)),
+            || tf!("toolbar.mode.area_tooltip", mode = mode_label(mode)),
             str::to_owned,
         );
         self.mode_button.set_tooltip_text(Some(&tip));
         self.mode_button
-            .update_property(&[gtk::accessible::Property::Label(&format!(
-                "Area rekaman: {}",
-                mode_label(mode)
+            .update_property(&[gtk::accessible::Property::Label(&tf!(
+                "toolbar.mode.area_label",
+                mode = mode_label(mode)
             ))]);
 
         let recording = matches!(m.primary, PrimaryAction::Stop);
@@ -641,9 +660,9 @@ impl RecordingToolbar {
         };
         self.clock.set_tooltip_text(Some(&status));
         self.clock
-            .update_property(&[gtk::accessible::Property::Label(&format!(
-                "Status rekaman: {}",
-                m.status_label
+            .update_property(&[gtk::accessible::Property::Label(&tf!(
+                "toolbar.status.label",
+                state = m.status_label
             ))]);
         if m.ui_state == UiState::Preparing {
             self.timer.set_label("--:--:--");
@@ -660,9 +679,9 @@ impl RecordingToolbar {
             Some(p) => {
                 self.pause.set_visible(true);
                 let (icon, label) = if p.paused {
-                    (icons::RESUME, "Lanjutkan rekaman")
+                    (icons::RESUME, t!("toolbar.controls.resume"))
                 } else {
-                    (icons::PAUSE, "Jeda rekaman")
+                    (icons::PAUSE, t!("toolbar.controls.pause"))
                 };
                 self.pause.set_icon_name(icon);
                 let tip = p.reason.as_deref().map_or_else(
@@ -677,8 +696,16 @@ impl RecordingToolbar {
         }
 
         let (icon, label, a11y) = match m.primary {
-            PrimaryAction::Record => (icons::RECORD, "REC", "Mulai merekam"),
-            PrimaryAction::Stop => (icons::STOP, "STOP", "Hentikan rekaman"),
+            PrimaryAction::Record => (
+                icons::RECORD,
+                t!("toolbar.controls.record_short"),
+                t!("toolbar.controls.record"),
+            ),
+            PrimaryAction::Stop => (
+                icons::STOP,
+                t!("toolbar.controls.stop_short"),
+                t!("toolbar.controls.stop"),
+            ),
         };
         self.rec_icon.set_icon_name(Some(icon));
         self.rec_label.set_label(label);
@@ -716,8 +743,8 @@ impl RecordingToolbar {
                 shot.as_deref().unwrap_or(""),
             )]);
         self.shot.set_tooltip_text(Some(&match &shot {
-            Some(k) => format!("Ambil screenshot ({k})"),
-            None => "Ambil screenshot".to_owned(),
+            Some(k) => format!("{} ({k})", t!("toolbar.controls.screenshot")),
+            None => t!("toolbar.controls.screenshot").to_owned(),
         }));
         *self.hints.borrow_mut() = (record, pause);
     }
@@ -728,15 +755,16 @@ impl RecordingToolbar {
         if self.timer.label() != t {
             self.timer.set_label(&t);
             self.timer
-                .update_property(&[gtk::accessible::Property::Label(&format!(
-                    "Waktu rekaman {t}"
+                .update_property(&[gtk::accessible::Property::Label(&tf!(
+                    "toolbar.timer.label",
+                    time = t
                 ))]);
         }
     }
 
     /// Hitung mundur sebelum rekaman dimulai.
     pub(crate) fn set_countdown(&self, n: u32) {
-        self.timer.set_label(&format!("Mulai {n}"));
+        self.timer.set_label(&tf!("toolbar.timer.countdown", n = n));
     }
 
     /// Level audio nyata dari pipeline (dBFS puncak). `None` = tidak ada pesan baru untuk sumber itu.

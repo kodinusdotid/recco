@@ -13,6 +13,7 @@ name = "recco"
 path = "src/main.rs"
 
 [dependencies]
+recco-i18n.workspace = true
 recco-core.workspace = true
 recco-store.workspace = true
 recco-ui-gtk.workspace = true

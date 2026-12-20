@@ -8,6 +8,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use recco_core::UiState;
+use recco_i18n::{t, tf};
 
 use crate::displays;
 use crate::icons;
@@ -65,14 +66,14 @@ fn entry(title: &str, value: u32) -> adw::EntryRow {
 pub(crate) fn present(ctx: &Rc<Ctx>) {
     let s = ctx.settings();
     let (w0, h0) = custom_start(&s);
-    let width = entry("Lebar (px)", w0);
-    let height = entry("Tinggi (px)", h0);
+    let width = entry(t!("follow_size.width"), w0);
+    let height = entry(t!("follow_size.height"), h0);
     let lock = adw::SwitchRow::builder()
-        .title("Kunci rasio")
+        .title(t!("follow_size.lock"))
         .active(s.follow_lock_aspect)
         .build();
     let result = adw::ActionRow::builder()
-        .title("Ukuran yang direkam")
+        .title(t!("follow_size.result"))
         .use_markup(false)
         .css_classes(["recco-size-hint"])
         .build();
@@ -100,14 +101,14 @@ pub(crate) fn present(ctx: &Rc<Ctx>) {
     }
 
     let dialog = adw::AlertDialog::builder()
-        .heading("Ukuran khusus")
-        .body("Lebar dan tinggi area Sekitar Tetikus dalam piksel, sampai sebesar layar.")
+        .heading(t!("follow_size.heading"))
+        .body(t!("follow_size.body"))
         .extra_child(&list)
         .default_response("apply")
         .close_response("cancel")
         .build();
-    dialog.add_response("cancel", "Batal");
-    dialog.add_response("apply", "Terapkan");
+    dialog.add_response("cancel", t!("follow_size.cancel"));
+    dialog.add_response("apply", t!("follow_size.apply"));
     dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
 
     // Rasio yang dijaga saat kunci aktif: dari angka sah saat kunci dinyalakan (atau saat dialog dibuka).
@@ -149,15 +150,18 @@ pub(crate) fn present(ctx: &Rc<Ctx>) {
                         display,
                     );
                     result.remove_css_class("error");
-                    result.set_title("Ukuran yang direkam");
+                    result.set_title(t!("follow_size.result"));
                     value.set_label(&format!("{} × {} px", area.0, area.1));
                     value.set_visible(true);
                     result.set_subtitle(&follow_area_note(&next, &sizes));
-                    lock.set_subtitle(&format!("Rasio {}", ratio_label(chosen.0, chosen.1)));
+                    lock.set_subtitle(&tf!(
+                        "follow_size.ratio",
+                        ratio = ratio_label(chosen.0, chosen.1)
+                    ));
                 }
                 Err(why) => {
                     result.add_css_class("error");
-                    result.set_title("Ukuran ini tidak dapat dipakai");
+                    result.set_title(t!("follow_size.invalid"));
                     value.set_visible(false);
                     result.set_subtitle(&why);
                 }

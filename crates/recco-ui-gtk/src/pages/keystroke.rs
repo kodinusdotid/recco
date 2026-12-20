@@ -9,13 +9,14 @@ use adw::prelude::*;
 use gtk::glib;
 use recco_core::UiState;
 use recco_core::keystroke::{Anchor, KeystrokeStyle, limits, overlay_scale, stack_positions};
+use recco_i18n::t;
 
-use super::{LOCKED, choice_row, group, notice_label, switch_row};
+use super::{choice_row, group, locked, notice_label, switch_row};
 use crate::displays;
 use crate::model::{
-    Capability, KEYSTROKE_PRIVACY, Settings, keystroke_area, keystroke_color_choices,
-    keystroke_duration_choices, keystroke_history_choices, keystroke_margin_choices,
-    keystroke_opacity_choices, keystroke_position_choices, keystroke_scale_choices,
+    Capability, Settings, keystroke_area, keystroke_color_choices, keystroke_duration_choices,
+    keystroke_history_choices, keystroke_margin_choices, keystroke_opacity_choices,
+    keystroke_position_choices, keystroke_privacy, keystroke_scale_choices,
 };
 use crate::window::Ctx;
 
@@ -25,20 +26,19 @@ const PREVIEW_MAX_W: f64 = 300.0;
 /// Perkiraan ukuran satu kombinasi ("Ctrl + S") pada skala 1, piksel video. Cukup untuk pratinjau posisi.
 const SAMPLE: (f64, f64) = (190.0, 78.0);
 /// Alasan lengkap tidak tersedia ada di pemberitahuan di bawah grup; baris hanya merujuk ke sana.
-const SEE_BELOW: &str = "Tidak tersedia di komputer ini. Lihat penjelasan di bawah.";
+fn see_below() -> &'static str {
+    t!("keystroke.see_below")
+}
 /// Geser lebih dari ini = posisi khusus; kurang = klik (pilih sel kisi).
 const DRAG_PX: f64 = 4.0;
 
 pub(super) fn group_widget(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
-    let g = group(
-        "Keystroke",
-        Some("Tombol yang ditekan digambar ke dalam video, di dalam area rekaman."),
-    );
+    let g = group(t!("keystroke.title"), Some(t!("keystroke.subtitle")));
     g.add(&enable_row(ctx));
     g.add(&choice_row(
         ctx,
-        "Posisi",
-        Some("Atau klik dan geser di pratinjau."),
+        t!("keystroke.position.title"),
+        Some(t!("keystroke.position.subtitle")),
         |_, _| Ok(keystroke_position_choices()),
         |s| s.keystroke.anchor.id().to_owned(),
         |s, v| s.keystroke.anchor = Anchor::from_id(v),
@@ -58,13 +58,13 @@ pub(super) fn group_widget(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
     g.add(&appearance(ctx));
     g.add(&switch_row(
         ctx,
-        "Klik dan gulir tetikus",
-        "Klik kiri, kanan, tengah, dan gulir ikut tampil.",
+        t!("keystroke.mouse.title"),
+        t!("keystroke.mouse.subtitle"),
         |c| {
             if c.caps().keystrokes.is_available() {
                 Capability::Available
             } else {
-                Capability::unavailable(SEE_BELOW)
+                Capability::unavailable(see_below())
             }
         },
         |s| s.keystroke.mouse,
@@ -84,7 +84,7 @@ pub(super) fn group_widget(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
         });
     }
     g.add(&unavailable);
-    let (privacy, _) = notice_label(KEYSTROKE_PRIVACY);
+    let (privacy, _) = notice_label(keystroke_privacy());
     privacy.set_margin_top(8);
     g.add(&privacy);
     g
@@ -92,11 +92,9 @@ pub(super) fn group_widget(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
 
 /// Sakelar yang memakai `win.keystrokes`, sama dengan tombol di bilah atas: dapat diubah selama merekam.
 fn enable_row(ctx: &Rc<Ctx>) -> adw::SwitchRow {
-    const SUBTITLE: &str =
-        "Kombinasi seperti Ctrl+Shift+S tampil lalu memudar. Dapat diubah selama merekam.";
     let row = adw::SwitchRow::builder()
-        .title("Tampilkan tombol yang ditekan")
-        .subtitle(SUBTITLE)
+        .title(t!("keystroke.enable.title"))
+        .subtitle(t!("keystroke.enable.subtitle"))
         .use_markup(false)
         .build();
     let updating = Rc::new(Cell::new(false));
@@ -113,11 +111,9 @@ fn enable_row(ctx: &Rc<Ctx>) -> adw::SwitchRow {
                 crate::model::keystroke_toggle(&c.caps().keystrokes, c.state(), c.keys_overlay());
             row.set_sensitive(allowed.is_ok());
             row.set_subtitle(match &allowed {
-                Ok(()) => SUBTITLE,
-                Err(_) if c.caps().keystrokes.is_available() => {
-                    "Tidak dapat diubah selama rekaman ini."
-                }
-                Err(_) => SEE_BELOW,
+                Ok(()) => t!("keystroke.enable.subtitle"),
+                Err(_) if c.caps().keystrokes.is_available() => t!("keystroke.enable.locked"),
+                Err(_) => see_below(),
             });
         }
     };
@@ -145,8 +141,8 @@ fn enable_row(ctx: &Rc<Ctx>) -> adw::SwitchRow {
 /// Tampilan: ukuran, latar, warna, lama tampil, riwayat, jarak dari tepi. Tertutup secara bawaan.
 fn appearance(ctx: &Rc<Ctx>) -> adw::ExpanderRow {
     let e = adw::ExpanderRow::builder()
-        .title("Tampilan")
-        .subtitle("Ukuran, warna, lama tampil, dan jumlah riwayat.")
+        .title(t!("keystroke.appearance.title"))
+        .subtitle(t!("keystroke.appearance.subtitle"))
         .use_markup(false)
         .build();
     let num = |f: fn(&mut KeystrokeStyle, u32)| {
@@ -158,15 +154,15 @@ fn appearance(ctx: &Rc<Ctx>) -> adw::ExpanderRow {
     };
     e.add_row(&choice_row(
         ctx,
-        "Ukuran",
-        Some("Mengikuti ukuran area rekaman: area kecil, tombol lebih kecil."),
+        t!("keystroke.appearance.size"),
+        Some(t!("keystroke.appearance.size_subtitle")),
         |_, s| Ok(keystroke_scale_choices(s)),
         |s| s.keystroke.scale_pct.to_string(),
         num(|k, n| k.scale_pct = n),
     ));
     e.add_row(&choice_row(
         ctx,
-        "Warna",
+        t!("keystroke.appearance.color"),
         None,
         |_, _| Ok(keystroke_color_choices()),
         |s| if s.keystroke.light { "light" } else { "dark" }.to_owned(),
@@ -174,32 +170,32 @@ fn appearance(ctx: &Rc<Ctx>) -> adw::ExpanderRow {
     ));
     e.add_row(&choice_row(
         ctx,
-        "Opasitas latar",
-        Some("Makin rendah, isi video di belakangnya makin terlihat."),
+        t!("keystroke.appearance.opacity"),
+        Some(t!("keystroke.appearance.opacity_subtitle")),
         |_, s| Ok(keystroke_opacity_choices(s)),
         |s| s.keystroke.bg_opacity_pct.to_string(),
         num(|k, n| k.bg_opacity_pct = n),
     ));
     e.add_row(&choice_row(
         ctx,
-        "Lama tampil",
-        Some("Sejak tombol dilepas, sebelum memudar."),
+        t!("keystroke.appearance.duration"),
+        Some(t!("keystroke.appearance.duration_subtitle")),
         |_, s| Ok(keystroke_duration_choices(s)),
         |s| s.keystroke.duration_ms.to_string(),
         num(|k, n| k.duration_ms = n),
     ));
     e.add_row(&choice_row(
         ctx,
-        "Riwayat",
-        Some("Jumlah kombinasi yang tampil bertumpuk."),
+        t!("keystroke.appearance.history"),
+        Some(t!("keystroke.appearance.history_subtitle")),
         |_, s| Ok(keystroke_history_choices(s)),
         |s| s.keystroke.max_items.to_string(),
         num(|k, n| k.max_items = n),
     ));
     e.add_row(&choice_row(
         ctx,
-        "Jarak dari tepi",
-        Some("Untuk posisi selain Khusus."),
+        t!("keystroke.appearance.margin"),
+        Some(t!("keystroke.appearance.margin_subtitle")),
         |_, s| Ok(keystroke_margin_choices(s)),
         |s| s.keystroke.margin.to_string(),
         num(|k, n| k.margin = n),
@@ -220,11 +216,11 @@ fn offset_row(ctx: &Rc<Ctx>, x: bool) -> adw::SpinRow {
     );
     let row = adw::SpinRow::builder()
         .title(if x {
-            "Jarak dari kiri"
+            t!("keystroke.offset.left")
         } else {
-            "Jarak dari atas"
+            t!("keystroke.offset.top")
         })
-        .subtitle("Piksel dari tepi area rekaman.")
+        .subtitle(t!("keystroke.offset.subtitle"))
         .adjustment(&adj)
         .numeric(true)
         .build();
@@ -256,7 +252,7 @@ fn offset_row(ctx: &Rc<Ctx>, x: bool) -> adw::SpinRow {
         ctx.on_state(move |m| {
             let idle = m.ui_state == UiState::Idle;
             row.set_sensitive(idle);
-            row.set_tooltip_text((!idle).then_some(LOCKED));
+            row.set_tooltip_text((!idle).then_some(locked()));
         });
     }
     {
@@ -302,11 +298,11 @@ fn preview_row(ctx: &Rc<Ctx>) -> adw::PreferencesRow {
         .content_height(PREVIEW_H as i32)
         .halign(gtk::Align::Center)
         .css_classes(["recco-keys-preview"])
-        .tooltip_text("Klik untuk memilih posisi, atau geser untuk posisi khusus.")
+        .tooltip_text(t!("keystroke.preview.tooltip"))
         .build();
-    canvas.update_property(&[gtk::accessible::Property::Label(
-        "Pratinjau posisi keystroke di area rekaman",
-    )]);
+    canvas.update_property(&[gtk::accessible::Property::Label(t!(
+        "keystroke.preview.label"
+    ))]);
     {
         let (area_px, style, draft) = (Rc::clone(&area_px), Rc::clone(&style), Rc::clone(&draft));
         canvas.set_draw_func(move |w, cr, cw, ch| {
@@ -338,9 +334,9 @@ fn preview_row(ctx: &Rc<Ctx>) -> adw::PreferencesRow {
             let idle = m.ui_state == UiState::Idle;
             canvas.set_sensitive(idle);
             canvas.set_tooltip_text(Some(if idle {
-                "Klik untuk memilih posisi, atau geser untuk posisi khusus."
+                t!("keystroke.preview.tooltip")
             } else {
-                LOCKED
+                locked()
             }));
         });
     }
@@ -405,7 +401,7 @@ fn preview_row(ctx: &Rc<Ctx>) -> adw::PreferencesRow {
         .child(&content)
         .activatable(false)
         .focusable(false)
-        .title("Pratinjau posisi")
+        .title(t!("keystroke.preview.title"))
         .build()
 }
 

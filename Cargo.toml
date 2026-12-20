@@ -15,6 +15,7 @@ publish = false
 
 [workspace.dependencies]
 recco-core = { path = "crates/recco-core" }
+recco-i18n = { path = "crates/recco-i18n" }
 recco-store = { path = "crates/recco-store" }
 recco-ui-gtk = { path = "crates/recco-ui-gtk" }
 recco-platform = { path = "crates/recco-platform" }

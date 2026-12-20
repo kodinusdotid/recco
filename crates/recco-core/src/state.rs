@@ -124,16 +124,16 @@ impl RecordingState {
 }
 
 impl UiState {
-    /// Teks label (Bahasa Indonesia; i18n menyusul).
+    /// Teks label dalam bahasa antarmuka aktif.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::Idle => "Siap",
-            Self::Preparing => "Menyiapkan",
-            Self::Recording => "Merekam",
-            Self::Paused => "Dijeda",
-            Self::Finalizing => "Menyimpan",
-            Self::Error => "Gagal",
+            Self::Idle => recco_i18n::t!("core.state.idle"),
+            Self::Preparing => recco_i18n::t!("core.state.preparing"),
+            Self::Recording => recco_i18n::t!("core.state.recording"),
+            Self::Paused => recco_i18n::t!("core.state.paused"),
+            Self::Finalizing => recco_i18n::t!("core.state.finalizing"),
+            Self::Error => recco_i18n::t!("core.state.error"),
         }
     }
 }

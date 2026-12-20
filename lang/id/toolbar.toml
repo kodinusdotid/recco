@@ -1,0 +1,49 @@
+# Bilah rekam di bagian atas jendela.
+
+[mode.screen]
+title = "Layar"
+subtitle = "Seluruh layar yang dipilih"
+
+[mode.region]
+title = "Wilayah"
+subtitle = "Area persegi yang Anda tandai"
+
+[mode.window]
+title = "Jendela"
+subtitle = "Satu jendela aplikasi"
+
+[mode.mouse]
+title = "Sekitar Tetikus"
+subtitle = "Area tetap yang mengikuti tetikus"
+
+[mode]
+area_tooltip = "Area rekaman: {mode}. Klik untuk mengganti"
+area_label = "Area rekaman: {mode}"
+
+[audio]
+chip_label = "{source}: {state}. Buka pengaturan audio"
+
+[size]
+heading = "Ukuran area"
+list_label = "Ukuran area Sekitar Tetikus"
+custom = "Ukuran khusus…"
+all_settings = "Semua pengaturan ukuran"
+item_selected = "Ukuran area {size}, dipilih"
+item_unselected = "Ukuran area {size}, tidak dipilih"
+
+[timer]
+label = "Waktu rekaman {time}"
+countdown = "Mulai {n}"
+
+[status]
+label = "Status rekaman: {state}"
+
+[controls]
+label = "Kontrol perekaman"
+screenshot = "Ambil screenshot"
+pause = "Jeda rekaman"
+resume = "Lanjutkan rekaman"
+record_short = "REC"
+stop_short = "STOP"
+record = "Mulai merekam"
+stop = "Hentikan rekaman"

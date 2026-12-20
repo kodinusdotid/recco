@@ -1,0 +1,3 @@
+# Alasan tombol rekam nonaktif.
+no_capture = "Penangkapan layar belum tersedia pada versi ini."
+busy = "Rekaman sedang berlangsung atau disiapkan."

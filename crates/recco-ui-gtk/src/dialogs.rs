@@ -8,16 +8,21 @@ use adw::prelude::*;
 use gtk::glib;
 use recco_core::DiagnosticsReport;
 use recco_core::diagnostics::Status;
+use recco_i18n::{t, tf, tn};
 
 use crate::app::UiInit;
 use crate::icons;
 
 /// Teks hukum yang ditampilkan. Dipisah dari tata letak agar isinya dapat diuji.
 pub(crate) mod legal {
+    use recco_i18n::t;
+
     /// Pemberitahuan hak cipta.
     pub(crate) const COPYRIGHT: &str = "© 2026 Kodinus Group (PT Kodingin Digital Nusantara)";
     /// Keterangan aplikasi.
-    pub(crate) const COMMENTS: &str = "Perekam layar untuk desktop GNOME di Ubuntu.";
+    pub(crate) fn comments() -> &'static str {
+        t!("dialogs.legal.comments")
+    }
     /// Tautan lisensi MIT (sama dengan yang dipakai GTK untuk `License::MitX11`).
     pub(crate) const MIT_URL: &str = "https://opensource.org/licenses/mit-license.php";
     /// Teks lisensi MIT lengkap.
@@ -33,57 +38,63 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR \
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
     /// Ikon antarmuka.
-    pub(crate) const FA_NAME: &str = "Ikon antarmuka: Font Awesome Free 7.3.1";
+    pub(crate) fn fa_name() -> &'static str {
+        t!("dialogs.legal.fa_name")
+    }
     /// Pemegang hak cipta ikon.
     pub(crate) const FA_HOLDER: &str = "© Fonticons, Inc. (https://fontawesome.com)";
     /// Situs Font Awesome.
     pub(crate) const FA_URL: &str = "https://fontawesome.com";
     /// Lisensi ikon (teks yang sama dengan bagian hukum versi sebelumnya).
-    pub(crate) const FA_LICENSE: &str = "Ikon dilisensikan di bawah Creative Commons Attribution 4.0 International \
-(CC BY 4.0): https://creativecommons.org/licenses/by/4.0/.";
+    pub(crate) fn fa_license() -> &'static str {
+        t!("dialogs.legal.fa_license")
+    }
     /// Tautan lisensi CC BY 4.0.
     pub(crate) const CC_URL: &str = "https://creativecommons.org/licenses/by/4.0/";
     /// Perubahan pada ikon (CC BY 4.0 mensyaratkan perubahan disebutkan); sama dengan `data/icons/README.md`.
-    pub(crate) const FA_CHANGES: &str = "Hanya viewBox dan data path yang diambil, viewBox dibuat persegi (isi \
-dipusatkan), dan atribut fill dihapus agar GTK mewarnai ikon sesuai tema. Komentar atribusi Font Awesome dipertahankan \
-di setiap berkas ikon.";
+    pub(crate) fn fa_changes() -> &'static str {
+        t!("dialogs.legal.fa_changes")
+    }
     /// Ikon aplikasi tidak termasuk Font Awesome.
-    pub(crate) const APP_ICON: &str =
-        "Ikon aplikasi Recco bukan dari Font Awesome dan tidak termasuk lisensi CC BY 4.0 di atas.";
+    pub(crate) fn app_icon() -> &'static str {
+        t!("dialogs.legal.app_icon")
+    }
 
     /// Pustaka yang dipakai saat berjalan: (nama, peran, lisensi, situs).
-    pub(crate) const THIRD_PARTY: &[(&str, &str, &str, &str)] = &[
-        (
-            "GTK 4",
-            "Toolkit antarmuka",
-            "LGPL-2.1-or-later",
-            "https://www.gtk.org",
-        ),
-        (
-            "libadwaita",
-            "Komponen antarmuka GNOME",
-            "LGPL-2.1-or-later",
-            "https://gnome.pages.gitlab.gnome.org/libadwaita/",
-        ),
-        (
-            "GStreamer",
-            "Pipeline video dan audio. Lisensi plugin encoder berbeda per plugin.",
-            "LGPL-2.1-or-later",
-            "https://gstreamer.freedesktop.org",
-        ),
-        (
-            "PipeWire",
-            "Aliran layar dan posisi kursor",
-            "MIT",
-            "https://pipewire.org",
-        ),
-        (
-            "gtk-rs (gtk4-rs, libadwaita-rs, gstreamer-rs)",
-            "Binding Rust untuk GTK, libadwaita, dan GStreamer",
-            "MIT",
-            "https://gtk-rs.org",
-        ),
-    ];
+    pub(crate) fn third_party() -> [(&'static str, &'static str, &'static str, &'static str); 5] {
+        [
+            (
+                "GTK 4",
+                t!("dialogs.third_party.gtk"),
+                "LGPL-2.1-or-later",
+                "https://www.gtk.org",
+            ),
+            (
+                "libadwaita",
+                t!("dialogs.third_party.libadwaita"),
+                "LGPL-2.1-or-later",
+                "https://gnome.pages.gitlab.gnome.org/libadwaita/",
+            ),
+            (
+                "GStreamer",
+                t!("dialogs.third_party.gstreamer"),
+                "LGPL-2.1-or-later",
+                "https://gstreamer.freedesktop.org",
+            ),
+            (
+                "PipeWire",
+                t!("dialogs.third_party.pipewire"),
+                "MIT",
+                "https://pipewire.org",
+            ),
+            (
+                "gtk-rs (gtk4-rs, libadwaita-rs, gstreamer-rs)",
+                t!("dialogs.third_party.gtk_rs"),
+                "MIT",
+                "https://gtk-rs.org",
+            ),
+        ]
+    }
 }
 
 /// Area isi dialog: digulir vertikal, lebar dibatasi agar baris tidak terlalu panjang, tanpa gulir horizontal.
@@ -149,7 +160,7 @@ fn link_row_with(
         .subtitle(subtitle)
         .use_markup(false)
         .activatable(true)
-        .tooltip_text("Buka di peramban")
+        .tooltip_text(t!("dialogs.open_in_browser"))
         .build();
     if let Some(t) = tag {
         row.add_suffix(&license_tag(t));
@@ -200,51 +211,49 @@ pub(crate) fn show_legal(app: &adw::Application, init: &Rc<UiInit>) {
     let (scroll, body) = scrolled_body();
     body.append(&identity(&init.version));
 
-    let owner = group("Hak cipta dan kepemilikan", None);
+    let owner = group(t!("dialogs.credits.owner"), None);
     owner.add(&info_row(
         legal::COPYRIGHT,
-        "Pengembang dan pemegang hak cipta Recco.",
+        t!("dialogs.credits.owner_subtitle"),
     ));
 
     let license = group(
-        "Lisensi Recco",
-        Some(
-            "Recco boleh dipakai, diubah, dan dibagikan, termasuk untuk keperluan komersial, selama pemberitahuan \
-             hak cipta dan izin di bawah disertakan.",
-        ),
+        t!("dialogs.credits.license"),
+        Some(t!("dialogs.credits.license_description")),
     );
     let mit = adw::ExpanderRow::builder()
         .title("MIT License")
-        .subtitle("Tampilkan teks lisensi lengkap")
+        .subtitle(t!("dialogs.credits.mit_show"))
         .use_markup(false)
         .build();
     mit.add_suffix(&license_tag("MIT"));
     mit.add_row(&text_block_row(legal::MIT_TEXT, false));
     license.add(&mit);
-    license.add(&link_row("Lisensi MIT di opensource.org", legal::MIT_URL));
+    license.add(&link_row(t!("dialogs.credits.mit_link"), legal::MIT_URL));
 
-    let icons_group = group("Atribusi ikon pihak ketiga", None);
-    let fa = info_row(legal::FA_NAME, legal::FA_HOLDER);
+    let icons_group = group(t!("dialogs.credits.icons"), None);
+    let fa = info_row(legal::fa_name(), legal::FA_HOLDER);
     fa.add_suffix(&license_tag("CC BY 4.0"));
     icons_group.add(&fa);
-    icons_group.add(&info_row("Perubahan pada ikon", legal::FA_CHANGES));
-    icons_group.add(&info_row("Ikon aplikasi", legal::APP_ICON));
-    icons_group.add(&link_row("Situs Font Awesome", legal::FA_URL));
+    icons_group.add(&info_row(
+        t!("dialogs.credits.icon_changes"),
+        legal::fa_changes(),
+    ));
+    icons_group.add(&info_row(t!("dialogs.credits.app_icon"), legal::app_icon()));
+    icons_group.add(&link_row(t!("dialogs.credits.fa_site"), legal::FA_URL));
 
-    let fa_license = group("Lisensi Font Awesome", None);
-    fa_license.add(&text_block_row(legal::FA_LICENSE, false));
+    let fa_license = group(t!("dialogs.credits.fa_license"), None);
+    fa_license.add(&text_block_row(legal::fa_license(), false));
     fa_license.add(&link_row(
         "Creative Commons Attribution 4.0 International",
         legal::CC_URL,
     ));
 
     let credits = group(
-        "Komponen pihak ketiga",
-        Some(
-            "Pustaka yang dipakai Recco saat berjalan. Hak cipta dan lisensinya milik masing-masing proyek.",
-        ),
+        t!("dialogs.credits.third_party"),
+        Some(t!("dialogs.credits.third_party_description")),
     );
-    for (name, role, lic, url) in legal::THIRD_PARTY {
+    for (name, role, lic, url) in legal::third_party() {
         credits.add(&link_row_with(
             name,
             &format!("{role}\n{url}"),
@@ -260,7 +269,7 @@ pub(crate) fn show_legal(app: &adw::Application, init: &Rc<UiInit>) {
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&adw::HeaderBar::new());
     toolbar.set_content(Some(&scroll));
-    dialog("Kredit dan lisensi", &toolbar).present(app.active_window().as_ref());
+    dialog(t!("dialogs.credits.title"), &toolbar).present(app.active_window().as_ref());
 }
 
 /// Kepala dialog lisensi: ikon, nama, versi, keterangan. Bukan kartu: ini titik fokus dialog, kartu di bawahnya rinciannya.
@@ -285,14 +294,14 @@ fn identity(version: &str) -> gtk::Box {
     text.append(&name);
     text.append(
         &gtk::Label::builder()
-            .label(format!("Versi {version}"))
+            .label(tf!("dialogs.credits.version", version = version))
             .xalign(0.0)
             .css_classes(["recco-value", "recco-value-strong"])
             .build(),
     );
     text.append(
         &gtk::Label::builder()
-            .label(legal::COMMENTS)
+            .label(legal::comments())
             .xalign(0.0)
             .wrap(true)
             .css_classes(["dim-label"])
@@ -367,9 +376,7 @@ fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button)
         .build();
     bar.append(
         &gtk::Label::builder()
-            .label(
-                "Lampirkan saat melaporkan masalah. Tanpa nama pengguna, nama komputer, atau folder pribadi.",
-            )
+            .label(t!("dialogs.diagnostics.hint"))
             .wrap(true)
             .xalign(0.0)
             .hexpand(true)
@@ -377,13 +384,13 @@ fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button)
             .build(),
     );
     let content = adw::ButtonContent::builder()
-        .label("Salin spesifikasi")
+        .label(t!("dialogs.diagnostics.copy"))
         .icon_name(icons::COPY)
         .build();
     let copy = gtk::Button::builder()
         .child(&content)
         .valign(gtk::Align::Center)
-        .tooltip_text("Salin seluruh laporan ke clipboard")
+        .tooltip_text(t!("dialogs.diagnostics.copy_tooltip"))
         .css_classes(["suggested-action", "recco-copy"])
         .build();
     let lines = text.lines().count();
@@ -393,11 +400,11 @@ fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button)
         // Seluruh laporan, bukan teks yang sedang terlihat: posisi gulir tidak berpengaruh.
         b.display().clipboard().set_text(&text);
         tracing::info!(lines, "laporan diagnostik disalin ke clipboard");
-        content.set_label("Tersalin");
+        content.set_label(t!("dialogs.diagnostics.copied"));
         content.set_icon_name(icons::CHECK);
         toasts.add_toast(
             adw::Toast::builder()
-                .title(format!("Spesifikasi disalin ke clipboard ({lines} baris)."))
+                .title(tn!("dialogs.diagnostics.copied_toast", lines))
                 .timeout(3)
                 .build(),
         );
@@ -410,7 +417,7 @@ fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button)
             Duration::from_secs(2),
             move || {
                 slot.borrow_mut().take();
-                content.set_label("Salin spesifikasi");
+                content.set_label(t!("dialogs.diagnostics.copy"));
                 content.set_icon_name(icons::COPY);
             },
         ));
@@ -432,7 +439,7 @@ pub(crate) fn show_diagnostics(app: &adw::Application, report: &DiagnosticsRepor
     let (bar, copy) = copy_bar(report.to_text(), &toasts);
     toolbar.add_top_bar(&bar);
     toolbar.set_content(Some(&toasts));
-    let d = dialog("Informasi sistem", &toolbar);
+    let d = dialog(t!("dialogs.diagnostics.title"), &toolbar);
     // Fokus awal di tombol salin: Enter langsung menyalin, dan tidak ada label nilai yang terpilih seluruhnya.
     d.set_focus(Some(&copy));
     d.present(app.active_window().as_ref());
@@ -450,20 +457,20 @@ mod tests {
         assert!(legal::MIT_TEXT.contains("Copyright (c) 2026 Kodinus Group"));
         assert!(legal::MIT_TEXT.contains("Permission is hereby granted, free of charge"));
         assert!(legal::MIT_TEXT.contains("WITHOUT WARRANTY OF ANY KIND"));
-        assert!(legal::FA_NAME.contains("Font Awesome Free 7.3.1"));
+        assert!(legal::fa_name().contains("Font Awesome Free 7.3.1"));
         assert_eq!(
             legal::FA_HOLDER,
             "© Fonticons, Inc. (https://fontawesome.com)"
         );
         assert!(
-            legal::FA_LICENSE
+            legal::fa_license()
                 .contains("Creative Commons Attribution 4.0 International (CC BY 4.0)")
         );
-        assert!(legal::FA_LICENSE.contains(legal::CC_URL));
+        assert!(legal::fa_license().contains(legal::CC_URL));
         for url in [legal::MIT_URL, legal::FA_URL, legal::CC_URL] {
             assert!(url.starts_with("https://"), "{url}");
         }
-        for (name, _, lic, url) in legal::THIRD_PARTY {
+        for (name, _, lic, url) in legal::third_party() {
             assert!(!name.is_empty() && !lic.is_empty() && url.starts_with("https://"));
         }
     }
@@ -472,11 +479,11 @@ mod tests {
     fn legal_text_has_no_em_dash() {
         let all = [
             legal::COPYRIGHT,
-            legal::COMMENTS,
-            legal::FA_NAME,
-            legal::FA_LICENSE,
-            legal::FA_CHANGES,
-            legal::APP_ICON,
+            legal::comments(),
+            legal::fa_name(),
+            legal::fa_license(),
+            legal::fa_changes(),
+            legal::app_icon(),
         ];
         for t in all {
             assert!(!t.contains('\u{2014}'), "{t}");

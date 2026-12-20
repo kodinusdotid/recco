@@ -1,0 +1,145 @@
+# Teks dari crates/recco-ui-gtk/src/model.rs: alasan kontrol nonaktif, label pilihan, dan penjelasan ukuran.
+
+[format]
+# Pemisah desimal untuk angka yang ditulis tangan (rasio, lama tampil keystroke).
+decimal = ","
+
+[cap]
+recording_missing = "Penangkapan layar belum tersedia pada versi ini."
+region_missing = "Perekaman wilayah belum didukung."
+follow_missing = "Sekitar Tetikus belum didukung."
+pause_missing = "Jeda rekaman belum didukung."
+system_audio_missing = "Penangkapan audio sistem belum tersedia pada versi ini."
+microphone_missing = "Penangkapan mikrofon belum tersedia pada versi ini."
+screenshot_missing = "Screenshot belum tersedia pada versi ini."
+probing = "Memeriksa format dan perangkat…"
+keys_checking = "Memeriksa akses keyboard…"
+region_needs_screen = "Rekam wilayah baru tersedia bila rekam layar dapat dipakai."
+follow_needs_screen = "Sekitar Tetikus baru tersedia bila rekam layar dapat dipakai."
+no_microphone = "Tidak ada mikrofon terdeteksi."
+pause_after_record = "Tersedia setelah rekaman dapat dimulai."
+
+[mode]
+screen = "Layar penuh"
+window = "Jendela"
+region = "Wilayah layar"
+mouse = "Sekitar tetikus"
+
+[output]
+cap_note = "Lebih tinggi dari {height} piksel diperkecil sesuai batas resolusi."
+follow_same = "Sama dengan ukuran area Sekitar Tetikus. Batas resolusi tidak berlaku."
+follow_shrunk = "Area {size} diperkecil agar muat di layar. Batas resolusi tidak berlaku."
+window_value = "Mengikuti jendela"
+window_detail = "Sama dengan ukuran jendela saat rekaman dimulai."
+window_resize = "Bila jendela diubah ukurannya, dimaksimalkan, atau dipulihkan, isinya disesuaikan ke ukuran itu dengan pinggiran hitam, tidak diregangkan atau dipotong."
+region_value = "Mengikuti wilayah"
+region_detail = "Sama dengan kotak yang ditarik saat rekaman dimulai."
+screen_value = "Mengikuti layar"
+screen_same = "Sama dengan ukuran layar."
+screen_shrunk = "Layar {size} diperkecil sesuai batas resolusi."
+screen_detail = "Sama dengan layar yang dipilih saat rekaman dimulai."
+screen_many = "Sama dengan layar yang dipilih saat rekaman dimulai: {sizes}."
+size_becomes = "{from} menjadi {to}"
+
+[toolbar]
+error_close = "Tutup pesan kesalahan rekaman terakhir untuk merekam lagi."
+preparing = "Menyiapkan rekaman…"
+saving = "Menyimpan rekaman…"
+interrupted = "Rekaman terputus sementara. Tunggu sampai tersambung lagi."
+sources_locked = "Area rekaman tidak dapat diubah selama merekam."
+not_ready = "Belum siap"
+
+[audio]
+system = "Audio sistem"
+microphone = "Mikrofon"
+unavailable = "Belum tersedia"
+on = "Aktif"
+on_detail = "Ikut direkam."
+off = "Nonaktif"
+off_detail = "Tidak ikut direkam."
+
+[section.home]
+title = "Beranda"
+description = "Pilih cara merekam, lalu buka hasilnya di tab Video atau Screenshot."
+
+[section.general]
+title = "Umum"
+description = "Tampilan aplikasi, bahasa, dan bantuan."
+
+[section.video]
+title = "Video"
+description = "Format, kualitas, dan area rekaman."
+
+[section.audio]
+title = "Audio"
+description = "Suara yang ikut direkam."
+
+[section.recording]
+title = "Perekaman"
+description = "Jeda, hitung mundur, dan pintasan keyboard."
+
+[section.output]
+title = "Keluaran"
+description = "Tempat dan nama berkas rekaman serta screenshot."
+
+[section.about]
+title = "Tentang"
+description = "Versi dan lisensi Recco."
+
+[choice]
+auto = "Otomatis"
+auto_with = "Otomatis ({value})"
+encoder_gpu = "{codec}, kartu grafis ({vendor})"
+encoder_gpu_plain = "{codec}, kartu grafis"
+encoder_cpu = "{codec}, prosesor ({vendor})"
+encoder_cpu_plain = "{codec}, prosesor"
+encoder_missing = "Tidak tersedia di komputer ini ({id})"
+scale_native = "Tanpa batas"
+scale_up_to = "Hingga {height}p"
+container_missing = "{name} (tidak tersedia)"
+quality_small = "Hemat ruang"
+quality_balanced = "Seimbang"
+quality_high = "Tinggi"
+custom_kbps = "Kustom ({kbps} kbps)"
+device_disconnected = "{id} (tidak tersambung)"
+
+[follow]
+custom = "Khusus"
+custom_size = "Khusus, {size}"
+preset_default = "{size} (bawaan)"
+full_screen = "{size} (seluruh layar)"
+used = "{size} (dipakai {fit})"
+width = "Lebar"
+height = "Tinggi"
+not_number = "Masukkan bilangan bulat dalam piksel, misalnya 1280."
+too_small = "{side} terlalu kecil. Paling sedikit {min} piksel."
+too_big_screen = "{side} terlalu besar. Layar terbesar hanya {max} piksel."
+too_big = "{side} terlalu besar. Paling banyak {max} piksel."
+# {side} ditulis huruf kecil, mis. "tinggi".
+locked = "Dengan rasio terkunci, {side} menjadi {value} piksel. {why} Matikan kunci rasio atau pilih ukuran lain."
+out_of_range = "Ukuran di luar batas yang dapat direkam."
+rounded = "Dibulatkan dari {size} ke angka genap karena encoder video membutuhkan sisi genap."
+shrunk = "Diperkecil dari {size} agar muat di layar {screen}. Rasio tetap."
+other_screen = "di layar {screen} menjadi {size}"
+others = "Bila layar lain dipilih saat mulai merekam, area diperkecil dengan rasio tetap: {list}."
+unknown_screen = "Ukuran layar belum diketahui. Saat merekam, area diperkecil dengan rasio tetap bila lebih besar dari layar yang dipilih."
+plain_note = "Juga ukuran video dan screenshot selama merekam. Area tidak pernah keluar dari layar."
+same_size = "Video dan screenshot memakai ukuran yang sama."
+
+[keystroke]
+privacy = "Semua tombol yang ditekan terlihat di video, termasuk kata sandi. Matikan keystroke sebelum mengetik kata sandi. Recco tidak menyimpan tombol yang ditekan ke berkas atau log."
+locked = "Tidak dapat diubah selama rekaman ini karena keyboard belum dapat dibaca saat rekaman dimulai. Berlaku untuk rekaman berikutnya."
+on_label = "Keystroke: aktif"
+off_label = "Keystroke: nonaktif"
+on_tooltip = "Keystroke: aktif\nKlik untuk menyembunyikan tombol yang ditekan di video."
+off_tooltip = "Keystroke: nonaktif\nKlik untuk menampilkan tombol yang ditekan di video."
+unavailable_label = "Keystroke: tidak tersedia"
+unavailable_tooltip = "Keystroke: tidak tersedia\n{why}"
+size_small = "Kecil"
+size_medium = "Sedang"
+size_large = "Besar"
+size_huge = "Sangat besar"
+color_dark = "Gelap, teks terang"
+color_light = "Terang, teks gelap"
+seconds = "{value} detik"
+history_last = "1 (terakhir saja)"

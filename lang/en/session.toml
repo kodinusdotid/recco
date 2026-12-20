@@ -1,0 +1,32 @@
+# Recording and screenshot sessions: toast messages and failure dialogs.
+
+[toast]
+saving_before_quit = "Saving the recording before quitting…"
+keystrokes_locked = "Keystrokes can't be changed during this recording. The change applies to the next recording."
+no_space = "Recording didn't start: only {size} of free space left. Free up space or choose another folder on the Output page."
+low_space = "Only {size} of free space left. Long recordings may be cut off."
+stopped_unexpectedly = "Recording stopped unexpectedly. Check Home for recordings that can be recovered."
+saved = "Recording saved: {name}"
+saved_with_note = "Recording saved: {name}. {note}"
+screenshot_saved = "Screenshot saved: {name} ({width} × {height})"
+screenshot_failed = "The screenshot couldn't be taken. Try again."
+open = "Open"
+open_failed = "The file couldn't be opened. Make sure it's still in the save folder."
+recovered.one = "1 recording recovered."
+recovered.other = "{n} recordings recovered."
+recovered_partly.one = "1 recording recovered, {failed} couldn't be recovered."
+recovered_partly.other = "{n} recordings recovered, {failed} couldn't be recovered."
+recover_failed = "Recordings couldn't be recovered. Try again."
+
+[device]
+mic_missing = "Microphone \"{device}\" isn't connected. Connect it again, or choose another microphone on the Audio page."
+audio_missing = "Audio device \"{device}\" isn't connected. Connect it again, or choose another device on the Audio page."
+
+[failure]
+start_heading = "Recording couldn't start"
+start_body = "The recorder components on this computer couldn't run. If this keeps happening, attach System information (Ctrl+D) when reporting the problem."
+heading = "Recording failed"
+partial = "{message}\n\nThe part already recorded isn't lost and can be recovered from Home."
+working_file = "Working file: {path}"
+close = "Close"
+details = "Technical details"

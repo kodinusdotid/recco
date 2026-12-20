@@ -1,0 +1,35 @@
+# Main window: header bar, navigation, save messages, and the System information report.
+
+[toast]
+probe_failed = "Formats and devices couldn't be checked. Try Rescan devices on the Audio page."
+still_saving = "The previous settings are still being saved. Try again in a moment."
+save_failed = "Settings couldn't be saved. Try again."
+
+[header]
+show_navigation = "Show navigation"
+main_menu = "Main menu"
+navigation = "Navigation"
+
+[menu]
+diagnostics = "System information"
+about = "About Recco"
+quit = "Quit"
+
+[report]
+capture = "Screen and audio capture"
+encoders_and_devices = "Encoders and devices"
+not_finished = "check not finished yet"
+encoders = "Encoders and formats"
+devices = "Audio devices"
+available = "available"
+unavailable = "unavailable: {reason}"
+screen_capture = "Screen capture (portal + PipeWire)"
+follow_mouse = "Around Mouse (cursor position)"
+audio_capture = "Audio capture (PulseAudio/PipeWire)"
+none = "none"
+video_encoders = "Video encoders (passed encode test)"
+audio_encoders = "Audio encoders"
+containers = "Containers"
+microphones = "Microphones"
+audio_outputs = "Audio outputs"
+notes = "Notes"

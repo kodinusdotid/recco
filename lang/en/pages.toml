@@ -1,0 +1,29 @@
+# Shared parts of the settings pages (pages/mod.rs).
+locked = "Can't be changed while a recording is running."
+
+[capability]
+available = "Available"
+unavailable = "Not available"
+
+[folder]
+videos = "Recordings folder"
+screenshots = "Screenshots folder"
+default_path = "{path} (default)"
+change = "Change…"
+change_tooltip = "Choose another location for the {folder}"
+open_tooltip = "Open folder in Files"
+open_label = "Open the {folder}"
+reset_tooltip = "Reset to the default folder"
+reset_label = "Reset the {folder} to the default folder"
+reset_done = "Folder reset to the default."
+dialog_title = "Choose the {folder}"
+dialog_accept = "Choose"
+dialog_failed = "The folder picker couldn't be opened. Try again."
+not_local = "Choose a folder on this computer, not a network location."
+bad_name = "The folder name has characters that aren't supported. Choose another folder."
+not_writable = "Recco isn't allowed to save in that folder. Choose another folder."
+unchecked = "That folder couldn't be checked. Choose another folder."
+saved = "Folder saved."
+not_a_folder = "The save location isn't a folder. Choose another folder on the Output page."
+missing = "This folder doesn't exist yet. Recco creates it when the first file is saved."
+open_failed = "The folder couldn't be opened in Files."

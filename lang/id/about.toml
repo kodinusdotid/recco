@@ -1,0 +1,21 @@
+tagline = "Perekam layar untuk desktop GNOME di Ubuntu."
+
+[version]
+title = "Versi"
+recco = "Versi Recco"
+diagnostics = "Informasi sistem"
+diagnostics_subtitle = "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D)."
+
+[license]
+title = "Lisensi"
+icons = "Ikon antarmuka"
+credits = "Kredit dan teks lisensi"
+credits_subtitle = "Pengembang, hak cipta, dan teks lisensi lengkap."
+
+[changes]
+title = "Catatan perubahan"
+description = "Apa saja yang baru dan berubah di tiap versi Recco."
+unavailable = "Catatan perubahan tidak tersedia di build ini"
+running = "{date}, versi yang sedang Anda pakai"
+version = "Versi {version}"
+head = "{title}: {subtitle}"

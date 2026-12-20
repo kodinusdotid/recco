@@ -1,0 +1,29 @@
+# Komponen bersama halaman pengaturan (pages/mod.rs).
+locked = "Tidak dapat diubah selama rekaman berjalan."
+
+[capability]
+available = "Tersedia"
+unavailable = "Tidak tersedia"
+
+[folder]
+videos = "Folder rekaman"
+screenshots = "Folder screenshot"
+default_path = "{path} (bawaan)"
+change = "Ganti…"
+change_tooltip = "Pilih lokasi lain untuk {folder}"
+open_tooltip = "Buka folder di Berkas"
+open_label = "Buka {folder}"
+reset_tooltip = "Kembalikan ke folder bawaan"
+reset_label = "Kembalikan {folder} ke folder bawaan"
+reset_done = "Folder dikembalikan ke folder bawaan."
+dialog_title = "Pilih {folder}"
+dialog_accept = "Pilih"
+dialog_failed = "Pemilih folder tidak dapat dibuka. Coba lagi."
+not_local = "Pilih folder di komputer ini, bukan di lokasi jaringan."
+bad_name = "Nama folder memuat karakter yang tidak didukung. Pilih folder lain."
+not_writable = "Recco tidak diizinkan menyimpan di folder itu. Pilih folder lain."
+unchecked = "Folder itu tidak dapat diperiksa. Pilih folder lain."
+saved = "Folder disimpan."
+not_a_folder = "Lokasi penyimpanan bukan folder. Pilih folder lain di halaman Keluaran."
+missing = "Folder ini belum ada. Recco membuatnya saat berkas pertama disimpan."
+open_failed = "Folder tidak dapat dibuka di aplikasi Berkas."

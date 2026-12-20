@@ -141,6 +141,8 @@ pub struct Ui {
     pub start_minimized: bool,
     /// `system` | `dark` | `light`.
     pub theme: String,
+    /// `system` (ikuti locale) atau kode bahasa di `lang/`, mis. `id` | `en`.
+    pub language: String,
 }
 
 /// Sisi area Sekitar Tetikus yang sah; sama dengan `recco_core::follow::{MIN_SIDE, MAX_SIDE}`.
@@ -262,6 +264,7 @@ impl Default for Ui {
             countdown_s: 0,
             start_minimized: false,
             theme: "system".into(),
+            language: "system".into(),
         }
     }
 }

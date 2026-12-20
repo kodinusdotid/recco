@@ -7,6 +7,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use recco_core::UiState;
 use recco_core::shortcuts::{self as keys, ShortcutAction};
+use recco_i18n::{t, tf};
 
 use super::group;
 use crate::icons;
@@ -15,14 +16,9 @@ use crate::window::Ctx;
 
 /// Grup pintasan. `fixed` = pintasan bawaan Recco lain yang tidak dapat diubah (untuk informasi).
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let g = group(
-        "Pintasan keyboard",
-        Some(
-            "Tombol untuk merekam tanpa mengklik bilah atas. Tombol yang dipakai saat mengetik tidak dapat dipilih.",
-        ),
-    );
+    let g = group(t!("keys.group.title"), Some(t!("keys.group.description")));
     let enabled = adw::SwitchRow::builder()
-        .title("Gunakan pintasan keyboard")
+        .title(t!("keys.enabled"))
         .use_markup(false)
         .build();
     enabled.add_prefix(&gtk::Image::from_icon_name(icons::KEYBOARD));
@@ -41,9 +37,12 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             .build();
         row.add_suffix(&key);
         let change = gtk::Button::builder()
-            .label("Ubah…")
+            .label(t!("keys.change"))
             .valign(gtk::Align::Center)
-            .tooltip_text(format!("Pilih tombol untuk {}", a.label().to_lowercase()))
+            .tooltip_text(tf!(
+                "keys.change_tooltip",
+                action = a.label().to_lowercase()
+            ))
             .build();
         row.add_suffix(&change);
         row.set_activatable_widget(Some(&change));
@@ -60,13 +59,13 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     }
 
     let global = adw::SwitchRow::builder()
-        .title("Juga saat Recco tidak aktif")
+        .title(t!("keys.global.title"))
         .use_markup(false)
         .build();
     g.add(&global);
 
     let reset = adw::ButtonRow::builder()
-        .title("Kembalikan pintasan bawaan")
+        .title(t!("keys.reset.title"))
         .start_icon_name(icons::RESET)
         .build();
     g.add(&reset);
@@ -79,7 +78,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
                 s.set_shortcut(a, a.default_accel());
             }
             s.shortcuts_enabled = true;
-            c.save_settings(s, "Pintasan dikembalikan ke bawaan.");
+            c.save_settings(s, t!("keys.reset.done"));
         });
     }
 
@@ -140,11 +139,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
                 row.set_sensitive(s.shortcuts_enabled);
                 change.set_sensitive(idle);
                 let sub = if let Some(p) = problem {
-                    format!("Tidak aktif: {p}")
+                    tf!("keys.row.conflict", problem = p)
                 } else if accel.is_empty() {
-                    "Tanpa pintasan.".to_owned()
+                    t!("keys.row.none").to_owned()
                 } else if let Some(t) = held(*a) {
-                    format!("Di luar jendela memakai {t}, sesuai pilihan di dialog sistem.")
+                    tf!("keys.row.held", accel = t)
                 } else {
                     String::new()
                 };
@@ -153,11 +152,9 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
             global.set_sensitive(s.shortcuts_enabled);
             reset.set_sensitive(idle);
             global.set_subtitle(match &st {
-                GlobalState::Off => {
-                    "GNOME akan meminta persetujuan Anda. Bila mati, pintasan hanya berlaku saat jendela Recco aktif."
-                }
-                GlobalState::Requesting => "Menunggu persetujuan di dialog sistem…",
-                GlobalState::Active(_) => "Aktif. Tombolnya dapat diubah di Pengaturan GNOME, bagian Keyboard.",
+                GlobalState::Off => t!("keys.global.off"),
+                GlobalState::Requesting => t!("keys.global.requesting"),
+                GlobalState::Active(_) => t!("keys.global.active"),
                 GlobalState::Failed(m) => m.as_str(),
             });
         }
@@ -172,11 +169,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     }
     ctx.global_changed.connect(move |_| refresh());
 
-    let fixed = group("Pintasan lain", None);
+    let fixed = group(t!("keys.fixed.title"), None);
     for (title, accel) in [
-        ("Pindah halaman", "Alt+1 sampai Alt+7"),
-        ("Informasi sistem", "Ctrl+D"),
-        ("Keluar", "Ctrl+Q"),
+        (t!("keys.fixed.navigate"), t!("keys.fixed.navigate_accel")),
+        (t!("keys.fixed.diagnostics"), "Ctrl+D"),
+        (t!("keys.fixed.quit"), "Ctrl+Q"),
     ] {
         fixed.add(&super::value_row(title, None, accel));
     }
@@ -195,9 +192,9 @@ fn capture(ctx: &Rc<Ctx>, action: ShortcutAction) {
     }
     let dialog = adw::AlertDialog::builder()
         .heading(action.label())
-        .body("Tekan tombol baru, misalnya F9 atau Ctrl+Shift+R.\nBackspace menghapus pintasan, Esc membatalkan.")
+        .body(t!("keys.capture.body"))
         .build();
-    dialog.add_response("cancel", "Batal");
+    dialog.add_response("cancel", t!("keys.capture.cancel"));
     dialog.set_close_response("cancel");
 
     let keyctl = gtk::EventControllerKey::new();
@@ -226,9 +223,7 @@ fn capture(ctx: &Rc<Ctx>, action: ShortcutAction) {
             if !accel.is_empty()
                 && let Some(why) = keys::conflict(action, &accel, &s.shortcut_list())
             {
-                d.set_body(&format!(
-                    "{why}\nTekan tombol lain, atau Esc untuk membatalkan."
-                ));
+                d.set_body(&tf!("keys.capture.conflict", reason = why));
                 return glib::Propagation::Stop;
             }
             c.update_settings(|s| s.set_shortcut(action, &accel));

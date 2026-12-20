@@ -22,6 +22,7 @@ const BASE_FONT_PX: f64 = 32.0;
 /// Satu kombinasi yang sudah digambar.
 struct Rendered {
     keys: Vec<&'static str>,
+    text: Option<String>,
     count: u32,
     scale_milli: u32,
     buffer: gst::Buffer,
@@ -165,11 +166,17 @@ impl Keys {
         let mut kept: Vec<Rendered> = Vec::with_capacity(shown.len());
         for s in shown {
             let found = cache.iter().position(|r| {
-                r.keys == s.keys && r.count == s.count && r.scale_milli == scale_milli
+                r.keys == s.keys
+                    && r.text == s.text
+                    && r.count == s.count
+                    && r.scale_milli == scale_milli
             });
             let r = match found {
                 Some(i) => cache.swap_remove(i),
-                None => render(&s.keys, s.count, scale, &self.style)?,
+                None => match &s.text {
+                    Some(t) => render_text(t, scale, &self.style)?,
+                    None => render(&s.keys, s.count, scale, &self.style)?,
+                },
             };
             kept.push(r);
         }
@@ -280,15 +287,15 @@ fn render(
     scale: f64,
     style: &KeystrokeStyle,
 ) -> Option<Rendered> {
-    let font_px = (BASE_FONT_PX * scale).max(8.0);
-    let mut font = pango::FontDescription::from_string("Sans Bold");
-    font.set_absolute_size(font_px * f64::from(pango::SCALE));
+    let Metrics {
+        font,
+        pad,
+        cap_px,
+        cap_py,
+        radius,
+    } = metrics(scale);
     let pal = palette(style.light);
-    let pad = (font_px * 0.4).round();
-    let cap_px = (font_px * 0.45).round();
-    let cap_py = (font_px * 0.22).round();
-    let gap = (font_px * 0.3).round();
-    let radius = font_px * 0.28;
+    let gap = ((BASE_FONT_PX * scale).max(8.0) * 0.3).round();
 
     let probe = cairo::ImageSurface::create(cairo::Format::ARgb32, 1, 1).ok()?;
     let pcr = cairo::Context::new(&probe).ok()?;
@@ -368,6 +375,86 @@ fn render(
             pangocairo::functions::show_layout(&cr, &layout);
         }
     }
+    finish(surface, keys.to_vec(), None, count, scale)
+}
+
+/// Ukuran huruf dan jarak bersama untuk keycap dan ketikan.
+struct Metrics {
+    font: pango::FontDescription,
+    pad: f64,
+    cap_px: f64,
+    cap_py: f64,
+    radius: f64,
+}
+
+fn metrics(scale: f64) -> Metrics {
+    let font_px = (BASE_FONT_PX * scale).max(8.0);
+    let mut font = pango::FontDescription::from_string("Sans Bold");
+    font.set_absolute_size(font_px * f64::from(pango::SCALE));
+    Metrics {
+        font,
+        pad: (font_px * 0.4).round(),
+        cap_px: (font_px * 0.45).round(),
+        cap_py: (font_px * 0.22).round(),
+        radius: font_px * 0.28,
+    }
+}
+
+/// Gambar ketikan yang terkumpul: panel yang sama dengan kombinasi, berisi teks tanpa keycap, dengan garis kursor
+/// oranye di ujungnya sebagai tanda bahwa ini teks yang sedang diketik. Tingginya sama dengan panel keycap agar
+/// tumpukan riwayat tetap rata.
+fn render_text(text: &str, scale: f64, style: &KeystrokeStyle) -> Option<Rendered> {
+    let m = metrics(scale);
+    let pal = palette(style.light);
+    let probe = cairo::ImageSurface::create(cairo::Format::ARgb32, 1, 1).ok()?;
+    let pcr = cairo::Context::new(&probe).ok()?;
+    let layout = pangocairo::functions::create_layout(&pcr);
+    layout.set_font_description(Some(&m.font));
+    let (tw, th) = text_size(&layout, text);
+    let plus_h = text_size(&layout, "+").1;
+    drop(pcr);
+    let text_h = th.max(plus_h);
+    let cap_h = text_h + 2.0 * m.cap_py;
+    let caret_w = (scale * 3.0).max(2.0).round();
+    let width = m.pad + m.cap_px + tw + caret_w * 2.0 + m.cap_px + m.pad;
+    let height = cap_h + 2.0 * m.pad;
+    let (w, h) = (width.ceil() as i32, height.ceil() as i32);
+
+    let surface = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h).ok()?;
+    {
+        let cr = cairo::Context::new(&surface).ok()?;
+        let layout = pangocairo::functions::create_layout(&cr);
+        layout.set_font_description(Some(&m.font));
+        let alpha = f64::from(style.bg_opacity_pct) / 100.0;
+        rounded(&cr, 0.0, 0.0, f64::from(w), f64::from(h), m.radius * 1.4);
+        cr.set_source_rgba(pal.panel.0, pal.panel.1, pal.panel.2, alpha);
+        cr.fill().ok()?;
+        let x = m.pad + m.cap_px;
+        cr.set_source_rgb(pal.text.0, pal.text.1, pal.text.2);
+        cr.move_to(x, m.pad + (cap_h - th) / 2.0);
+        layout.set_text(text);
+        pangocairo::functions::show_layout(&cr, &layout);
+        cr.rectangle(
+            x + tw + caret_w,
+            m.pad + (cap_h - text_h) / 2.0,
+            caret_w,
+            text_h,
+        );
+        cr.set_source_rgb(pal.main.0, pal.main.1, pal.main.2);
+        cr.fill().ok()?;
+    }
+    finish(surface, Vec::new(), Some(text.to_owned()), 1, scale)
+}
+
+/// Surface Cairo -> buffer GStreamer BGRA premultiplied dengan `VideoMeta`.
+fn finish(
+    surface: cairo::ImageSurface,
+    keys: Vec<&'static str>,
+    text: Option<String>,
+    count: u32,
+    scale: f64,
+) -> Option<Rendered> {
+    let (w, h) = (surface.width(), surface.height());
     surface.flush();
     let stride = surface.stride();
     let data = surface.take_data().ok()?;
@@ -390,7 +477,8 @@ fn render(
     )
     .ok()?;
     Some(Rendered {
-        keys: keys.to_vec(),
+        keys,
+        text,
         count,
         scale_milli: (scale * 1000.0).round() as u32,
         buffer,
@@ -462,6 +550,37 @@ mod tests {
     }
 
     #[test]
+    fn typed_text_is_one_panel_as_tall_as_a_keycap_panel() {
+        gst::init().unwrap();
+        let style = KeystrokeStyle::default();
+        let short = render_text("halo", 1.0, &style).unwrap();
+        let long = render_text("halo dunia, apa kabar", 1.0, &style).unwrap();
+        let cap = render(&["Ctrl", "S"], 1, 1.0, &style).unwrap();
+        assert!(
+            long.size.0 > short.size.0,
+            "teks lebih panjang, panel lebih lebar"
+        );
+        assert_eq!(short.size.1, cap.size.1, "tumpukan tetap rata");
+        if let Ok(dir) = std::env::var("RECCO_KEYS_PNG") {
+            for (name, light) in [("dark", false), ("light", true)] {
+                let st = KeystrokeStyle { light, ..style };
+                for (i, r) in [
+                    render(&["Ctrl", "S"], 1, 1.0, &st).unwrap(),
+                    render_text("Halo dunia, apa kabar?", 1.0, &st).unwrap(),
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let map = r.buffer.map_readable().unwrap();
+                    let (w, h) = r.size;
+                    std::fs::write(format!("{dir}/keys-{name}-{i}-{w}x{h}.bgra"), &map[..])
+                        .unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
     fn composition_is_empty_until_a_key_is_pressed_and_when_disabled() {
         let k = keys(KeystrokeStyle::default());
         *k.frame.lock().unwrap() = (1280, 720);
@@ -483,7 +602,8 @@ mod tests {
                 ..KeystrokeStyle::default()
             });
             *k.frame.lock().unwrap() = frame;
-            for code in [16u16, 17] {
+            // F1, F2: dua keycap terpisah (huruf akan terkumpul menjadi satu ketikan).
+            for code in [59u16, 60] {
                 k.feed(Input::Key(code, KeyState::Pressed));
                 k.feed(Input::Key(code, KeyState::Released));
             }

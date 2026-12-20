@@ -1,0 +1,55 @@
+# Label dari recco-core yang tampil di UI.
+
+[state]
+idle = "Siap"
+preparing = "Menyiapkan"
+recording = "Merekam"
+paused = "Dijeda"
+finalizing = "Menyimpan"
+error = "Gagal"
+
+[shortcut]
+toggle_record = "Mulai atau hentikan rekaman"
+pause = "Jeda atau lanjutkan rekaman"
+screenshot = "Ambil screenshot"
+none = "Tidak ada"
+needs_modifier = "{key} dipakai saat mengetik. Tambahkan Ctrl, Shift, Alt, atau pakai tombol F1 sampai F12."
+taken = "{key} sudah dipakai untuk {what}."
+
+[anchor]
+top_left = "Kiri atas"
+top_center = "Tengah atas"
+top_right = "Kanan atas"
+middle_left = "Kiri tengah"
+center = "Tengah"
+middle_right = "Kanan tengah"
+bottom_left = "Kiri bawah"
+bottom_center = "Tengah bawah"
+bottom_right = "Kanan bawah"
+custom = "Khusus"
+
+[reserved]
+quit = "Keluar"
+diagnostics = "Informasi sistem"
+home = "Buka Beranda"
+general = "Buka Umum"
+video = "Buka Video"
+audio = "Buka Audio"
+recording = "Buka Perekaman"
+output = "Buka Keluaran"
+about = "Buka Tentang"
+
+[naming]
+empty = "Pola nama tidak boleh kosong."
+unmatched_close = "Ada tanda } tanpa pasangan {."
+unmatched_open = "Ada tanda { tanpa pasangan }."
+unknown_token = "{token} bukan token yang dikenal."
+
+[naming.token]
+prefix = "awalan nama"
+year = "tahun"
+month = "bulan"
+day = "tanggal"
+hour = "jam"
+minute = "menit"
+second = "detik"

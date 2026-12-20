@@ -5,6 +5,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
 use recco_core::naming::{self, FilenamePreset};
+use recco_i18n::{t, tf};
 
 use super::{Folder, choice_row, choice_row_with, folder_row, group, value_row};
 use crate::model::{Choice, Settings, filename_preview};
@@ -16,10 +17,10 @@ const MAX_TEMPLATE: usize = 128;
 
 fn preset_label(p: FilenamePreset) -> &'static str {
     match p {
-        FilenamePreset::DateTime => "Tanggal dan waktu",
-        FilenamePreset::Date => "Tanggal saja",
-        FilenamePreset::Time => "Waktu saja",
-        FilenamePreset::Custom => "Format khusus",
+        FilenamePreset::DateTime => t!("output.preset.datetime"),
+        FilenamePreset::Date => t!("output.preset.date"),
+        FilenamePreset::Time => t!("output.preset.time"),
+        FilenamePreset::Custom => t!("output.preset.custom"),
     }
 }
 
@@ -69,23 +70,21 @@ pub(super) fn text_row(
 /// Penjelasan singkat format screenshot yang dipilih.
 fn image_format_about(f: ImageFormat) -> &'static str {
     match f {
-        ImageFormat::Png => "Tanpa kehilangan detail; teks tetap tajam. Disarankan.",
-        ImageFormat::Jpg => "Berkas kecil, sebagian detail hilang. Cocok untuk foto.",
-        ImageFormat::Jpeg => "Sama dengan JPG, dengan akhiran .jpeg.",
-        ImageFormat::Gif => "Gambar diam, paling banyak 256 warna. Gradasi tampak berbintik.",
-        ImageFormat::Webp => {
-            "Tanpa kehilangan detail, lebih kecil dari PNG. Aplikasi lama belum tentu bisa membuka."
-        }
+        ImageFormat::Png => t!("output.format.png"),
+        ImageFormat::Jpg => t!("output.format.jpg"),
+        ImageFormat::Jpeg => t!("output.format.jpeg"),
+        ImageFormat::Gif => t!("output.format.gif"),
+        ImageFormat::Webp => t!("output.format.webp"),
     }
 }
 
 /// Pilihan kualitas JPG/JPEG. Nilai tersimpan yang tidak ada di daftar tetap ditampilkan.
 fn image_quality_choices(s: &Settings) -> Vec<Choice> {
     let mut v: Vec<Choice> = [
-        (95u8, "Sangat tinggi"),
-        (DEFAULT_JPEG_QUALITY, "Tinggi (bawaan)"),
-        (80, "Seimbang"),
-        (65, "Berkas kecil"),
+        (95u8, t!("output.quality.very_high")),
+        (DEFAULT_JPEG_QUALITY, t!("output.quality.high")),
+        (80, t!("output.quality.balanced")),
+        (65, t!("output.quality.small")),
     ]
     .into_iter()
     .map(|(q, label)| Choice {
@@ -96,7 +95,7 @@ fn image_quality_choices(s: &Settings) -> Vec<Choice> {
     let cur = s.screenshot_export().quality.to_string();
     if !v.iter().any(|c| c.id == cur) {
         v.push(Choice {
-            label: format!("Kualitas {cur}"),
+            label: tf!("output.quality.custom", value = cur),
             id: cur,
         });
     }
@@ -105,15 +104,13 @@ fn image_quality_choices(s: &Settings) -> Vec<Choice> {
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     let rec = group(
-        "Rekaman",
-        Some(
-            "Berkas lama tidak pernah ditimpa. Bila namanya sudah ada, Recco menambahkan _2, _3, dan seterusnya.",
-        ),
+        t!("output.recordings.title"),
+        Some(t!("output.recordings.subtitle")),
     );
     rec.add(&folder_row(ctx, Folder::Videos, true));
     rec.add(&choice_row(
         ctx,
-        "Pola nama",
+        t!("output.name.pattern"),
         None,
         |_, _| {
             Ok(FilenamePreset::ALL
@@ -129,11 +126,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     rec.add(&text_row(
         ctx,
-        "Awalan nama",
+        t!("output.name.prefix"),
         |s| s.filename_prefix.clone(),
         |v| {
             if v.chars().count() > MAX_PREFIX {
-                Err(format!("Awalan paling panjang {MAX_PREFIX} karakter."))
+                Err(tf!("output.name.prefix_too_long", max = MAX_PREFIX))
             } else {
                 Ok(())
             }
@@ -142,11 +139,11 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     let template = text_row(
         ctx,
-        "Format khusus",
+        t!("output.name.template"),
         |s| s.filename_template.clone(),
         |v| {
             if v.chars().count() > MAX_TEMPLATE {
-                return Err(format!("Format paling panjang {MAX_TEMPLATE} karakter."));
+                return Err(tf!("output.name.template_too_long", max = MAX_TEMPLATE));
             }
             naming::validate_template(v)
         },
@@ -154,9 +151,9 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     );
     rec.add(&template);
     let tokens = adw::ActionRow::builder()
-        .title("Kode yang dapat dipakai")
+        .title(t!("output.name.tokens"))
         .subtitle(
-            naming::TOKENS
+            naming::token_labels()
                 .iter()
                 .map(|(t, what)| format!("{t} {what}"))
                 .collect::<Vec<_>>()
@@ -165,7 +162,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         .use_markup(false)
         .build();
     rec.add(&tokens);
-    let example = value_row("Contoh", None, "");
+    let example = value_row(t!("output.example"), None, "");
     rec.add(&example);
 
     {
@@ -187,15 +184,13 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     }
 
     let shots = group(
-        "Screenshot",
-        Some(
-            "Tekan tombol kamera di bilah atas, lalu pilih area di dialog sistem. Nama berkas mengikuti pola di atas.",
-        ),
+        t!("output.screenshots.title"),
+        Some(t!("output.screenshots.subtitle")),
     );
     shots.add(&folder_row(ctx, Folder::Screenshots, true));
     shots.add(&choice_row_with(
         ctx,
-        "Format gambar",
+        t!("output.screenshots.format"),
         |_, s| image_format_about(s.screenshot_export().format).to_owned(),
         |_, _| {
             Ok(ImageFormat::ALL
@@ -211,8 +206,8 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
     ));
     let quality = choice_row(
         ctx,
-        "Kualitas gambar",
-        Some("Makin rendah, makin kecil berkasnya dan makin banyak detail yang hilang."),
+        t!("output.screenshots.quality"),
+        Some(t!("output.screenshots.quality_subtitle")),
         |_, s| Ok(image_quality_choices(s)),
         |s| s.screenshot_export().quality.to_string(),
         |s, v| {
@@ -226,7 +221,7 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         let quality = quality.clone();
         ctx.on_settings(move |s| quality.set_visible(s.screenshot_export().format.has_quality()));
     }
-    let shot_example = value_row("Contoh", None, "");
+    let shot_example = value_row(t!("output.example"), None, "");
     shots.add(&shot_example);
     ctx.on_settings(move |s| {
         let name = filename_preview(s, s.screenshot_export().format.extension());

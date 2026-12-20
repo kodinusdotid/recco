@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
+use recco_i18n::{t, tf};
 
 use super::{group, link_row, value_row};
 use crate::changelog::{self, Release};
@@ -11,30 +12,34 @@ use crate::icons;
 use crate::window::Ctx;
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    let version = group("Versi", None);
-    version.add(&value_row("Versi Recco", None, &ctx.init.version));
+    let version = group(t!("about.version.title"), None);
+    version.add(&value_row(
+        t!("about.version.recco"),
+        None,
+        &ctx.init.version,
+    ));
     version.add(&link_row(
-        "Informasi sistem",
-        "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D).",
+        t!("about.version.diagnostics"),
+        t!("about.version.diagnostics_subtitle"),
         "app.diagnostics",
         None,
         None,
     ));
 
-    let license = group("Lisensi", None);
+    let license = group(t!("about.license.title"), None);
     license.add(&value_row(
         "Recco",
         Some("© 2026 Kodinus Group (PT Kodingin Digital Nusantara)"),
         "MIT",
     ));
     license.add(&value_row(
-        "Ikon antarmuka",
+        t!("about.license.icons"),
         Some("Font Awesome Free 7.3.1, © Fonticons, Inc."),
         "CC BY 4.0",
     ));
     license.add(&link_row(
-        "Kredit dan teks lisensi",
-        "Pengembang, hak cipta, dan teks lisensi lengkap.",
+        t!("about.license.credits"),
+        t!("about.license.credits_subtitle"),
         "app.about",
         None,
         None,
@@ -51,13 +56,13 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
 /// sebagai paragraf, bukan butir, agar terbaca seperti cerita singkat tentang apa yang berubah.
 fn changes(running: &str) -> adw::PreferencesGroup {
     let g = group(
-        "Catatan perubahan",
-        Some("Apa saja yang baru dan berubah di tiap versi Recco."),
+        t!("about.changes.title"),
+        Some(t!("about.changes.description")),
     );
     let releases = changelog::releases();
     if releases.is_empty() {
         let row = adw::ActionRow::builder()
-            .title("Catatan perubahan tidak tersedia di build ini")
+            .title(t!("about.changes.unavailable"))
             .use_markup(false)
             .build();
         g.add(&row);
@@ -65,15 +70,15 @@ fn changes(running: &str) -> adw::PreferencesGroup {
     }
     for (i, r) in releases.iter().enumerate() {
         let subtitle = if r.version == running {
-            format!(
-                "{}, versi yang sedang Anda pakai",
-                changelog::spoken_date(&r.date)
+            tf!(
+                "about.changes.running",
+                date = changelog::spoken_date(&r.date)
             )
         } else {
             changelog::spoken_date(&r.date)
         };
         let row = adw::ExpanderRow::builder()
-            .title(format!("Versi {}", r.version))
+            .title(tf!("about.changes.version", version = r.version))
             .subtitle(subtitle)
             .use_markup(false)
             .expanded(i == 0)
@@ -123,7 +128,7 @@ fn release_body(r: &Release) -> gtk::Box {
     for s in &r.sections {
         let title = changelog::friendly_title(&s.title);
         let head = match &s.subtitle {
-            Some(sub) => format!("{title}: {sub}"),
+            Some(sub) => tf!("about.changes.head", title = title, subtitle = sub),
             None => title.to_owned(),
         };
         let h = paragraph(&head, &["recco-changelog-head"]);
@@ -157,7 +162,7 @@ fn brand() -> gtk::Box {
     );
     text.append(
         &gtk::Label::builder()
-            .label("Perekam layar untuk desktop GNOME di Ubuntu.")
+            .label(t!("about.tagline"))
             .xalign(0.0)
             .wrap(true)
             .css_classes(["dim-label"])
