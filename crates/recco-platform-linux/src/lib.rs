@@ -17,7 +17,6 @@ mod global_shortcuts;
 mod host_app;
 mod memory;
 mod portal;
-mod probe_ipc;
 mod recorder;
 
 use std::path::Path;
@@ -30,7 +29,12 @@ use recco_platform::media::{
 
 pub use backend::{LinuxCaptureBackend, ProbeInfo, Source};
 pub use host_app::register_host_app;
-pub use probe_ipc::{PROBE_ENV, child_main as media_probe_main};
+pub use recco_gst::probe_ipc::PROBE_ENV;
+
+/// Titik masuk proses anak probe media (`PROBE_ENV` diatur): inventaris Linux atau ringkasan rekaman.
+pub fn media_probe_main() -> std::process::ExitCode {
+    recco_gst::probe_ipc::child_main(discovery::inventory)
+}
 pub use recco_gst::pipeline::{PipelineSpec, build_processing_description};
 
 /// Implementasi `MediaPlatform` untuk Ubuntu (GNOME Wayland).
@@ -47,7 +51,7 @@ impl LinuxMedia {
 
 impl MediaPlatform for LinuxMedia {
     fn inventory(&self) -> MediaInventory {
-        probe_ipc::inventory()
+        recco_gst::probe_ipc::inventory(discovery::inventory)
     }
 
     fn keystroke_support(&self) -> Result<(), String> {
@@ -91,7 +95,7 @@ impl MediaPlatform for LinuxMedia {
     }
 
     fn describe(&self, paths: &[std::path::PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
-        probe_ipc::library(paths, thumbnails)
+        recco_gst::probe_ipc::library(paths, thumbnails)
     }
 
     fn screenshot(

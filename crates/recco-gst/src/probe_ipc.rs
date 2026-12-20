@@ -47,7 +47,7 @@ fn result_line(key: &str, r: &Result<(), String>) -> String {
 }
 
 /// Serialisasi inventaris.
-pub(crate) fn encode(inv: &MediaInventory) -> String {
+pub fn encode(inv: &MediaInventory) -> String {
     let mut out = format!("runtime\t{}\n", clean(&inv.runtime));
     out += &result_line("screen", &inv.screen_capture);
     out += &result_line("audio_capture", &inv.audio_capture);
@@ -79,7 +79,7 @@ pub(crate) fn encode(inv: &MediaInventory) -> String {
 }
 
 /// Kebalikan `encode`. Baris tak dikenal diabaikan; tanpa penanda akhir = keluaran terpotong.
-pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
+pub fn decode(text: &str) -> Result<MediaInventory, String> {
     let mut inv = MediaInventory::default();
     let mut complete = false;
     for line in text.lines() {
@@ -133,7 +133,7 @@ pub(crate) fn decode(text: &str) -> Result<MediaInventory, String> {
 
 /// Serialisasi ringkasan rekaman (satu baris per berkas, urutan dipertahankan). Gambar mini hanya ditandai ada atau
 /// tidak: jalurnya dihitung ulang oleh pemanggil dari folder cache, sehingga jalur tidak perlu melewati protokol baris.
-pub(crate) fn encode_library(items: &[LibraryInfo]) -> String {
+pub fn encode_library(items: &[LibraryInfo]) -> String {
     let mut out = String::new();
     for i in items {
         let dur = i
@@ -149,7 +149,7 @@ pub(crate) fn encode_library(items: &[LibraryInfo]) -> String {
 }
 
 /// Kebalikan `encode_library`; jumlah harus tepat `paths.len()` dan ada penanda akhir.
-pub(crate) fn decode_library(
+pub fn decode_library(
     text: &str,
     paths: &[PathBuf],
     thumbnails: &Path,
@@ -170,7 +170,7 @@ pub(crate) fn decode_library(
                     .split_once('x')
                     .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)));
                 let thumbnail = match (*thumb, paths.get(out.len())) {
-                    ("1", Some(p)) => recco_gst::thumbnail::cache_path(thumbnails, p),
+                    ("1", Some(p)) => crate::thumbnail::cache_path(thumbnails, p),
                     _ => None,
                 };
                 out.push(LibraryInfo {
@@ -200,15 +200,15 @@ fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<Libra
     paths
         .iter()
         .map(|p| {
-            let info = recco_gst::finalize::inspect(p).ok();
+            let info = crate::finalize::inspect(p).ok();
             let duration = info.as_ref().and_then(|i| i.duration);
             let dimensions = info.and_then(|i| i.dimensions);
             let thumbnail = thumbnails.zip(dimensions).and_then(|(dir, dim)| {
-                let dest = recco_gst::thumbnail::cache_path(dir, p)?;
+                let dest = crate::thumbnail::cache_path(dir, p)?;
                 if dest.exists() {
                     return Some(dest);
                 }
-                match recco_gst::thumbnail::generate(p, &dest, dim, duration) {
+                match crate::thumbnail::generate(p, &dest, dim, duration) {
                     Ok(()) => Some(dest),
                     Err(e) => {
                         tracing::warn!(error = %e, file = %p.display(), "gambar mini tidak dapat dibuat");
@@ -225,8 +225,8 @@ fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<Libra
         .collect()
 }
 
-/// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout.
-pub fn child_main() -> std::process::ExitCode {
+/// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout. `inventory` = probe milik OS.
+pub fn child_main(inventory: fn() -> MediaInventory) -> std::process::ExitCode {
     use std::io::Write;
     let text = if std::env::var(PROBE_ENV).as_deref() == Ok(LIBRARY_MODE) {
         let mut input = Vec::new();
@@ -244,7 +244,7 @@ pub fn child_main() -> std::process::ExitCode {
         let paths: Vec<PathBuf> = records.collect();
         encode_library(&library_in_process(&paths, Some(&thumbnails)))
     } else {
-        encode(&crate::discovery::inventory())
+        encode(&inventory())
     };
     let mut out = std::io::stdout().lock();
     if out
@@ -259,7 +259,7 @@ pub fn child_main() -> std::process::ExitCode {
 
 /// Ringkasan rekaman, dibuat di proses anak. Bila proses anak gagal, durasi dan ukuran dibaca di proses ini tanpa
 /// gambar mini (mendekode video di proses UI menahan memori).
-pub(crate) fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
+pub fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
     if paths.is_empty() {
         return Vec::new();
     }
@@ -277,13 +277,13 @@ pub(crate) fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> 
     }
 }
 
-/// Jalankan probe di proses anak; bila tidak bisa (mis. biner tidak ditemukan), di proses ini.
-pub(crate) fn inventory() -> MediaInventory {
+/// Jalankan probe di proses anak; bila tidak bisa (mis. biner tidak ditemukan), `fallback` di proses ini.
+pub fn inventory(fallback: fn() -> MediaInventory) -> MediaInventory {
     match run_child("1", Vec::new()).and_then(|t| decode(&t)) {
         Ok(inv) => inv,
         Err(e) => {
             tracing::warn!(error = %e, "probe media di proses anak gagal; diulang di proses ini");
-            crate::discovery::inventory()
+            fallback()
         }
     }
 }
@@ -347,7 +347,7 @@ mod tests {
             LibraryInfo {
                 duration: Some(Duration::from_millis(10_250)),
                 dimensions: Some((1920, 1080)),
-                thumbnail: recco_gst::thumbnail::cache_path(&dir, &a),
+                thumbnail: crate::thumbnail::cache_path(&dir, &a),
             },
             LibraryInfo::default(),
             LibraryInfo {
@@ -382,7 +382,7 @@ mod tests {
             ok.display()
         ))
         .unwrap();
-        recco_gst::discovery::run_to_eos(&p.downcast().unwrap(), Duration::from_secs(20)).unwrap();
+        crate::discovery::run_to_eos(&p.downcast().unwrap(), Duration::from_secs(20)).unwrap();
         let bad = dir.join("rusak.mkv");
         std::fs::write(&bad, b"bukan video").unwrap();
         let d = library_in_process(&[ok.clone(), bad, dir.join("tidak-ada.mkv")], Some(&thumbs));

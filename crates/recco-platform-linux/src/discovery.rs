@@ -1,14 +1,13 @@
-//! Penemuan encoder, muxer, dan perangkat audio (ENC-06). Tidak menyentuh layar, kamera, atau mikrofon:
-//! encoder diuji dengan sumber sintetis, perangkat hanya didaftar.
+//! Profil penemuan encoder dan perangkat audio Linux (ENC-06): kandidat encoder (termasuk VA-API dan NVENC), elemen
+//! PipeWire yang wajib ada, dan perangkat audio dari penyedia perangkat PipeWire. Uji encode dan inventarisnya
+//! sendiri ada di `recco_gst::discovery`.
 
 use gst::prelude::*;
-use recco_gst::discovery::{exists, probe_audio, probe_video};
-use recco_platform::media::{
-    AudioCodec, AudioDevice, AudioEncoder, Container, MediaInventory, VideoCodec, VideoEncoder,
-};
+use recco_gst::discovery::{AUDIO_CANDIDATES, ProbeSpec, VideoCandidate};
+use recco_platform::media::{AudioDevice, MediaInventory, VideoCodec};
 
-/// Kandidat encoder video: (elemen, codec, perangkat keras). Tidak ada yang dianggap ada sebelum lolos probe.
-const VIDEO_CANDIDATES: &[(&str, VideoCodec, bool)] = &[
+/// Kandidat encoder video Linux, urutan peringkat sebelum `resolve`.
+const VIDEO_CANDIDATES: &[VideoCandidate] = &[
     ("vah264enc", VideoCodec::H264, true),
     ("vah264lpenc", VideoCodec::H264, true),
     ("vaapih264enc", VideoCodec::H264, true),
@@ -21,21 +20,6 @@ const VIDEO_CANDIDATES: &[(&str, VideoCodec, bool)] = &[
     ("vavp9enc", VideoCodec::Vp9, true),
     ("vp9enc", VideoCodec::Vp9, false),
     ("vp8enc", VideoCodec::Vp8, false),
-];
-
-const AUDIO_CANDIDATES: &[(&str, AudioCodec)] = &[
-    ("avenc_aac", AudioCodec::Aac),
-    ("fdkaacenc", AudioCodec::Aac),
-    ("voaacenc", AudioCodec::Aac),
-    ("opusenc", AudioCodec::Opus),
-    ("vorbisenc", AudioCodec::Vorbis),
-];
-
-const MUXERS: [(Container, &str); 4] = [
-    (Container::Mp4, "mp4mux"),
-    (Container::Mov, "qtmux"),
-    (Container::Mkv, "matroskamux"),
-    (Container::WebM, "webmmux"),
 ];
 
 const CAPTURE_ELEMENTS: [&str; 9] = [
@@ -56,6 +40,26 @@ const AUDIO_ELEMENTS: [&str; 5] = [
     "audiomixer",
     "level",
 ];
+
+/// Profil inventaris Linux.
+pub(crate) const SPEC: ProbeSpec = ProbeSpec {
+    video: VIDEO_CANDIDATES,
+    audio: AUDIO_CANDIDATES,
+    screen_elements: &CAPTURE_ELEMENTS,
+    audio_elements: &AUDIO_ELEMENTS,
+    screen_missing: || {
+        "Rekam layar belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
+         gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
+            .to_owned()
+    },
+    audio_missing: || {
+        "Rekam audio belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
+         gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
+            .to_owned()
+    },
+    follow_mouse: || async_io::block_on(crate::portal::cursor_metadata_supported()),
+    audio_devices,
+};
 
 /// Daftar perangkat audio dari penyedia perangkat PipeWire saja (membaca graf PipeWire, tidak membuka stream).
 /// `DeviceMonitor` tidak dipakai: ia juga menjalankan penyedia ALSA/OSS, yang membuka PCM perangkat keras secara
@@ -103,113 +107,27 @@ fn audio_devices() -> (Vec<AudioDevice>, Vec<AudioDevice>) {
     (mics, outputs)
 }
 
-/// Probe lengkap. Memblokir (pemindaian registry pertama dapat makan beberapa detik).
+/// Probe lengkap Linux. Memblokir (pemindaian registry pertama dapat makan beberapa detik).
 pub fn inventory() -> MediaInventory {
-    let mut inv = MediaInventory::default();
-    if let Err(e) = gst::init() {
-        inv.notes
-            .push(format!("GStreamer tidak dapat diinisialisasi: {e}"));
-        let why =
-            "Komponen perekam tidak dapat dijalankan. Lampirkan Informasi sistem (Ctrl+D) saat \
-                   melaporkan masalah."
-                .to_owned();
-        inv.screen_capture = Err(why.clone());
-        inv.audio_capture = Err(why);
-        return inv;
-    }
-    inv.runtime = gst::version_string().to_string();
-
-    let missing: Vec<&str> = CAPTURE_ELEMENTS
-        .into_iter()
-        .filter(|e| !exists(e))
-        .collect();
-    inv.screen_capture = if missing.is_empty() {
-        Ok(())
-    } else {
-        inv.notes.push(format!(
-            "elemen rekam layar tidak ada: {}",
-            missing.join(", ")
-        ));
-        Err(
-            "Rekam layar belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
-             gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
-                .to_owned(),
-        )
-    };
-    inv.follow_mouse = match &inv.screen_capture {
-        Err(e) => Err(e.clone()),
-        Ok(()) => async_io::block_on(crate::portal::cursor_metadata_supported()),
-    };
-    if let Err(e) = &inv.follow_mouse {
-        inv.notes.push(format!("Sekitar Tetikus: {e}"));
-    }
-    let missing: Vec<&str> = AUDIO_ELEMENTS.into_iter().filter(|e| !exists(e)).collect();
-    inv.audio_capture = if missing.is_empty() {
-        Ok(())
-    } else {
-        inv.notes.push(format!(
-            "elemen rekam audio tidak ada: {}",
-            missing.join(", ")
-        ));
-        Err(
-            "Rekam audio belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
-             gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
-                .to_owned(),
-        )
-    };
-
-    for (id, codec, hardware) in VIDEO_CANDIDATES {
-        if !exists(id) {
-            continue;
-        }
-        match probe_video(id) {
-            Ok(()) => inv.video_encoders.push(VideoEncoder {
-                id: (*id).to_owned(),
-                codec: *codec,
-                hardware: *hardware,
-            }),
-            Err(e) => inv.notes.push(format!("{id}: gagal uji encode ({e})")),
-        }
-    }
-    for (id, codec) in AUDIO_CANDIDATES {
-        if !exists(id) {
-            continue;
-        }
-        match probe_audio(id) {
-            Ok(()) => inv.audio_encoders.push(AudioEncoder {
-                id: (*id).to_owned(),
-                codec: *codec,
-            }),
-            Err(e) => inv.notes.push(format!("{id}: gagal uji encode ({e})")),
-        }
-    }
-    inv.containers = MUXERS
-        .into_iter()
-        .filter(|(_, m)| exists(m))
-        .map(|(c, _)| c)
-        .collect();
-    if inv.audio_capture.is_ok() {
-        let (mics, outputs) = audio_devices();
-        inv.microphones = mics;
-        inv.system_sources = outputs;
-    }
-    inv
+    recco_gst::discovery::inventory(&SPEC)
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
+    use recco_platform::media::Container;
+
     use super::*;
 
     #[test]
     fn inventory_only_lists_encoders_that_actually_encode() {
         let inv = inventory();
         for e in &inv.video_encoders {
-            assert!(probe_video(&e.id).is_ok(), "{}", e.id);
+            assert!(recco_gst::discovery::probe_video(&e.id).is_ok(), "{}", e.id);
         }
         // Elemen yang tidak ada tidak pernah muncul.
         for e in &inv.video_encoders {
-            assert!(exists(&e.id));
+            assert!(recco_gst::discovery::exists(&e.id));
         }
         assert!(inv.containers.contains(&Container::Mkv) || inv.screen_capture.is_err());
         assert!(!inv.runtime.is_empty());

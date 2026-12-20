@@ -10,4 +10,5 @@ pub mod finalize;
 pub mod image_export;
 pub mod keystroke_overlay;
 pub mod pipeline;
+pub mod probe_ipc;
 pub mod thumbnail;

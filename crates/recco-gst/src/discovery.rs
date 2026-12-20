@@ -4,6 +4,61 @@
 use std::time::Duration;
 
 use gst::prelude::*;
+use recco_platform::media::{
+    AudioCodec, AudioDevice, AudioEncoder, Container, MediaInventory, VideoCodec, VideoEncoder,
+};
+
+/// Kandidat encoder video: (elemen, codec, perangkat keras). Tidak ada yang dianggap ada sebelum lolos probe.
+pub type VideoCandidate = (&'static str, VideoCodec, bool);
+/// Kandidat encoder audio: (elemen, codec).
+pub type AudioCandidate = (&'static str, AudioCodec);
+
+/// Encoder audio yang sama di semua OS, urutan peringkat sebelum `resolve`.
+pub const AUDIO_CANDIDATES: &[AudioCandidate] = &[
+    ("avenc_aac", AudioCodec::Aac),
+    ("fdkaacenc", AudioCodec::Aac),
+    ("voaacenc", AudioCodec::Aac),
+    ("opusenc", AudioCodec::Opus),
+    ("vorbisenc", AudioCodec::Vorbis),
+];
+
+/// Encoder video perangkat lunak yang sama di semua OS.
+pub const SOFTWARE_VIDEO: &[VideoCandidate] = &[
+    ("x264enc", VideoCodec::H264, false),
+    ("openh264enc", VideoCodec::H264, false),
+    ("x265enc", VideoCodec::H265, false),
+    ("vp9enc", VideoCodec::Vp9, false),
+    ("vp8enc", VideoCodec::Vp8, false),
+];
+
+/// Muxer berkas akhir.
+pub const MUXERS: [(Container, &str); 4] = [
+    (Container::Mp4, "mp4mux"),
+    (Container::Mov, "qtmux"),
+    (Container::Mkv, "matroskamux"),
+    (Container::WebM, "webmmux"),
+];
+
+/// Bagian inventaris yang berbeda per OS. Sisanya (uji encode, muxer, urutan) sama.
+#[derive(Debug, Clone, Copy)]
+pub struct ProbeSpec {
+    /// Kandidat encoder video, urutan peringkat sebelum `resolve`.
+    pub video: &'static [VideoCandidate],
+    /// Kandidat encoder audio.
+    pub audio: &'static [AudioCandidate],
+    /// Elemen yang wajib ada untuk rekam layar.
+    pub screen_elements: &'static [&'static str],
+    /// Elemen yang wajib ada untuk rekam audio.
+    pub audio_elements: &'static [&'static str],
+    /// Alasan untuk pengguna bila elemen rekam layar tidak lengkap.
+    pub screen_missing: fn() -> String,
+    /// Alasan untuk pengguna bila elemen rekam audio tidak lengkap.
+    pub audio_missing: fn() -> String,
+    /// Apakah Sekitar Tetikus dapat dipakai (dipanggil hanya bila rekam layar tersedia).
+    pub follow_mouse: fn() -> Result<(), String>,
+    /// Daftar (mikrofon, keluaran sistem). Hanya membaca daftar perangkat, tidak membuka stream.
+    pub audio_devices: fn() -> (Vec<AudioDevice>, Vec<AudioDevice>),
+}
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -184,6 +239,112 @@ pub fn probe_audio(id: &str) -> Result<(), String> {
     run_to_eos(&p, PROBE_TIMEOUT)
 }
 
+/// Probe lengkap untuk `spec`. Memblokir (pemindaian registry pertama dapat makan beberapa detik).
+#[must_use]
+pub fn inventory(spec: &ProbeSpec) -> MediaInventory {
+    let mut inv = MediaInventory::default();
+    if let Err(e) = gst::init() {
+        inv.notes
+            .push(format!("GStreamer tidak dapat diinisialisasi: {e}"));
+        let why =
+            "Komponen perekam tidak dapat dijalankan. Lampirkan Informasi sistem (Ctrl+D) saat \
+                   melaporkan masalah."
+                .to_owned();
+        inv.screen_capture = Err(why.clone());
+        inv.audio_capture = Err(why);
+        return inv;
+    }
+    inv.runtime = gst::version_string().to_string();
+
+    let missing: Vec<&str> = spec
+        .screen_elements
+        .iter()
+        .copied()
+        .filter(|e| !exists(e))
+        .collect();
+    inv.screen_capture = if missing.is_empty() {
+        Ok(())
+    } else {
+        inv.notes.push(format!(
+            "elemen rekam layar tidak ada: {}",
+            missing.join(", ")
+        ));
+        Err((spec.screen_missing)())
+    };
+    inv.follow_mouse = match &inv.screen_capture {
+        Err(e) => Err(e.clone()),
+        Ok(()) => (spec.follow_mouse)(),
+    };
+    if let Err(e) = &inv.follow_mouse {
+        inv.notes.push(format!("Sekitar Tetikus: {e}"));
+    }
+    let missing: Vec<&str> = spec
+        .audio_elements
+        .iter()
+        .copied()
+        .filter(|e| !exists(e))
+        .collect();
+    inv.audio_capture = if missing.is_empty() {
+        Ok(())
+    } else {
+        inv.notes.push(format!(
+            "elemen rekam audio tidak ada: {}",
+            missing.join(", ")
+        ));
+        Err((spec.audio_missing)())
+    };
+
+    for (id, codec, hardware) in spec.video {
+        if !exists(id) {
+            continue;
+        }
+        match probe_video(id) {
+            Ok(()) => inv.video_encoders.push(VideoEncoder {
+                id: (*id).to_owned(),
+                codec: *codec,
+                hardware: *hardware,
+            }),
+            Err(e) => inv.notes.push(format!("{id}: gagal uji encode ({e})")),
+        }
+    }
+    for (id, codec) in spec.audio {
+        if !exists(id) {
+            continue;
+        }
+        match probe_audio(id) {
+            Ok(()) => inv.audio_encoders.push(AudioEncoder {
+                id: (*id).to_owned(),
+                codec: *codec,
+            }),
+            Err(e) => inv.notes.push(format!("{id}: gagal uji encode ({e})")),
+        }
+    }
+    inv.containers = MUXERS
+        .into_iter()
+        .filter(|(_, m)| exists(m))
+        .map(|(c, _)| c)
+        .collect();
+    if inv.audio_capture.is_ok() {
+        let (mics, outputs) = (spec.audio_devices)();
+        inv.microphones = mics;
+        inv.system_sources = outputs;
+    }
+    inv
+}
+
+/// Profil tanpa perangkat dan tanpa elemen sumber wajib: hanya encoder perangkat lunak dan muxer. Untuk uji dan
+/// untuk inventaris cadangan saat profil OS tidak tersedia.
+pub const SOFTWARE_ONLY: ProbeSpec = ProbeSpec {
+    video: SOFTWARE_VIDEO,
+    audio: AUDIO_CANDIDATES,
+    screen_elements: &[],
+    audio_elements: &[],
+    screen_missing: String::new,
+    audio_missing: String::new,
+    follow_mouse: || Err("tidak tersedia".to_owned()),
+    audio_devices: || (Vec::new(), Vec::new()),
+};
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -194,5 +355,19 @@ mod tests {
         gst::init().unwrap();
         assert!(make_video_encoder("tidak-ada-enc", 1000, 30).is_err());
         assert!(probe_video("tidak-ada-enc").is_err());
+    }
+
+    #[test]
+    fn inventory_only_lists_encoders_that_actually_encode() {
+        let inv = inventory(&SOFTWARE_ONLY);
+        for e in &inv.video_encoders {
+            assert!(exists(&e.id) && probe_video(&e.id).is_ok(), "{}", e.id);
+        }
+        for e in &inv.audio_encoders {
+            assert!(exists(&e.id) && probe_audio(&e.id).is_ok(), "{}", e.id);
+        }
+        assert!(inv.containers.contains(&Container::Mkv));
+        assert!(!inv.runtime.is_empty());
+        assert!(inv.screen_capture.is_ok() && inv.follow_mouse.is_err());
     }
 }
