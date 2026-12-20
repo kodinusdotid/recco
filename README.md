@@ -7,7 +7,7 @@ Recco merekam lewat portal berbagi layar sistem (`xdg-desktop-portal`) dan PipeW
 GStreamer. Layar atau jendela yang direkam selalu Anda pilih sendiri di dialog GNOME; Recco tidak dapat melihat
 layar tanpa izin itu.
 
-> **Status: dalam pengembangan (0.3.3).** Semua fitur di bawah lulus uji otomatis, tetapi sebagian besar belum
+> **Status: dalam pengembangan (0.3.4).** Semua fitur di bawah lulus uji otomatis, tetapi sebagian besar belum
 > diuji manual di layar nyata. Daftar uji manual dan hasilnya ada di
 > [docs/evidence/slice-3/README.md](docs/evidence/slice-3/README.md).
 

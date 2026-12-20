@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.3.4] - 2026-12-20
+
 ### Diperbaiki
 - Keystroke di video kini menampilkan huruf besar dan simbol yang diketik sambil menahan Shift. Sebelumnya Shift
   terlupakan sejak frame berikutnya, sehingga "Halo" tampil sebagai "halo" dan "!" sebagai "1".
@@ -175,7 +177,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.3...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.4
 [0.3.3]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.3
 [0.3.2]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.2
 [0.3.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.1
