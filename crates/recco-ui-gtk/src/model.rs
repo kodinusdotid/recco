@@ -257,8 +257,10 @@ pub struct Settings {
     pub filename_template: String,
     /// Pintasan keyboard aktif.
     pub shortcuts_enabled: bool,
-    /// Pintasan juga di luar jendela (portal).
-    pub global_shortcuts: bool,
+    /// Pintasan di luar jendela (portal): Otomatis, Hidup, Mati (ADR-0005).
+    pub global_mode: recco_core::shortcuts::GlobalMode,
+    /// Jawaban ajakan sebelum dialog sistem pertama.
+    pub global_onboarding: recco_core::shortcuts::Onboarding,
     /// Tombol mulai/hentikan (akselerator GTK; kosong = tanpa).
     pub shortcut_toggle_record: String,
     /// Tombol jeda/lanjutkan.
@@ -2644,7 +2646,8 @@ pub(crate) mod tests_support {
             filename_prefix: "Recco".into(),
             filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
             shortcuts_enabled: true,
-            global_shortcuts: false,
+            global_mode: recco_core::shortcuts::GlobalMode::Auto,
+            global_onboarding: recco_core::shortcuts::Onboarding::Pending,
             shortcut_toggle_record: "F12".into(),
             shortcut_pause: "<Shift>F12".into(),
             shortcut_screenshot: "<Control><Shift>s".into(),

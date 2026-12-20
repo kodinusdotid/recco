@@ -5,8 +5,8 @@ use std::rc::Rc;
 use adw::prelude::*;
 use recco_i18n::t;
 
-use super::{choice_row, group, link_row};
-use crate::model::Choice;
+use super::{choice_row, group, link_row, switch_row};
+use crate::model::{Capability, Choice};
 use crate::window::Ctx;
 
 fn themes() -> [(&'static str, &'static str); 3] {
@@ -60,6 +60,17 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         |s, v| v.clone_into(&mut s.language),
     ));
 
+    // Notifikasi sistem saat rekaman dikendalikan pintasan dan jendela Recco di belakang (ADR-0005).
+    let notify = group(t!("general.notify.title"), None);
+    notify.add(&switch_row(
+        ctx,
+        t!("general.notify.switch"),
+        t!("general.notify.subtitle"),
+        |_| Capability::Available,
+        |s| s.notifications,
+        |s, v| s.notifications = v,
+    ));
+
     let help = group(t!("general.help.title"), None);
     help.add(&link_row(
         t!("general.help.diagnostics"),
@@ -69,5 +80,5 @@ pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
         None,
     ));
 
-    vec![look.upcast(), help.upcast()]
+    vec![look.upcast(), notify.upcast(), help.upcast()]
 }

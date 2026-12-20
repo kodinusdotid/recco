@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Paths, StoreError};
 
 /// Versi skema yang dipahami build ini.
-pub const CURRENT_SCHEMA: u32 = 3;
+pub const CURRENT_SCHEMA: u32 = 4;
 
 /// Konfigurasi (subset PRD §16.1 yang relevan sampai Slice 1; bagian lain ditambahkan oleh slice yang memakainya).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,8 +171,11 @@ pub struct Recording {
     pub filename_template: String,
     /// Pintasan keyboard aktif.
     pub shortcuts_enabled: bool,
-    /// Minta pintasan berlaku di luar jendela Recco (portal GlobalShortcuts).
-    pub global_shortcuts: bool,
+    /// Pintasan di luar jendela Recco (portal GlobalShortcuts): `auto` (minta bila portal ada, diam bila tidak),
+    /// `on` (minta dan tampilkan kegagalan), `off` (hanya dalam jendela). ADR-0005.
+    pub global_shortcuts: String,
+    /// Jawaban ajakan sebelum dialog sistem pertama: `pending`, `accepted`, `later` (ADR-0005 §2.2).
+    pub global_shortcuts_onboarding: String,
     /// Pintasan per aksi (akselerator GTK; kosong = tanpa pintasan).
     pub shortcuts: Shortcuts,
 }
@@ -280,7 +283,8 @@ impl Default for Recording {
             filename_prefix: "Recco".into(),
             filename_template: "{prefix}_{YYYY}-{MM}-{DD}_{hh}-{mm}-{ss}".into(),
             shortcuts_enabled: true,
-            global_shortcuts: false,
+            global_shortcuts: "auto".into(),
+            global_shortcuts_onboarding: "pending".into(),
             shortcuts: Shortcuts::default(),
         }
     }
@@ -351,6 +355,16 @@ impl Config {
                 "recording.filename_preset",
                 &self.recording.filename_preset,
                 &["datetime", "date", "time", "custom"][..],
+            ),
+            (
+                "recording.global_shortcuts",
+                &self.recording.global_shortcuts,
+                &["auto", "on", "off"][..],
+            ),
+            (
+                "recording.global_shortcuts_onboarding",
+                &self.recording.global_shortcuts_onboarding,
+                &["pending", "accepted", "later"][..],
             ),
         ] {
             if !allowed.contains(&v.as_str()) {
@@ -450,6 +464,26 @@ fn migrate_step(from: u32, table: &mut toml::Table) {
                 && !ui.contains_key("theme")
             {
                 ui.insert("theme".into(), toml::Value::String("dark".into()));
+            }
+        }
+        // v3 -> v4: recording.global_shortcuts boolean menjadi auto|on|off (ADR-0005). `false` di 0.3.4 hampir pasti
+        // nilai bawaan, bukan pilihan sadar, dan REC-12 menuntut pintasan berlaku di luar jendela: jadikan `auto`.
+        // `true` adalah pilihan sadar: `on`. Permintaan ke portal tetap menunggu ajakan (onboarding `pending`),
+        // kecuali pengguna sudah menyalakannya sendiri.
+        3 => {
+            if let Some(toml::Value::Table(rec)) = table.get_mut("recording") {
+                let explicit_on =
+                    rec.get("global_shortcuts").and_then(toml::Value::as_bool) == Some(true);
+                if rec.contains_key("global_shortcuts") {
+                    let v = if explicit_on { "on" } else { "auto" };
+                    rec.insert("global_shortcuts".into(), toml::Value::String(v.into()));
+                }
+                if explicit_on {
+                    rec.insert(
+                        "global_shortcuts_onboarding".into(),
+                        toml::Value::String("accepted".into()),
+                    );
+                }
             }
         }
         _ => {}
@@ -634,7 +668,7 @@ mod tests {
     fn partial_file_fills_defaults() {
         let (_d, p) = setup();
         std::fs::create_dir_all(p.config_dir()).unwrap();
-        std::fs::write(p.config_file(), "schema_version = 3\n[video]\nfps = 24\n").unwrap();
+        std::fs::write(p.config_file(), "schema_version = 4\n[video]\nfps = 24\n").unwrap();
         let l = load_or_default(&p).unwrap();
         assert_eq!(l.outcome, LoadOutcome::Loaded);
         assert_eq!(l.config.video.fps, 24);
@@ -652,7 +686,7 @@ mod tests {
         std::fs::create_dir_all(p.config_dir()).unwrap();
         std::fs::write(
             p.config_file(),
-            "schema_version = 3\n[keystroke]\nenabled = true\nposition = \"atas\"\nmargin = 99999\n",
+            "schema_version = 4\n[keystroke]\nenabled = true\nposition = \"atas\"\nmargin = 99999\n",
         )
         .unwrap();
         let l = load_or_default(&p).unwrap();
@@ -670,7 +704,7 @@ mod tests {
         std::fs::create_dir_all(p.config_dir()).unwrap();
         std::fs::write(
             p.config_file(),
-            "schema_version = 3\nmasa_depan = true\n[webcam]\nenabled = true\n",
+            "schema_version = 4\nmasa_depan = true\n[webcam]\nenabled = true\n",
         )
         .unwrap();
         assert_eq!(load_or_default(&p).unwrap().outcome, LoadOutcome::Loaded);
@@ -754,7 +788,7 @@ mod tests {
         assert_eq!(l.outcome, LoadOutcome::Migrated { from: 0 });
         assert_eq!(l.config.video.fps, 25);
         let text = std::fs::read_to_string(p.config_file()).unwrap();
-        assert!(text.contains("schema_version = 3"));
+        assert!(text.contains("schema_version = 4"));
     }
 
     #[test]
@@ -834,6 +868,53 @@ mod tests {
         assert_eq!(l.config.recording, Recording::default());
         // Berkas baru mengikuti tema sistem.
         assert_eq!(Config::default().ui.theme, "system");
+    }
+
+    #[test]
+    fn v3_global_shortcut_switch_becomes_mode() {
+        for (old, mode, onboarding) in [
+            ("global_shortcuts = false\n", "auto", "pending"),
+            ("global_shortcuts = true\n", "on", "accepted"),
+            ("", "auto", "pending"),
+        ] {
+            let (_d, p) = setup();
+            std::fs::create_dir_all(p.config_dir()).unwrap();
+            std::fs::write(
+                p.config_file(),
+                format!("schema_version = 3\n[recording]\nshortcuts_enabled = true\n{old}"),
+            )
+            .unwrap();
+            let l = load_or_default(&p).unwrap();
+            assert_eq!(l.outcome, LoadOutcome::Migrated { from: 3 }, "{old:?}");
+            assert_eq!(l.config.recording.global_shortcuts, mode, "{old:?}");
+            assert_eq!(
+                l.config.recording.global_shortcuts_onboarding, onboarding,
+                "{old:?}"
+            );
+            let text = std::fs::read_to_string(p.config_file()).unwrap();
+            assert!(
+                text.contains(&format!("global_shortcuts = \"{mode}\"")),
+                "{text}"
+            );
+        }
+        // Berkas baru: auto, ajakan belum dijawab.
+        assert_eq!(Config::default().recording.global_shortcuts, "auto");
+        assert_eq!(
+            Config::default().recording.global_shortcuts_onboarding,
+            "pending"
+        );
+    }
+
+    #[test]
+    fn global_shortcut_values_are_validated() {
+        let mut c = Config::default();
+        for v in ["auto", "on", "off"] {
+            c.recording.global_shortcuts = v.into();
+            assert!(c.problems().is_empty(), "{v}");
+        }
+        c.recording.global_shortcuts = "true".into();
+        c.recording.global_shortcuts_onboarding = "nanti".into();
+        assert_eq!(c.problems().len(), 2, "{:?}", c.problems());
     }
 
     #[test]

@@ -18,6 +18,7 @@ use crate::model::{PrimaryAction, ToolbarModel, format_size};
 use crate::session::{LOW_SPACE, LibraryItem, LibraryState};
 use crate::toolbar::modes;
 use crate::window::Ctx;
+use recco_core::shortcuts::{Onboarding, show_onboarding};
 use recco_i18n::{t, tf, tn};
 
 /// Ukuran tampil gambar mini (16:9). Berkasnya dua kali lebih besar agar tajam pada skala 2×.
@@ -25,7 +26,55 @@ const THUMB_W: i32 = 96;
 const THUMB_H: i32 = 54;
 
 pub(super) fn build(ctx: &Rc<Ctx>) -> Vec<gtk::Widget> {
-    vec![recovery(ctx), tabs(ctx).upcast()]
+    vec![recovery(ctx), onboarding(ctx), tabs(ctx).upcast()]
+}
+
+/// Ajakan sebelum dialog persetujuan pintasan sistem pertama (ADR-0005). Dialog sistem baru muncul setelah
+/// Lanjutkan; Nanti menyembunyikan ajakan ini untuk seterusnya, dan izin tetap dapat diberikan di halaman Pintasan.
+fn onboarding(ctx: &Rc<Ctx>) -> gtk::Widget {
+    let label = gtk::Label::builder()
+        .label(t!("keys.onboarding.title"))
+        .wrap(true)
+        .xalign(0.0)
+        .hexpand(true)
+        .build();
+    let later = gtk::Button::builder()
+        .label(t!("keys.onboarding.later"))
+        .valign(gtk::Align::Center)
+        .css_classes(["flat"])
+        .build();
+    let go = gtk::Button::builder()
+        .label(t!("keys.onboarding.continue"))
+        .valign(gtk::Align::Center)
+        .css_classes(["suggested-action"])
+        .build();
+    let card = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(12)
+        .css_classes(["card", "recco-onboarding"])
+        .build();
+    card.append(&label);
+    card.append(&later);
+    card.append(&go);
+    for (b, answer) in [(&go, Onboarding::Accepted), (&later, Onboarding::Later)] {
+        let c = Rc::downgrade(ctx);
+        b.connect_clicked(move |_| {
+            if let Some(c) = c.upgrade() {
+                c.update_settings(|s| s.global_onboarding = answer);
+            }
+        });
+    }
+    {
+        let card = card.clone();
+        ctx.on_settings(move |s| {
+            card.set_visible(show_onboarding(
+                s.shortcuts_enabled,
+                s.global_mode,
+                s.global_onboarding,
+            ));
+        });
+    }
+    card.upcast()
 }
 
 /// Banner rekaman yang belum selesai (berkas kerja yang tertinggal setelah crash/mati listrik).

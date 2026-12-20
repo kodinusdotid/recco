@@ -687,9 +687,10 @@ pub trait MediaPlatform: Send + Sync {
     fn global_shortcuts(
         &self,
         shortcuts: Vec<GlobalShortcut>,
+        parent: Option<String>,
         events: Sender<GlobalShortcutEvent>,
     ) -> Result<Box<dyn GlobalShortcutSession>, String> {
-        let _ = (shortcuts, events);
+        let _ = (shortcuts, parent, events);
         Err("Pintasan di luar jendela tidak didukung di sistem ini.".into())
     }
     /// Kembalikan memori yang sudah dibebaskan ke sistem (mis. buffer encoder setelah rekaman selesai). Dipanggil
@@ -715,12 +716,36 @@ pub enum GlobalShortcutEvent {
     Bound(Vec<(String, String)>),
     /// Pintasan ditekan.
     Activated(String),
-    /// Gagal atau ditolak; pesan untuk pengguna.
+    /// Gagal atau ditolak; pesan untuk pengguna. Sesi selesai; buat sesi baru untuk mencoba lagi.
     Failed(String),
+    /// Sesi berakhir sendiri (mis. layanan sistem dimulai ulang); pesan untuk pengguna. Buat sesi baru untuk
+    /// mencoba lagi.
+    Ended(String),
+    /// Layanan sistem terhubung; `version` = versi antarmukanya (untuk diagnostik dan dialog pengaturan sistem).
+    Ready {
+        /// Versi antarmuka (portal GlobalShortcuts: 2 = ada `ConfigureShortcuts`).
+        version: u32,
+    },
 }
 
-/// Sesi pintasan global; berakhir saat di-drop.
-pub trait GlobalShortcutSession {}
+/// Sesi pintasan global seumur aplikasi; berakhir saat di-drop (pintasan dilepas).
+pub trait GlobalShortcutSession {
+    /// Ganti tombol yang diusulkan pada sesi yang sama (tanpa sesi baru). Hasilnya tiba sebagai `Bound` atau
+    /// `Failed`. Bawaan: tidak melakukan apa-apa.
+    fn rebind(&self, shortcuts: Vec<GlobalShortcut>) {
+        let _ = shortcuts;
+    }
+
+    /// Buka dialog pengaturan pintasan milik sistem, terikat ke jendela `parent` (identitas berformat portal).
+    /// `Err` = tidak tersedia; pesan untuk pengguna. Perubahan tombol tiba sebagai `Bound`.
+    ///
+    /// # Errors
+    /// Dialog sistem tidak tersedia.
+    fn configure(&self, parent: Option<String>) -> Result<(), String> {
+        let _ = parent;
+        Err("Sistem ini tidak menyediakan dialog pengaturan pintasan.".into())
+    }
+}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

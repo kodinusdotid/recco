@@ -109,9 +109,10 @@ impl MediaPlatform for LinuxMedia {
     fn global_shortcuts(
         &self,
         shortcuts: Vec<recco_platform::media::GlobalShortcut>,
+        parent: Option<String>,
         events: recco_platform::Sender<recco_platform::media::GlobalShortcutEvent>,
     ) -> Result<Box<dyn recco_platform::media::GlobalShortcutSession>, String> {
-        global_shortcuts::start(shortcuts, events)
+        global_shortcuts::start(shortcuts, parent, events)
     }
 
     fn release_memory(&self) {

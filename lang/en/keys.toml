@@ -1,28 +1,57 @@
 change = "Change…"
-change_tooltip = "Choose a key to {action}"
+change_tooltip = "Choose a key for {action}"
 enabled = "Use keyboard shortcuts"
 
 [group]
-title = "Keyboard shortcuts"
-description = "Keys for recording without clicking the top bar. Keys used while typing can't be chosen."
+title = "Keyboard Shortcuts"
+description = "Keys to record without clicking the top bar. Keys used for typing can't be chosen."
 
 [row]
-conflict = "Not active: {problem}"
+conflict = "Inactive: {problem}"
 none = "No shortcut."
-held = "Outside the window, uses {accel}, as chosen in the system dialog."
+system = "From the system. Also works while another app is active."
+window = "Only while the Recco window is active."
 
 [global]
-title = "Also when Recco isn't focused"
-off = "GNOME will ask for your permission. When off, shortcuts only work while the Recco window is focused."
-requesting = "Waiting for permission in the system dialog…"
-active = "On. The keys can be changed in GNOME Settings, under Keyboard."
+title = "While other apps are active"
+auto = "Automatic"
+on = "On"
+off = "Off"
+status_off = "Shortcuts only work while the Recco window is active."
+status_pending = "Recco needs system permission for shortcuts to work while another app is active."
+status_requesting = "Waiting for approval in the system dialog…"
+status_active = "Active. Shortcuts work even while another app is in use."
+status_unsupported = "This system doesn't support shortcuts outside the window yet. Use the commands below instead."
+allow = "Allow…"
+retry = "Try Again"
+
+[onboarding]
+title = "Recco will ask for permission so shortcuts work while other windows are active. The system shows an approval dialog once."
+continue = "Continue"
+later = "Later"
+
+[configure]
+heading = "Change the Key in System Settings"
+gnome = "The system holds this shortcut. Change its key in Settings, Keyboard, then View and Customize Shortcuts."
+kde = "The system holds this shortcut. Change its key in System Settings, Shortcuts."
+generic = "The system holds this shortcut. Change its key in your desktop's keyboard settings."
+close = "Close"
+
+[command]
+title = "Commands for Custom Shortcuts"
+description = "If system shortcuts aren't available, bind these commands to keys in your desktop's keyboard settings. A running Recco carries them out; if Recco isn't open, it opens first."
+toggle = "Start or stop recording"
+pause = "Pause or resume"
+screenshot = "Screenshot"
+copy = "Copy command"
+copied = "Command copied."
 
 [reset]
-title = "Restore default shortcuts"
+title = "Restore Default Shortcuts"
 done = "Shortcuts restored to defaults."
 
 [fixed]
-title = "Other shortcuts"
+title = "Other Shortcuts"
 navigate = "Switch page"
 navigate_accel = "Alt+1 to Alt+7"
 diagnostics = "System information"

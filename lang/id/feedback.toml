@@ -1,0 +1,7 @@
+# Notifikasi sistem saat rekaman dikendalikan dengan pintasan dan jendela Recco di belakang.
+
+countdown = "Rekaman dimulai dalam {seconds} detik."
+recording = "Merekam. Tekan pintasan yang sama untuk berhenti."
+paused = "Rekaman dijeda."
+resumed = "Rekaman dilanjutkan."
+stopped = "Rekaman dihentikan. Menyimpan berkas…"
