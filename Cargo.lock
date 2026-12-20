@@ -1438,6 +1438,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "recco-macos"
+version = "0.3.4"
+dependencies = [
+ "recco-core",
+ "recco-desktop",
+ "recco-i18n",
+ "recco-platform-macos",
+]
+
+[[package]]
 name = "recco-platform"
 version = "0.3.4"
 dependencies = [
@@ -1462,6 +1472,18 @@ dependencies = [
  "recco-gst",
  "recco-platform",
  "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "recco-platform-macos"
+version = "0.3.4"
+dependencies = [
+ "gstreamer",
+ "recco-core",
+ "recco-gst",
+ "recco-i18n",
+ "recco-platform",
  "tracing",
 ]
 
