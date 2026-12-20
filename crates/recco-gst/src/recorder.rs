@@ -761,6 +761,12 @@ fn audio_source(
 /// # Errors
 /// Alasan teknis bila pipeline tidak dapat dimulai atau tidak ada frame.
 pub fn grab_frame(src: gst::Element) -> Result<VideoFrame, String> {
+    let sample = grab_sample(src)?;
+    frame_from_sample(&sample).ok_or_else(|| "frame monitor tidak dapat dibaca".to_owned())
+}
+
+/// Satu frame BGRx dari `src` sebagai sampel GStreamer. Memblokir sampai frame tiba atau 10 s.
+fn grab_sample(src: gst::Element) -> Result<gst::Sample, String> {
     let p = gst::Pipeline::new();
     let conv = el("videoconvert", None)?;
     let caps = el("capsfilter", None)?;
@@ -785,8 +791,23 @@ pub fn grab_frame(src: gst::Element) -> Result<VideoFrame, String> {
         .map_err(|e| format!("frame monitor tidak dapat diambil: {e}"))?;
     let sample = appsink.try_pull_sample(gst::ClockTime::from_seconds(10));
     let _ = p.set_state(gst::State::Null);
-    let sample = sample.ok_or("tidak ada frame dari monitor dalam 10 detik")?;
-    frame_from_sample(&sample).ok_or_else(|| "frame monitor tidak dapat dibaca".to_owned())
+    sample.ok_or_else(|| "tidak ada frame dari monitor dalam 10 detik".to_owned())
+}
+
+/// Screenshot satu frame dari `src` (OS tanpa portal screenshot: Windows, macOS), disimpan lewat `image_export`.
+///
+/// # Errors
+/// Pesan untuk pengguna bila frame tidak dapat diambil atau disimpan.
+pub fn screenshot(
+    src: gst::Element,
+    dest: &Path,
+    export: recco_core::image::ImageExport,
+) -> Result<(u32, u32), String> {
+    let sample = grab_sample(src).map_err(|e| {
+        tracing::warn!(detail = %e, "screenshot: frame tidak didapat");
+        "Screenshot tidak dapat diambil. Coba lagi.".to_owned()
+    })?;
+    save_snapshot(&sample, dest, export)
 }
 
 /// `appsrc` bernama `vsrc` untuk sumber yang mendorong frame sendiri (caps diisi setelah format disepakati).
