@@ -102,8 +102,10 @@ pub(crate) fn global_state(ctx: &Ctx) -> GlobalState {
 /// Mulai, ikat ulang, atau hentikan sesi sistem bila bagian pengaturan yang relevan berubah.
 pub(crate) fn sync_global(ctx: &Rc<Ctx>, s: &Settings) {
     let request = global_request(s);
-    // Dialog persetujuan sistem butuh identitas jendela; ekspor dulu, lalu sinkronkan ulang.
-    let parent = match (&request, ctx.window_handle.borrow().clone()) {
+    // Dialog persetujuan sistem butuh identitas jendela; ekspor dulu, lalu sinkronkan ulang. Nilainya disalin
+    // dulu: pinjaman di kepala `match` hidup sampai akhir `match`, sedangkan `export_handle` menulis ke sel yang sama.
+    let handle = ctx.window_handle.borrow().clone();
+    let parent = match (&request, handle) {
         (Some(_), Handle::Unknown) => {
             export_handle(ctx);
             return;
@@ -125,7 +127,8 @@ pub(crate) fn sync_global(ctx: &Rc<Ctx>, s: &Settings) {
 
 /// Coba lagi (tombol di halaman Pintasan, atau percobaan ulang otomatis).
 pub(crate) fn retry_global(ctx: &Rc<Ctx>) {
-    let parent = match ctx.window_handle.borrow().clone() {
+    let handle = ctx.window_handle.borrow().clone();
+    let parent = match handle {
         Handle::Ready(h) => h,
         _ => None,
     };

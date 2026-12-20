@@ -5,6 +5,10 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Diperbaiki
+- Recco tidak lagi tertutup paksa saat dibuka, atau saat pengaturan pintasan disimpan, ketika pintasan di luar
+  jendela perlu meminta izin sistem. Di 0.4.0, setelah izin itu pernah disetujui, Recco tertutup setiap kali dibuka.
+
 ## [0.4.0] - 2026-12-20
 
 ### Ditambahkan
