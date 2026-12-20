@@ -199,3 +199,11 @@ fn placeholders_are_filled_by_name() {
     assert_eq!(fill("{a} dan {b}", &[("b", &n), ("a", &"x")]), "x dan 3");
     assert_eq!(fill("{prefix}_{YYYY}", &[("a", &1)]), "{prefix}_{YYYY}");
 }
+
+#[test]
+fn language_can_change_while_running() {
+    assert_eq!(set("en"), "en");
+    assert_eq!(t("core.state.idle"), "Ready");
+    assert_eq!(set("id"), "id");
+    assert_eq!(t("core.state.idle"), "Siap");
+}

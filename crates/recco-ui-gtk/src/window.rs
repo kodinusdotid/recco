@@ -27,13 +27,16 @@ use crate::shortcuts::{self, GlobalState};
 use crate::toolbar::RecordingToolbar;
 
 thread_local! {
+    /// Generasi UI yang sedang dibangun: pengamat yang didaftarkan selama [`build_ui`] diberi nomor ini dan dibuang
+    /// saat UI dibangun ulang (mis. bahasa diganti). 0 = permanen (sesi rekaman, aksi jendela).
+    static UI_SCOPE: Cell<u32> = const { Cell::new(0) };
     /// Inventaris terakhir, untuk laporan diagnostik tingkat aplikasi.
     static LAST_INVENTORY: RefCell<Option<Rc<MediaInventory>>> = const { RefCell::new(None) };
 }
 
-type Handler<T> = Box<dyn Fn(&T)>;
+type Handler<T> = (u32, Box<dyn Fn(&T)>);
 
-/// Daftar pengamat sederhana (hanya main loop GTK).
+/// Daftar pengamat sederhana (hanya main loop GTK). Tiap pengamat mencatat generasi UI tempat ia didaftarkan.
 pub(crate) struct Signal<T>(RefCell<Vec<Handler<T>>>);
 
 impl<T> Default for Signal<T> {
@@ -44,12 +47,16 @@ impl<T> Default for Signal<T> {
 
 impl<T> Signal<T> {
     pub(crate) fn connect(&self, f: impl Fn(&T) + 'static) {
-        self.0.borrow_mut().push(Box::new(f));
+        let scope = UI_SCOPE.with(Cell::get);
+        self.0.borrow_mut().push((scope, Box::new(f)));
     }
     pub(crate) fn emit(&self, v: &T) {
-        for f in self.0.borrow().iter() {
+        for (_, f) in self.0.borrow().iter() {
             f(v);
         }
+    }
+    fn drop_scope(&self, scope: u32) {
+        self.0.borrow_mut().retain(|(s, _)| *s != scope);
     }
 }
 
@@ -141,6 +148,18 @@ impl Ctx {
     pub(crate) fn on_library(&self, f: impl Fn(&LibraryState) + 'static) {
         f(&self.library.borrow());
         self.library_changed.connect(f);
+    }
+
+    /// Lepas pengamat milik generasi UI yang sudah diganti, beserta widget yang dipegangnya.
+    fn drop_ui_scope(&self, scope: u32) {
+        self.settings_changed.drop_scope(scope);
+        self.state_changed.drop_scope(scope);
+        self.elapsed.drop_scope(scope);
+        self.countdown.drop_scope(scope);
+        self.levels.drop_scope(scope);
+        self.preview.drop_scope(scope);
+        self.library_changed.drop_scope(scope);
+        self.global_changed.drop_scope(scope);
     }
 
     fn model(&self) -> ToolbarModel {
@@ -393,16 +412,217 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     // Kapabilitas awal termasuk hasil pemeriksaan keyboard, sebelum tampilan pertama dibangun.
     ctx.refresh();
 
+    let shell = Rc::new(Shell::new(&window, &toasts));
+    install_actions(&ctx, &shell);
+    session::install(&ctx);
+    crate::follow_size::install(&ctx);
+    build_ui(&ctx, &shell, Section::Home);
+
+    // Bahasa diganti dari Umum: seluruh isi jendela dibangun ulang dengan teks baru, sesi rekaman tetap berjalan.
+    // Ditunda ke idle karena pengamat ini dipanggil di tengah `Signal::emit`.
+    {
+        let c = Rc::downgrade(&ctx);
+        let shell = Rc::clone(&shell);
+        let lang = Cell::new(recco_i18n::current());
+        ctx.on_settings(move |s| {
+            let code = recco_i18n::set(&s.language);
+            if code == lang.replace(code) {
+                return;
+            }
+            tracing::info!(lang = code, "bahasa antarmuka diganti");
+            let c = c.clone();
+            let shell = Rc::clone(&shell);
+            glib::idle_add_local_once(move || {
+                if let Some(c) = c.upgrade() {
+                    rebuild_ui(&c, &shell);
+                }
+            });
+        });
+    }
+
+    window.present();
+
+    let m = ctx.model();
+    tracing::info!(
+        app_id = APP_ID,
+        state = m.ui_state.label(),
+        record_enabled = m.primary_enabled,
+        "jendela utama ditampilkan"
+    );
+    if let Some(msg) = &init.startup_notice {
+        toasts.add_toast(adw::Toast::builder().title(msg.as_str()).timeout(8).build());
+    }
+    ctx.probe_media();
+    crate::displays::watch(&ctx);
+    session::scan_library(&ctx);
+}
+
+fn apply_hints(t: &RecordingToolbar, keys: &[(ShortcutAction, Option<String>)]) {
+    let get = |a: ShortcutAction| {
+        keys.iter()
+            .find(|(x, _)| *x == a)
+            .and_then(|(_, k)| k.clone())
+    };
+    t.set_shortcut_hints(
+        get(ShortcutAction::ToggleRecord),
+        get(ShortcutAction::Pause),
+        get(ShortcutAction::Screenshot),
+    );
+}
+
+/// Aksi jendela: `win.navigate(s)`, `win.toggle-record`, `win.pause`. Status aktifnya mengikuti model toolbar.
+fn install_actions(ctx: &Rc<Ctx>, shell: &Rc<Shell>) {
+    let navigate = gio::SimpleAction::new("navigate", Some(glib::VariantTy::STRING));
+    {
+        let shell = Rc::clone(shell);
+        navigate.connect_activate(move |_, param| {
+            let nav = shell.nav.borrow();
+            let Some(nav) = nav.as_ref() else { return };
+            let Some(section) = param.and_then(|p| p.str()).and_then(Section::from_id) else {
+                return;
+            };
+            let idx = Section::ALL.iter().position(|s| *s == section);
+            if let Some(row) = idx
+                .and_then(|i| i32::try_from(i).ok())
+                .and_then(|i| nav.row_at_index(i))
+            {
+                nav.select_row(Some(&row));
+            }
+        });
+    }
+
+    ctx.window.add_action(&navigate);
+}
+
+/// Bagian jendela yang bertahan saat isinya dibangun ulang.
+struct Shell {
+    toasts: adw::ToastOverlay,
+    /// Proxy breakpoint: `visible` = false di bawah 700 sp (navigasi hanya ikon).
+    wide: gtk::Label,
+    /// Proxy breakpoint: `visible` = false di bawah 560 sp (navigasi menjadi panel overlay).
+    roomy: gtk::Label,
+    /// Navigasi yang sedang tampil (untuk aksi `win.navigate`).
+    nav: RefCell<Option<gtk::ListBox>>,
+    /// Generasi UI yang sedang tampil.
+    scope: Cell<u32>,
+}
+
+impl Shell {
+    /// Breakpoint dipasang sekali ke jendela (libadwaita tidak dapat melepasnya), dengan setter ke dua proxy
+    /// permanen; widget tiap generasi UI mengikat propertinya ke proxy itu (lihat [`bind_layout`]).
+    fn new(window: &adw::ApplicationWindow, toasts: &adw::ToastOverlay) -> Self {
+        let wide = gtk::Label::new(None);
+        let roomy = gtk::Label::new(None);
+        let f = false.to_value();
+        let icons = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            700.0,
+            adw::LengthUnit::Sp,
+        ));
+        icons.add_setter(&wide, "visible", Some(&f));
+        let compact = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            560.0,
+            adw::LengthUnit::Sp,
+        ));
+        compact.add_setter(&roomy, "visible", Some(&f));
+        // Yang terakhir ditambahkan menang bila beberapa kondisi terpenuhi.
+        window.add_breakpoint(icons);
+        window.add_breakpoint(compact);
+        window.set_content(Some(toasts));
+        Self {
+            toasts: toasts.clone(),
+            wide,
+            roomy,
+            nav: RefCell::default(),
+            scope: Cell::new(0),
+        }
+    }
+}
+
+/// Bangun ulang isi jendela (setelah bahasa diganti) di bagian navigasi yang sama, lalu lepas generasi lama.
+fn rebuild_ui(ctx: &Rc<Ctx>, shell: &Shell) {
+    let section = shell
+        .nav
+        .borrow()
+        .as_ref()
+        .and_then(gtk::ListBox::selected_row)
+        .and_then(|r| usize::try_from(r.index()).ok())
+        .and_then(|i| Section::ALL.get(i).copied())
+        .unwrap_or(Section::Home);
+    let window: &gtk::Widget = ctx.window.upcast_ref();
+    let focus = gtk::prelude::GtkWindowExt::focus(&ctx.window).map(|f| widget_path(window, &f));
+    let old = shell.scope.get();
+    build_ui(ctx, shell, section);
+    ctx.drop_ui_scope(old);
+    // Fokus kembali ke widget yang setara (mis. baris Bahasa), bukan jatuh ke baris navigasi pertama.
+    let target = focus.and_then(|p| follow_path(window, &p));
+    let nav = shell.nav.borrow();
+    let fallback = nav
+        .as_ref()
+        .and_then(gtk::ListBox::selected_row)
+        .map(|r| r.upcast::<gtk::Widget>());
+    if let Some(w) = target.or(fallback) {
+        w.grab_focus();
+    }
+}
+
+/// Posisi widget di pohon jendela: (indeks di antara saudaranya, nama tipe) dari atas ke bawah. Struktur UI sama di
+/// setiap bahasa, jadi jalur ini menunjuk widget yang setara setelah dibangun ulang.
+fn widget_path(root: &gtk::Widget, w: &gtk::Widget) -> Vec<(usize, glib::Type)> {
+    let mut path = Vec::new();
+    let mut cur = w.clone();
+    while &cur != root {
+        let Some(parent) = cur.parent() else {
+            return Vec::new();
+        };
+        let mut idx = 0;
+        let mut sib = cur.prev_sibling();
+        while let Some(s) = sib {
+            idx += 1;
+            sib = s.prev_sibling();
+        }
+        path.push((idx, cur.type_()));
+        cur = parent;
+    }
+    path.reverse();
+    path
+}
+
+fn follow_path(root: &gtk::Widget, path: &[(usize, glib::Type)]) -> Option<gtk::Widget> {
+    if path.is_empty() {
+        return None;
+    }
+    let mut cur = root.clone();
+    for (idx, ty) in path {
+        let mut child = cur.first_child();
+        for _ in 0..*idx {
+            child = child?.next_sibling();
+        }
+        let c = child?;
+        if c.type_() != *ty {
+            return None;
+        }
+        cur = c;
+    }
+    cur.is_mapped().then_some(cur)
+}
+
+/// Bilah rekam, navigasi, halaman, dan header bar dalam bahasa aktif, sebagai generasi UI baru.
+fn build_ui(ctx: &Rc<Ctx>, shell: &Shell, section: Section) {
+    let scope = shell.scope.get() + 1;
+    UI_SCOPE.with(|s| s.set(scope));
+    let toasts = &shell.toasts;
     // Toolbar rekam.
     let toolbar = Rc::new(RecordingToolbar::new());
     {
         let t = Rc::clone(&toolbar);
-        let c = Rc::clone(&ctx);
+        let c = Rc::clone(ctx);
         ctx.on_state(move |m| t.apply(m, &c.caps(), c.mode.get()));
     }
     {
         let t = Rc::clone(&toolbar);
-        let c = Rc::clone(&ctx);
+        let c = Rc::clone(ctx);
         ctx.on_settings(move |s| t.apply_audio(s, &c.caps()));
     }
     {
@@ -411,7 +631,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     }
     {
         let t = Rc::clone(&toolbar);
-        let c = Rc::downgrade(&ctx);
+        let c = Rc::downgrade(ctx);
         let apply = move || {
             let Some(c) = c.upgrade() else { return };
             t.apply_keystrokes(&crate::model::keystroke_indicator(
@@ -441,24 +661,26 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     }
 
     // Halaman dan navigasi.
+    // Tanpa transisi sampai tampil: saat dibangun ulang, halaman tujuan langsung terlihat tanpa crossfade dari
+    // halaman pertama (Beranda). Crossfade baru berlaku untuk navigasi pengguna.
     let stack = gtk::Stack::builder()
-        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_type(gtk::StackTransitionType::None)
         .transition_duration(120)
         .hexpand(true)
         .vexpand(true)
         .build();
     for s in Section::ALL {
-        stack.add_named(&pages::build(s, &ctx), Some(s.id()));
+        stack.add_named(&pages::build(s, ctx), Some(s.id()));
     }
-    let (sidebar, nav, nav_labels) = build_sidebar(&ctx);
+    stack.set_visible_child_name(section.id());
+    stack.connect_map(|s| s.set_transition_type(gtk::StackTransitionType::Crossfade));
+    let (sidebar, nav, nav_labels) = build_sidebar(ctx);
     let split = adw::OverlaySplitView::builder()
         .sidebar(&sidebar)
         .content(&stack)
-        .min_sidebar_width(184.0)
-        .max_sidebar_width(220.0)
         .build();
 
-    let title = adw::WindowTitle::new("Recco", Section::Home.title());
+    let title = adw::WindowTitle::new("Recco", section.title());
     {
         let stack = stack.clone();
         let split = split.clone();
@@ -479,13 +701,9 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         });
     }
 
-    install_actions(&ctx, &nav);
-    session::install(&ctx);
-    crate::follow_size::install(&ctx);
-
     // Tema dan pintasan mengikuti pengaturan; pintasan juga mengikuti status portal.
     {
-        let c = Rc::downgrade(&ctx);
+        let c = Rc::downgrade(ctx);
         let t = Rc::clone(&toolbar);
         let theme = RefCell::new(String::new());
         ctx.on_settings(move |s| {
@@ -499,7 +717,7 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         });
     }
     {
-        let c = Rc::downgrade(&ctx);
+        let c = Rc::downgrade(ctx);
         let t = Rc::clone(&toolbar);
         ctx.global_changed.connect(move |_| {
             if let Some(c) = c.upgrade() {
@@ -543,64 +761,16 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
     view.add_top_bar(&header);
     view.add_top_bar(toolbar.widget());
     view.set_content(Some(&split));
+
     toasts.set_child(Some(&view));
-    window.set_content(Some(&toasts));
-
-    add_breakpoints(&window, &split, &toolbar, &nav_labels);
-
-    if let Some(first) = nav.row_at_index(0) {
-        nav.select_row(Some(&first));
+    bind_layout(shell, &split, &toolbar, &nav_labels);
+    let idx = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);
+    if let Some(row) = i32::try_from(idx).ok().and_then(|i| nav.row_at_index(i)) {
+        nav.select_row(Some(&row));
     }
-    window.present();
-
-    let m = ctx.model();
-    tracing::info!(
-        app_id = APP_ID,
-        state = m.ui_state.label(),
-        record_enabled = m.primary_enabled,
-        "jendela utama ditampilkan"
-    );
-    if let Some(msg) = &init.startup_notice {
-        toasts.add_toast(adw::Toast::builder().title(msg.as_str()).timeout(8).build());
-    }
-    ctx.probe_media();
-    crate::displays::watch(&ctx);
-    session::scan_library(&ctx);
-}
-
-fn apply_hints(t: &RecordingToolbar, keys: &[(ShortcutAction, Option<String>)]) {
-    let get = |a: ShortcutAction| {
-        keys.iter()
-            .find(|(x, _)| *x == a)
-            .and_then(|(_, k)| k.clone())
-    };
-    t.set_shortcut_hints(
-        get(ShortcutAction::ToggleRecord),
-        get(ShortcutAction::Pause),
-        get(ShortcutAction::Screenshot),
-    );
-}
-
-/// Aksi jendela: `win.navigate(s)`, `win.toggle-record`, `win.pause`. Status aktifnya mengikuti model toolbar.
-fn install_actions(ctx: &Rc<Ctx>, nav: &gtk::ListBox) {
-    let navigate = gio::SimpleAction::new("navigate", Some(glib::VariantTy::STRING));
-    {
-        let nav = nav.clone();
-        navigate.connect_activate(move |_, param| {
-            let Some(section) = param.and_then(|p| p.str()).and_then(Section::from_id) else {
-                return;
-            };
-            let idx = Section::ALL.iter().position(|s| *s == section);
-            if let Some(row) = idx
-                .and_then(|i| i32::try_from(i).ok())
-                .and_then(|i| nav.row_at_index(i))
-            {
-                nav.select_row(Some(&row));
-            }
-        });
-    }
-
-    ctx.window.add_action(&navigate);
+    shell.nav.replace(Some(nav));
+    shell.scope.set(scope);
+    UI_SCOPE.with(|s| s.set(0));
 }
 
 /// Navigasi samping. Mengembalikan juga label yang disembunyikan saat jendela sempit (navigasi hanya ikon).
@@ -670,43 +840,53 @@ fn build_sidebar(ctx: &Rc<Ctx>) -> (gtk::Box, gtk::ListBox, Vec<gtk::Widget>) {
 
 /// Tata letak adaptif. Di bawah 700 sp navigasi hanya ikon (label dan kaki disembunyikan, panel menyempit) sehingga
 /// konten tetap lebar, dan tombol mode di bilah rekam hanya ikon. Di bawah 560 sp (hanya bila layar sangat kecil
-/// memaksa jendela lebih kecil dari lebar minimum, lihat `fitted_size`) navigasi menjadi panel overlay.
-fn add_breakpoints(
-    window: &adw::ApplicationWindow,
+/// memaksa jendela lebih kecil dari lebar minimum, lihat `fitted_size`) navigasi menjadi panel overlay. Nilainya
+/// diikat ke proxy breakpoint di [`Shell`], jadi berlaku juga untuk widget yang dibangun ulang.
+fn bind_layout(
+    shell: &Shell,
     split: &adw::OverlaySplitView,
     toolbar: &RecordingToolbar,
     nav_labels: &[gtk::Widget],
 ) {
-    let f = false.to_value();
-    let t = true.to_value();
-    let icons = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        700.0,
-        adw::LengthUnit::Sp,
-    ));
-    let compact = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        560.0,
-        adw::LengthUnit::Sp,
-    ));
+    let wide = &shell.wide;
     for l in nav_labels {
-        icons.add_setter(l, "visible", Some(&f));
+        wide.bind_property("visible", l, "visible")
+            .sync_create()
+            .build();
     }
-    icons.add_setter(split, "min-sidebar-width", Some(&64.0f64.to_value()));
-    icons.add_setter(split, "max-sidebar-width", Some(&64.0f64.to_value()));
+    wide.bind_property("visible", split, "min-sidebar-width")
+        .transform_to(|_, w: bool| Some(if w { 184.0f64 } else { 64.0 }))
+        .sync_create()
+        .build();
+    wide.bind_property("visible", split, "max-sidebar-width")
+        .transform_to(|_, w: bool| Some(if w { 220.0f64 } else { 64.0 }))
+        .sync_create()
+        .build();
     // Bilah rekam: nama mode disembunyikan (ikon mode dan tooltip tetap menyebutnya).
-    icons.add_setter(toolbar.mode_name(), "visible", Some(&f));
-    icons.add_setter(
-        toolbar.mode_button(),
-        "width-request",
-        Some(&(-1).to_value()),
-    );
-    compact.add_setter(split, "collapsed", Some(&t));
-    compact.add_setter(split, "show-sidebar", Some(&f));
-    compact.add_setter(toolbar.row(), "spacing", Some(&4.to_value()));
-    // Yang terakhir ditambahkan menang bila beberapa kondisi terpenuhi.
-    window.add_breakpoint(icons);
-    window.add_breakpoint(compact);
+    wide.bind_property("visible", toolbar.mode_name(), "visible")
+        .sync_create()
+        .build();
+    let width = toolbar.mode_button().width_request();
+    wide.bind_property("visible", toolbar.mode_button(), "width-request")
+        .transform_to(move |_, w: bool| Some(if w { width } else { -1 }))
+        .sync_create()
+        .build();
+    let roomy = &shell.roomy;
+    roomy
+        .bind_property("visible", split, "collapsed")
+        .invert_boolean()
+        .sync_create()
+        .build();
+    roomy
+        .bind_property("visible", split, "show-sidebar")
+        .sync_create()
+        .build();
+    let spacing = toolbar.row().spacing();
+    roomy
+        .bind_property("visible", toolbar.row(), "spacing")
+        .transform_to(move |_, r: bool| Some(if r { spacing } else { 4 }))
+        .sync_create()
+        .build();
 }
 
 /// Laporan diagnostik lengkap: data composition root + versi toolkit yang berjalan.
@@ -825,6 +1005,21 @@ pub(crate) fn diagnostics_report(init: &UiInit) -> DiagnosticsReport {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rebuilt_ui_drops_only_its_own_observers() {
+        let signal: Signal<u32> = Signal::default();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        for scope in [0, 1, 2] {
+            UI_SCOPE.with(|s| s.set(scope));
+            let seen = Rc::clone(&seen);
+            signal.connect(move |v| seen.borrow_mut().push((scope, *v)));
+        }
+        UI_SCOPE.with(|s| s.set(0));
+        signal.drop_scope(1);
+        signal.emit(&7);
+        assert_eq!(*seen.borrow(), [(0, 7), (2, 7)]);
+    }
 
     #[test]
     fn fixed_size_on_normal_screens_and_fits_small_ones() {

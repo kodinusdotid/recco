@@ -237,7 +237,7 @@ pub struct Settings {
     pub separate_tracks: bool,
     /// `system` | `dark` | `light`.
     pub theme: String,
-    /// `system` atau kode bahasa (`id` | `en`); berlaku setelah aplikasi dibuka ulang.
+    /// `system` atau kode bahasa (`id` | `en`); UI dibangun ulang saat berubah.
     pub language: String,
     /// Mode rekam terakhir: `screen` | `window` | `region` | `mouse`.
     pub mode: String,

@@ -10,7 +10,7 @@ light = "Terang"
 
 [language]
 title = "Bahasa"
-subtitle = "Berlaku setelah Recco dibuka ulang."
+subtitle = "Ikuti sistem memakai bahasa desktop bila tersedia."
 system = "Ikuti sistem"
 
 [help]

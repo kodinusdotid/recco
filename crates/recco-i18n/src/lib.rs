@@ -4,12 +4,13 @@
 //! `build.rs`), jadi aplikasi yang terpasang tidak membaca folder `lang/`. Tabel bersarang diratakan menjadi key
 //! bertitik dengan nama berkas sebagai awalan: `[theme] title = "Tema"` di `general.toml` menjadi `general.theme.title`.
 //!
-//! Bahasa dipilih sekali saat start ([`init`]); key yang tidak ada di bahasa itu jatuh ke [`DEFAULT_LANG`], lalu ke
-//! key itu sendiri, supaya teks yang hilang terlihat di UI alih-alih membuat aplikasi berhenti.
+//! Bahasa dipilih saat start ([`init`]) dan dapat diganti saat berjalan ([`set`]); UI yang sudah dibangun perlu
+//! membangun ulang teksnya sendiri. Key yang tidak ada di bahasa aktif jatuh ke [`DEFAULT_LANG`], lalu ke key itu
+//! sendiri, supaya teks yang hilang terlihat di UI alih-alih membuat aplikasi berhenti.
 
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 include!(concat!(env!("OUT_DIR"), "/sources.rs"));
 
@@ -48,18 +49,27 @@ fn flatten(prefix: &str, table: &toml::Table, out: &mut Dict) {
     }
 }
 
-static CURRENT: OnceLock<&'static str> = OnceLock::new();
+static CURRENT: RwLock<&'static str> = RwLock::new(DEFAULT_LANG);
 
-/// Pilih bahasa dari pengaturan (`system` atau kode bahasa seperti `en`). Hanya panggilan pertama yang berlaku;
-/// mengganti bahasa butuh aplikasi dibuka ulang. Mengembalikan kode bahasa yang dipakai.
+/// Pilih bahasa dari pengaturan (`system` atau kode bahasa seperti `en`). Mengembalikan kode bahasa yang dipakai.
 pub fn init(preference: &str) -> &'static str {
-    CURRENT.get_or_init(|| resolve(preference, |k| std::env::var(k).ok()))
+    set(preference)
+}
+
+/// Ganti bahasa aktif saat aplikasi berjalan. Teks yang diambil sesudahnya memakai bahasa baru; teks yang sudah
+/// tampil tidak berubah sampai dibangun ulang. Mengembalikan kode bahasa yang dipakai.
+pub fn set(preference: &str) -> &'static str {
+    let code = resolve(preference, |k| std::env::var(k).ok());
+    if let Ok(mut c) = CURRENT.write() {
+        *c = code;
+    }
+    code
 }
 
 /// Kode bahasa yang aktif. Sebelum [`init`] dipanggil (mis. di uji unit) selalu [`DEFAULT_LANG`].
 #[must_use]
 pub fn current() -> &'static str {
-    CURRENT.get().copied().unwrap_or(DEFAULT_LANG)
+    CURRENT.read().map_or(DEFAULT_LANG, |c| *c)
 }
 
 /// Bahasa yang tersedia: (kode, nama dalam bahasa itu sendiri), urut kode.

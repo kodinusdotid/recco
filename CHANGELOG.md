@@ -5,6 +5,10 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Diperbaiki
+- Mengganti bahasa di Umum kini langsung berlaku: navigasi, bilah rekam, dan semua halaman berganti bahasa saat itu
+  juga, tanpa membuka ulang Recco, dan tetap di halaman yang sedang dibuka.
+
 ## [0.3.1] - 2026-12-20
 
 ### Ditambahkan

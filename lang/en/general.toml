@@ -10,7 +10,7 @@ light = "Light"
 
 [language]
 title = "Language"
-subtitle = "Takes effect after Recco is reopened."
+subtitle = "Follow system uses the desktop language when available."
 system = "Follow system"
 
 [help]
