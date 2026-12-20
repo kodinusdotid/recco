@@ -1,0 +1,28 @@
+#!/bin/sh
+# postrm Recco. purge (apt remove --purge, apt purge, apt autoremove --purge): hapus pengaturan, log, dan gambar mini
+# Recco milik setiap pengguna. Rekaman dan screenshot di folder Video/Gambar tidak disentuh. Hanya lokasi XDG bawaan
+# yang dihapus; pengguna yang memindahkan XDG_CONFIG_HOME/XDG_STATE_HOME/XDG_CACHE_HOME perlu menghapusnya sendiri.
+set -e
+
+uid_min=1000
+uid_max=60000
+if [ -r /etc/login.defs ]; then
+  v=$(awk '$1 == "UID_MIN" {print $2}' /etc/login.defs); [ -n "$v" ] && uid_min=$v
+  v=$(awk '$1 == "UID_MAX" {print $2}' /etc/login.defs); [ -n "$v" ] && uid_max=$v
+fi
+
+case "$1" in
+  purge)
+    getent passwd | while IFS=: read -r user _ uid _ _ home _; do
+      case "$uid" in '' | *[!0-9]*) continue ;; esac
+      [ "$uid" -ge "$uid_min" ] && [ "$uid" -le "$uid_max" ] || continue
+      [ -d "$home" ] || continue
+      # Dihapus sebagai pengguna itu, bukan root: tautan simbolik di home pengguna tidak dapat mengarahkan
+      # penghapusan ke berkas di luar haknya.
+      runuser -u "$user" -- rm -rf -- \
+        "$home/.config/recco" "$home/.local/state/recco" "$home/.cache/recco" 2>/dev/null || true
+    done
+    ;;
+esac
+
+exit 0

@@ -129,6 +129,18 @@ Isi `dist/release/`: `recco` (binary rilis, di-strip), `recco_<versi>_amd64.deb`
 `Cargo.toml`. Paket memasang `/usr/bin/recco`, berkas `.desktop`, ikon hicolor, dan `/usr/share/doc/recco/copyright`;
 tidak ada skrip pemasangan dan tidak ada berkas di folder home.
 
+Menghapus paket (`data/linux/deb/prerm`, `postrm`):
+
+| Perintah | Hasil |
+|---|---|
+| `sudo apt remove recco` | Recco yang masih berjalan ditutup (SIGTERM, rekaman disimpan dulu; dipaksa setelah 20 detik), lalu binary, `.desktop`, dan ikon dihapus. Menu dan cache ikon diperbarui trigger `desktop-file-utils` dan `hicolor-icon-theme`. Pengaturan pengguna tetap ada. |
+| `sudo apt remove --purge recco`, `sudo apt purge recco` | Seperti di atas, ditambah `~/.config/recco`, `~/.local/state/recco`, dan `~/.cache/recco` milik setiap pengguna (UID_MIN..UID_MAX). |
+| `sudo apt autoremove [--purge]` | Ikut menghapus dependensi yang terpasang otomatis bersama Recco dan tidak dipakai paket lain. |
+
+Rekaman dan screenshot tidak pernah dihapus. Lokasi XDG yang dipindahkan pengguna (`XDG_CONFIG_HOME` dan
+seterusnya) tidak ikut dibersihkan, begitu juga entri `.desktop` build pengembangan dari `make install-desktop`
+(hapus dengan `make uninstall-desktop`).
+
 `Depends` pustaka bersama dihitung `dpkg-shlibdeps` dari binary rilis, jadi paket harus dibangun di distribusi
 tujuan (Ubuntu 26.10). Yang tidak terlihat oleh linker ditulis tangan di `scripts/package-deb.sh`:
 

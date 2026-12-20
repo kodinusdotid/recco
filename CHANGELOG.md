@@ -9,6 +9,9 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 - Antarmuka tersedia dalam Bahasa Indonesia dan English. Pilihan Bahasa ada di Umum, bawaannya mengikuti bahasa
   sistem, dan perubahan berlaku setelah Recco dibuka ulang. Bila bahasa sistem bukan salah satu dari keduanya,
   Recco memakai Bahasa Indonesia. Catatan perubahan di halaman Tentang tetap berbahasa Indonesia.
+- Menghapus paket Recco kini bersih. `apt remove` menutup Recco yang masih terbuka (rekaman yang sedang berjalan
+  disimpan dulu), dan `apt remove --purge` atau `apt purge` juga menghapus pengaturan, log, dan gambar mini milik
+  setiap pengguna. Rekaman dan screenshot tidak dihapus.
 
 ### Diubah
 - Keystroke kini menampilkan ketikan sebagai kata: huruf, angka, tanda baca, dan spasi yang diketik berturut-turut

@@ -1,0 +1,37 @@
+#!/bin/sh
+# prerm Recco. Saat paket dihapus (bukan saat diperbarui), Recco yang masih berjalan ditutup dulu, supaya tidak ada
+# jendela yang tersisa tanpa binary. SIGTERM ditangani Recco seperti Keluar: rekaman yang sedang berjalan disimpan
+# dulu. Proses yang belum berhenti setelah 20 detik dihentikan paksa; sisa rekamannya dapat dipulihkan bila Recco
+# dipasang lagi (kecuali setelah purge).
+set -e
+
+# PID proses yang binary-nya /usr/bin/recco (build pengembangan di tempat lain tidak ikut). Satu `find` untuk semua
+# proses: readlink per proses terlalu lambat untuk diulang tiap detik.
+recco_pids() {
+  find /proc/[0-9]*/exe -maxdepth 0 \( -lname /usr/bin/recco -o -lname '/usr/bin/recco (deleted)' \) 2>/dev/null |
+    cut -d/ -f3
+}
+
+case "$1" in
+  remove)
+    pids=$(recco_pids)
+    if [ -n "$pids" ]; then
+      echo "recco: closing running Recco windows" >&2
+      # shellcheck disable=SC2086 # satu PID per kata
+      kill -TERM $pids 2>/dev/null || true
+      i=0
+      while [ "$i" -lt 20 ] && [ -n "$(recco_pids)" ]; do
+        sleep 1
+        i=$((i + 1))
+      done
+      pids=$(recco_pids)
+      if [ -n "$pids" ]; then
+        echo "recco: Recco did not close in 20 s, stopping it" >&2
+        # shellcheck disable=SC2086
+        kill -KILL $pids 2>/dev/null || true
+      fi
+    fi
+    ;;
+esac
+
+exit 0

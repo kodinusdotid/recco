@@ -74,6 +74,11 @@ lib_depends=${shlibs#shlibs:Depends=}
 
 installed_kb=$(du -sk --apparent-size "$stage/usr" | cut -f1)
 mkdir -p "$stage/DEBIAN"
+# prerm menutup Recco yang masih berjalan saat paket dihapus; postrm purge menghapus pengaturan, log, dan cache tiap
+# pengguna. Menu dan cache ikon diperbarui oleh trigger desktop-file-utils dan hicolor-icon-theme, tanpa skrip.
+for script in prerm postrm; do
+  install -m755 "$root/data/linux/deb/$script" "$stage/DEBIAN/$script"
+done
 cat >"$stage/DEBIAN/control" <<EOF
 Package: recco
 Version: $deb_version
@@ -132,6 +137,13 @@ actual=$(dpkg-deb --contents "$out/$deb" | awk '$1 !~ /^d/ {print $NF}' | sort)
 [ "$actual" = "$expected" ] || fail "isi paket tidak terduga:
 $actual"
 dpkg-deb --contents "$out/$deb" | awk '{print $2}' | grep -qv '^root/root$' && fail "berkas paket bukan milik root"
+ctrl=$work/ctrl
+dpkg-deb --control "$out/$deb" "$ctrl"
+for script in prerm postrm; do
+  [ -x "$ctrl/$script" ] || fail "skrip $script tidak ada atau tidak dapat dijalankan"
+  sh -n "$ctrl/$script" || fail "skrip $script tidak sah"
+  if command -v shellcheck >/dev/null; then shellcheck -s sh "$ctrl/$script" || fail "shellcheck $script"; fi
+done
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$stage/usr/share/applications/id.kodinus.recco.desktop" || fail "berkas .desktop tidak sah"
 fi
