@@ -1,0 +1,24 @@
+[package]
+name = "recco-windows"
+description = "Recco untuk Windows (EKSPERIMENTAL, belum diuji di perangkat): composition root, binary `recco`. Di OS lain hanya mencetak galat."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "recco-windows"
+path = "src/main.rs"
+
+# Di Linux dan macOS binary ini tidak menarik GTK maupun GStreamer: build Linux tidak berubah.
+[target.'cfg(windows)'.dependencies]
+recco-core.workspace = true
+recco-i18n.workspace = true
+recco-desktop.workspace = true
+recco-platform-windows.workspace = true
+
+[lints]
+workspace = true

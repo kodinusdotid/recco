@@ -5,6 +5,8 @@ label = "Jenis paket"
 appimage = "AppImage"
 flatpak = "Flatpak"
 system = "Sistem atau dari sumber"
+windows = "Windows, zip portabel (eksperimental)"
+macos = "macOS, bundel .app (eksperimental)"
 
 [support]
 label = "Tingkat dukungan"
@@ -20,6 +22,17 @@ pipewire = "PipeWire"
 portal_backend_unknown = "konfigurasi portal tidak ditemukan"
 not_found = "tidak ditemukan"
 
+# Diagnostik Windows dan macOS (eksperimental).
+[windows]
+media_foundation = "Media Foundation"
+mf_present = "ada"
+mf_missing = "tidak ada (edisi N?): encoder H.264 dan AAC bawaan Windows tidak tersedia"
+
 [banner]
 experimental_title = "Eksperimental, belum diuji"
 experimental_body = "Recco untuk {os} dibangun dari kode yang belum pernah diuji di perangkat. Rekaman bisa gagal atau tidak lengkap, jadi jangan andalkan untuk rekaman penting."
+
+# Label pemilih layar Recco (Windows dan macOS, eksperimental).
+[picker]
+monitor = "Layar {n} ({width} × {height})"
+monitor_primary = "Layar {n} ({width} × {height}), utama"

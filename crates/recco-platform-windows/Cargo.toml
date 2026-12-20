@@ -1,0 +1,38 @@
+[package]
+name = "recco-platform-windows"
+description = "Recco (EKSPERIMENTAL, belum diuji di perangkat): backend media Windows di atas GStreamer (D3D11/WGC, WASAPI, Media Foundation). Kosong di OS lain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+recco-platform.workspace = true
+recco-core.workspace = true
+recco-i18n.workspace = true
+recco-gst.workspace = true
+gst.workspace = true
+gst-app.workspace = true
+gst-video.workspace = true
+async-io.workspace = true
+tracing.workspace = true
+
+# Win32 hanya dibutuhkan di Windows; di Linux dan macOS crate ini tidak menarik dependensi ini.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+    "Wdk_System_SystemServices",
+] }
+
+[lints]
+workspace = true

@@ -5,6 +5,8 @@ label = "Package type"
 appimage = "AppImage"
 flatpak = "Flatpak"
 system = "System or from source"
+windows = "Windows, portable zip (experimental)"
+macos = "macOS, .app bundle (experimental)"
 
 [support]
 label = "Support tier"
@@ -20,6 +22,17 @@ pipewire = "PipeWire"
 portal_backend_unknown = "portal configuration not found"
 not_found = "not found"
 
+# Windows and macOS diagnostics (experimental).
+[windows]
+media_foundation = "Media Foundation"
+mf_present = "present"
+mf_missing = "missing (N edition?): Windows' built-in H.264 and AAC encoders aren't available"
+
 [banner]
 experimental_title = "Experimental, untested"
 experimental_body = "Recco for {os} is built from code that has never been tested on a real device. Recordings may fail or be incomplete, so don't rely on it for important recordings."
+
+# Recco's screen picker labels (Windows and macOS, experimental).
+[picker]
+monitor = "Screen {n} ({width} × {height})"
+monitor_primary = "Screen {n} ({width} × {height}), main"
