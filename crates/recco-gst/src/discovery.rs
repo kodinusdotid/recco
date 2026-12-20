@@ -71,14 +71,47 @@ pub fn exists(name: &str) -> bool {
 
 /// Setel properti bila ada, dari teks (angka/enum/bool), tanpa panic bila tipe tidak cocok.
 pub fn set_if(el: &gst::Element, name: &str, value: &str) {
-    if el.find_property(name).is_some() {
-        el.set_property_from_str(name, value);
+    // Nilai di luar rentang atau nama enum yang tidak dikenal (versi plugin berbeda) diabaikan, bukan panic.
+    // Sama dengan perbaikan di cabang feat/lisensi-codec.
+    let Some(pspec) = el.find_property(name) else {
+        return;
+    };
+    match <gst::glib::Value as gst::prelude::GstValueExt>::deserialize(value, pspec.value_type()) {
+        Ok(v) if in_range(&pspec, &v) => el.set_property_from_value(name, &v),
+        _ => tracing::debug!("{}: properti {name}={value} diabaikan", el.name()),
+    }
+}
+
+fn in_range(pspec: &gst::glib::ParamSpec, v: &gst::glib::Value) -> bool {
+    use gst::glib::{
+        ParamSpecDouble, ParamSpecInt, ParamSpecInt64, ParamSpecUInt, ParamSpecUInt64,
+    };
+    fn within<T: PartialOrd>(x: Option<T>, min: T, max: T) -> bool {
+        x.is_some_and(|x| min <= x && x <= max)
+    }
+    if let Some(p) = pspec.downcast_ref::<ParamSpecUInt>() {
+        within(v.get::<u32>().ok(), p.minimum(), p.maximum())
+    } else if let Some(p) = pspec.downcast_ref::<ParamSpecInt>() {
+        within(v.get::<i32>().ok(), p.minimum(), p.maximum())
+    } else if let Some(p) = pspec.downcast_ref::<ParamSpecUInt64>() {
+        within(v.get::<u64>().ok(), p.minimum(), p.maximum())
+    } else if let Some(p) = pspec.downcast_ref::<ParamSpecInt64>() {
+        within(v.get::<i64>().ok(), p.minimum(), p.maximum())
+    } else if let Some(p) = pspec.downcast_ref::<ParamSpecDouble>() {
+        within(v.get::<f64>().ok(), p.minimum(), p.maximum())
+    } else {
+        true
     }
 }
 
 /// Format piksel masukan yang diharapkan encoder.
 pub fn video_input_format(id: &str) -> &'static str {
-    if id.starts_with("va") || id.starts_with("nv") {
+    // Encoder perangkat keras (VA, NVENC, Quick Sync, AMF, Media Foundation, VideoToolbox) menerima NV12 dari memori
+    // sistem; encoder perangkat lunak I420.
+    if ["va", "nv", "qsv", "amf", "mf", "vtenc"]
+        .iter()
+        .any(|p| id.starts_with(p))
+    {
         "NV12"
     } else {
         "I420"
@@ -127,6 +160,38 @@ pub fn make_video_encoder(id: &str, bitrate_kbps: u32, fps: u32) -> Result<gst::
         _ if id.starts_with("nv") => {
             set_if(&el, "bitrate", &kbps);
             set_if(&el, "gop-size", &gop);
+            // Hanya encoder D3D11 Windows; nvh264enc Linux tidak diubah.
+            if id.starts_with("nvd3d11") {
+                set_if(&el, "zerolatency", "true");
+            }
+        }
+        // Windows (Media Foundation, Intel Quick Sync, AMD AMF) dan macOS (VideoToolbox). Nama properti dan nilai enum
+        // dari dokumentasi GStreamer (2026-12-20); belum pernah dijalankan di perangkat.
+        "mfh264enc" | "mfh265enc" => {
+            set_if(&el, "bitrate", &kbps);
+            set_if(&el, "gop-size", &gop);
+            set_if(&el, "rc-mode", "cbr");
+            set_if(&el, "low-latency", "true");
+            set_if(&el, "bframes", "0");
+        }
+        _ if id.starts_with("qsv") => {
+            set_if(&el, "bitrate", &kbps);
+            set_if(&el, "gop-size", &gop);
+            set_if(&el, "rate-control", "cbr");
+            set_if(&el, "b-frames", "0");
+        }
+        _ if id.starts_with("amf") => {
+            set_if(&el, "bitrate", &kbps);
+            set_if(&el, "gop-size", &gop);
+            set_if(&el, "rate-control", "cbr");
+            set_if(&el, "usage", "low-latency");
+            set_if(&el, "b-frames", "0");
+        }
+        _ if id.starts_with("vtenc") => {
+            set_if(&el, "bitrate", &kbps);
+            set_if(&el, "max-keyframe-interval", &gop);
+            set_if(&el, "realtime", "true");
+            set_if(&el, "allow-frame-reordering", "false");
         }
         _ => {
             // VA / VA-API
@@ -353,6 +418,34 @@ pub const SOFTWARE_ONLY: ProbeSpec = ProbeSpec {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_if_ignores_bad_values_instead_of_panicking() {
+        gst::init().unwrap();
+        let el = gst::ElementFactory::make("vp9enc").build().unwrap();
+        set_if(&el, "cpu-used", "99999");
+        set_if(&el, "end-usage", "bukan-enum");
+        set_if(&el, "tidak-ada", "1");
+        set_if(&el, "cpu-used", "4");
+        assert_eq!(el.property::<i32>("cpu-used"), 4);
+        set_if(&el, "end-usage", "cbr");
+        assert_eq!(el.property_value("end-usage").serialize().unwrap(), "cbr");
+    }
+
+    #[test]
+    fn hardware_encoders_get_nv12() {
+        for id in [
+            "vah264enc",
+            "nvh264enc",
+            "qsvh264enc",
+            "amfh264enc",
+            "mfh264enc",
+            "vtenc_h264",
+        ] {
+            assert_eq!(video_input_format(id), "NV12", "{id}");
+        }
+        assert_eq!(video_input_format("x264enc"), "I420");
+    }
 
     #[test]
     fn unknown_encoder_is_an_error_not_a_panic() {
