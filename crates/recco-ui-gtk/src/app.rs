@@ -1,5 +1,6 @@
 //! `adw::Application`: siklus hidup, aksi, sinyal.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -32,6 +33,8 @@ pub struct UiInit {
     pub settings: Settings,
     /// Menyimpan pengaturan yang diubah pengguna.
     pub save_settings: SettingsSaver,
+    /// Folder cache aplikasi (gambar mini), sesuai konvensi OS.
+    pub cache_dir: PathBuf,
 }
 
 impl std::fmt::Debug for UiInit {

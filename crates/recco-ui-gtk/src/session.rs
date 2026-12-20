@@ -665,8 +665,8 @@ fn launch(ctx: &Rc<Ctx>, path: PathBuf, show_in_folder: bool) {
 }
 
 /// Folder gambar mini rekaman.
-fn thumbnails_dir() -> PathBuf {
-    glib::user_cache_dir().join("recco").join("thumbnails")
+fn thumbnails_dir(ctx: &Ctx) -> PathBuf {
+    ctx.init.cache_dir.join("thumbnails")
 }
 
 /// Hapus gambar mini yang tidak lagi dipakai daftar rekaman (rekaman dihapus atau tergeser).
@@ -799,9 +799,9 @@ pub(crate) fn scan_library(ctx: &Rc<Ctx>) {
     let dir = ctx.output_dir();
     let images_dir = screenshots_dir(ctx);
     let media = Arc::clone(&ctx.init.media);
+    let thumbs = thumbnails_dir(ctx);
     let ctx = Rc::clone(ctx);
     glib::spawn_future_local(async move {
-        let thumbs = thumbnails_dir();
         let Ok(mut state) =
             gio::spawn_blocking(move || scan(&dir, &images_dir, &thumbs, media.as_ref())).await
         else {

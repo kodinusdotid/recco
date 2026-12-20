@@ -77,6 +77,7 @@ fn main() -> ExitCode {
         // Belum ada capture/rekaman yang tersambung: semua kontrol terkait nonaktif dengan alasan (PLAT-02).
         media: Arc::new(recco_platform_linux::LinuxMedia::new()),
         settings,
+        cache_dir: paths.cache_dir().to_owned(),
         save_settings: settings_bridge::saver(paths, loaded.config),
     };
     let code = recco_ui_gtk::run(init);
