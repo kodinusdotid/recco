@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.3.1] - 2026-12-20
+
 ### Ditambahkan
 - Langkah rilis ditulis sebagai skill proyek di `.claude/skills/release/SKILL.md`: menaikkan versi, catatan
   perubahan, verifikasi, paket `.deb`, tag, push, dan GitHub Release beserta asetnya, sehingga agen coding merilis
@@ -156,7 +158,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.0...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.1
 [0.3.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.0
 [0.2.2]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.2
 [0.2.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.1
