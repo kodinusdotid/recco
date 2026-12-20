@@ -54,10 +54,16 @@ penjelasan bahwa komponen itu tidak dapat ditambahkan ke AppImage (lihat K-distr
 ### K3. Baseline AppImage: `debian:trixie` + linuxdeploy
 
 AppImage dibangun di kontainer `debian:trixie` dengan `linuxdeploy`, `linuxdeploy-plugin-gtk`
-(`DEPLOY_GTK_VERSION=4`), dan `linuxdeploy-plugin-gstreamer`. Debian 13 harus menyediakan GTK ≥ 4.16 dan libadwaita
-≥ 1.6 (syarat fitur crate) **[verifikasi: versi paket trixie, lihat §6]**. Baseline glibc AppImage = glibc mesin build;
+(`DEPLOY_GTK_VERSION=4`), dan `linuxdeploy-plugin-gstreamer`. Catatan dari sumber plugin (diperiksa 2026-12-20): hook
+plugin GTK selalu mengatur `GDK_BACKEND=x11`, jadi hook Recco mengembalikannya ke `wayland,x11` (Recco butuh
+Wayland untuk portal dan nama aplikasi); plugin GStreamer menyalin **semua** plugin di folder sumber, jadi varian
+slim memangkas plugin yang tidak diizinkan setelah langkah itu. Runtime AppImage type2 terkait statis dan tidak
+butuh `libfuse2` di host; `APPIMAGE_EXTRACT_AND_RUN=1` tetap tersedia untuk sistem tanpa FUSE sama sekali. Debian 13 menyediakan GTK 4.18.6, libadwaita 1.7.6,
+GLib 2.84, GStreamer 1.26.2, dan glibc 2.41 (packages.debian.org, diperiksa 2026-12-20), di atas syarat fitur crate
+(GTK 4.16, libadwaita 1.6). Baseline glibc AppImage = glibc mesin build;
 distro dengan glibc lebih lama menolak menjalankan biner (`GLIBC_2.41 not found`) dan dicatat sebagai batas yang
-diketahui. Nilai yang benar-benar dipakai ditulis ke `build-info.txt` setiap build.
+diketahui. Debian 12 (glibc 2.36) dan Ubuntu 24.04 (glibc 2.39) termasuk di bawah baseline; keduanya juga di bawah
+syarat GTK/libadwaita bila dibangun native (GTK 4.8/libadwaita 1.2 dan GTK 4.14/libadwaita 1.5). Nilai yang benar-benar dipakai ditulis ke `build-info.txt` setiap build.
 
 Alternatif yang dipertimbangkan:
 
