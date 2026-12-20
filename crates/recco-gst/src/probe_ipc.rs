@@ -11,7 +11,6 @@
 //! di sana.
 
 use std::io::Read;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -225,6 +224,34 @@ fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<Libra
         .collect()
 }
 
+/// Path sebagai byte untuk stdin proses anak (dipisah NUL). Unix: byte mentah, jadi nama berkas yang bukan UTF-8
+/// tetap utuh. OS lain: UTF-8; path Windows dengan surrogate tak berpasangan diganti `U+FFFD` dan berkas itu tidak
+/// akan ditemukan proses anak (ringkasannya kosong, bukan galat).
+fn path_bytes(p: &Path) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        p.as_os_str().as_bytes().to_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        p.to_string_lossy().into_owned().into_bytes()
+    }
+}
+
+/// Kebalikan [`path_bytes`].
+fn path_from_bytes(b: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(b))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(b).into_owned())
+    }
+}
+
 /// Titik masuk proses anak: jalankan mode yang diminta, tulis hasil ke stdout. `inventory` = probe milik OS.
 pub fn child_main(inventory: fn() -> MediaInventory) -> std::process::ExitCode {
     use std::io::Write;
@@ -237,7 +264,7 @@ pub fn child_main(inventory: fn() -> MediaInventory) -> std::process::ExitCode {
         let mut records = input
             .split(|b| *b == 0)
             .filter(|p| !p.is_empty())
-            .map(|p| PathBuf::from(std::ffi::OsStr::from_bytes(p)));
+            .map(path_from_bytes);
         let Some(thumbnails) = records.next() else {
             return std::process::ExitCode::FAILURE;
         };
@@ -265,7 +292,7 @@ pub fn library(paths: &[PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
     }
     let mut input = Vec::new();
     for p in std::iter::once(thumbnails).chain(paths.iter().map(PathBuf::as_path)) {
-        input.extend_from_slice(p.as_os_str().as_bytes());
+        input.extend_from_slice(&path_bytes(p));
         input.push(0);
     }
     match run_child(LIBRARY_MODE, input).and_then(|t| decode_library(&t, paths, thumbnails)) {
@@ -335,6 +362,27 @@ mod tests {
     use gst::prelude::*;
 
     use super::*;
+
+    #[test]
+    fn non_ascii_paths_survive_the_child_encoding() {
+        for p in [
+            "/home/budi/Video/Rekaman layar 2026-12-20.mkv",
+            "/home/jürgen/Видео/録画 ✓.webm",
+            r"C:\Users\Zoë\Videos\Recco\naïve.mp4",
+        ] {
+            let p = PathBuf::from(p);
+            assert_eq!(path_from_bytes(&path_bytes(&p)), p);
+            assert!(!path_bytes(&p).contains(&0), "NUL adalah pemisah rekaman");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_unix_names_are_kept_byte_for_byte() {
+        use std::os::unix::ffi::OsStrExt;
+        let p = PathBuf::from(std::ffi::OsStr::from_bytes(b"/tmp/rekaman-\xff\xfe.mkv"));
+        assert_eq!(path_from_bytes(&path_bytes(&p)), p);
+    }
 
     #[test]
     fn library_roundtrip_and_reject_truncation() {
