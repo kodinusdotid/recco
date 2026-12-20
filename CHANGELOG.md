@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.4.0] - 2026-12-20
+
 ### Ditambahkan
 
 - Halaman Laporkan masalah (Alt+8) menjelaskan cara melapor galat di GitHub: mencari laporan yang sudah ada, menyalin informasi sistem, membuka folder log, lalu membuat laporan baru. Recco tidak mengirim apa pun sendiri; tautan dibuka di peramban dan informasi sistem ditempel sendiri oleh pengguna. Halaman ini juga dapat dibuka dari menu utama, halaman Tentang, dan dialog rekaman gagal.
@@ -222,7 +224,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.4...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.4.0
 [0.3.4]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.4
 [0.3.3]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.3
 [0.3.2]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.2
