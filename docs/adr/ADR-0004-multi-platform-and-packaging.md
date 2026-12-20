@@ -55,9 +55,10 @@ penjelasan bahwa komponen itu tidak dapat ditambahkan ke AppImage (lihat K-distr
 
 AppImage dibangun di kontainer `debian:trixie` dengan `linuxdeploy`, `linuxdeploy-plugin-gtk`
 (`DEPLOY_GTK_VERSION=4`), dan `linuxdeploy-plugin-gstreamer`. Catatan dari sumber plugin (diperiksa 2026-12-20): hook
-plugin GTK selalu mengatur `GDK_BACKEND=x11`, jadi hook Recco mengembalikannya ke `wayland,x11` (Recco butuh
-Wayland untuk portal dan nama aplikasi); plugin GStreamer menyalin **semua** plugin di folder sumber, jadi varian
-slim memangkas plugin yang tidak diizinkan setelah langkah itu. Runtime AppImage type2 terkait statis dan tidak
+plugin GTK selalu mengatur `GDK_BACKEND=x11` dan `GTK_THEME`, jadi AppRun Recco mengembalikan nilai milik pengguna
+atau menghapusnya (GTK lalu memilih Wayland, X11 sebagai cadangan; libadwaita mengatur temanya sendiri); plugin
+GStreamer menyalin **semua** plugin di folder sumber, jadi skrip memberinya folder berisi daftar izin
+(`packaging/appimage/plugins-slim.txt`, ditambah `plugins-full.txt` untuk varian full). Runtime AppImage type2 terkait statis dan tidak
 butuh `libfuse2` di host; `APPIMAGE_EXTRACT_AND_RUN=1` tetap tersedia untuk sistem tanpa FUSE sama sekali. Debian 13 menyediakan GTK 4.18.6, libadwaita 1.7.6,
 GLib 2.84, GStreamer 1.26.2, dan glibc 2.41 (packages.debian.org, diperiksa 2026-12-20), di atas syarat fitur crate
 (GTK 4.16, libadwaita 1.6). Baseline glibc AppImage = glibc mesin build;
@@ -120,7 +121,25 @@ memuat kesimpulan hukum (PRD §12.7 W6).
 
 ### 2.8 Baseline GTK/libadwaita (usulan, tidak diterapkan)
 
-Diisi dari pengukuran di Langkah 3: API mana yang benar-benar membutuhkan fitur `v4_16`/`v1_6`. Lihat §6.
+Diukur 2026-12-20 dengan menurunkan fitur `gtk4`/`libadwaita` di `Cargo.toml` lalu `cargo check -p recco-ui-gtk`
+(perubahan dikembalikan; tidak ada yang diterapkan):
+
+| Fitur | Galat kompilasi | API yang membutuhkan |
+|---|---|---|
+| `v4_16` + `v1_6` (sekarang) | 0 | |
+| `v4_14` + `v1_6` | 0 | |
+| `v4_12` + `v1_6` | 3 | `gdk::Monitor::scale` (skala pecahan), `gdk::MemoryFormat::B8g8r8x8` (2 tempat): GTK 4.14 |
+| `v4_16` + `v1_5` | 3 | `adw::ButtonRow` (2 tempat: `pages/keys.rs`, `pages/media.rs`), `adw::Spinner` (1: `pages/home.rs`) |
+| `v4_12` + `v1_4` | 7+ | di atas + `adw::AlertDialog`, `adw::Dialog` (dipakai di banyak dialog) |
+
+Jadi baseline nyata adalah **GTK 4.14** (bukan 4.16) dan **libadwaita 1.6** hanya karena tiga widget.
+
+**Usulan** (menunggu keputusan pemilik): turunkan fitur `gtk4` ke `v4_14`, lalu tambah fitur Cargo
+`adw-1-5` di `recco-ui-gtk` yang mengganti `adw::ButtonRow` dengan `adw::ActionRow` + `gtk::Button` dan `adw::Spinner`
+dengan `gtk::Spinner`. Baseline menjadi GTK 4.14 + libadwaita 1.5, yaitu Ubuntu 24.04 LTS (GTK 4.14.2, libadwaita
+1.5.0). Debian 12 (GTK 4.8, libadwaita 1.2) tetap di luar jangkauan karena `adw::Dialog`/`AlertDialog`. Ini hanya
+berlaku untuk build dari sumber dan paket distro; AppImage membawa GTK sendiri dan dibatasi glibc, bukan GTK.
+Belum diterapkan karena tidak ada distro target yang membutuhkannya sekarang dan dua jalur widget menambah beban uji.
 
 ## 3. Arah dependensi setelah ADR ini
 
@@ -168,4 +187,17 @@ izin (TCC di macOS, SmartScreen di Windows) diuji; (3) PRD §5.1 diperbarui deng
 
 ## 6. Catatan pengukuran
 
-Diisi saat implementasi (baseline GTK, ukuran AppImage, hasil uji kontainer).
+- **Baseline GTK/libadwaita:** lihat §2.8 (GTK 4.14 dan libadwaita 1.6 dibutuhkan kode; 1.5 cukup dengan tiga
+  widget diganti).
+- **AppImage, build host (bukan artefak rilis):** dibangun di Ubuntu 26.10 dengan `scripts/package-appimage.sh`
+  (2026-12-20). Varian slim 38 MB (36,5 MiB), 28 plugin GStreamer, baseline glibc 2.43 (glibc mesin itu), GTK 4.24.1,
+  libadwaita 1.10.0, GStreamer 1.28.7. `scripts/test-appimage.sh` lulus semua pemeriksaan di mesin itu: ldd, tanpa
+  x264/libav/fdk-aac, metadata, uji asap lewat ekstrak-dan-jalankan, `--appimage-extract-and-run`, dan FUSE. Probe
+  slim tidak menawarkan `x264enc`/`avenc_aac` walau keduanya terpasang di host, jadi plugin host tidak tercampur.
+  Penolakan glibc diuji dengan menaikkan baseline di salinan AppDir (keluar 127 dengan pesan glibc).
+- **AppImage trixie (artefak rilis):** belum pernah dibangun; job CI `appimage` belum pernah dijalankan.
+- **Uji kontainer distro:** belum dijalankan (mesin pengembangan tanpa docker/podman). Job CI `appimage` menjalankan
+  `scripts/test-appimage.sh --containers`.
+- **Temuan saat membangun:** `cp` uutils (Ubuntu 25.10+) salah menangani `cp --parents --target-directory=<dir>/`
+  yang dipakai plugin gtk; skrip memakai `gnucp` bila mendeteksi uutils. Pembungkus AppRun bawaan linuxdeploy
+  (`set -e`) berhenti tanpa pesan saat dijalankan lewat runtime; diganti AppRun Recco yang memuat hook sendiri.
