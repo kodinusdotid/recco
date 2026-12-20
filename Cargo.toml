@@ -21,6 +21,7 @@ recco-ui-gtk = { path = "crates/recco-ui-gtk" }
 recco-platform = { path = "crates/recco-platform" }
 recco-platform-linux = { path = "crates/recco-platform-linux" }
 recco-gst = { path = "crates/recco-gst" }
+recco-desktop = { path = "crates/recco-desktop" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 toml = "1"

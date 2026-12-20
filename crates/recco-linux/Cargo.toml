@@ -15,11 +15,9 @@ path = "src/main.rs"
 [dependencies]
 recco-i18n.workspace = true
 recco-core.workspace = true
-recco-store.workspace = true
+recco-desktop.workspace = true
 recco-ui-gtk.workspace = true
 recco-platform-linux.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

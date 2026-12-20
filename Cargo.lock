@@ -1390,6 +1390,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "recco-desktop"
+version = "0.3.4"
+dependencies = [
+ "recco-core",
+ "recco-i18n",
+ "recco-platform",
+ "recco-store",
+ "recco-ui-gtk",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "recco-gst"
 version = "0.3.4"
 dependencies = [
@@ -1418,12 +1431,10 @@ name = "recco-linux"
 version = "0.3.4"
 dependencies = [
  "recco-core",
+ "recco-desktop",
  "recco-i18n",
  "recco-platform-linux",
- "recco-store",
  "recco-ui-gtk",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

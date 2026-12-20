@@ -35,6 +35,8 @@ pub struct UiInit {
     pub save_settings: SettingsSaver,
     /// Folder cache aplikasi (gambar mini), sesuai konvensi OS.
     pub cache_dir: PathBuf,
+    /// Nama OS untuk banner "Eksperimental, belum diuji" (Windows, macOS); `None` untuk platform tervalidasi.
+    pub experimental: Option<String>,
 }
 
 impl std::fmt::Debug for UiInit {

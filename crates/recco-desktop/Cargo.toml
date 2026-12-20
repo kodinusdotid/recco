@@ -1,0 +1,21 @@
+[package]
+name = "recco-desktop"
+description = "Composition root bersama binary desktop Recco (Linux, Windows, macOS): path, log, konfigurasi, bahasa, UI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+recco-i18n.workspace = true
+recco-core.workspace = true
+recco-store.workspace = true
+recco-platform.workspace = true
+recco-ui-gtk.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
