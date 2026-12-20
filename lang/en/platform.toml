@@ -1,0 +1,25 @@
+# Package type, support tier, and environment in the Diagnostics dialog; experimental platform banner.
+
+[package]
+label = "Package type"
+appimage = "AppImage"
+flatpak = "Flatpak"
+system = "System or from source"
+
+[support]
+label = "Support tier"
+validated = "Validated (Ubuntu 26.10, GNOME, Wayland)"
+not_validated = "Not validated in this environment"
+experimental = "Experimental, untested"
+
+[env]
+distro = "Distribution"
+portal_backend = "Portal backend"
+portal_version = "xdg-desktop-portal"
+pipewire = "PipeWire"
+portal_backend_unknown = "portal configuration not found"
+not_found = "not found"
+
+[banner]
+experimental_title = "Experimental, untested"
+experimental_body = "Recco for {os} is built from code that has never been tested on a real device. Recordings may fail or be incomplete, so don't rely on it for important recordings."
