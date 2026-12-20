@@ -15,6 +15,9 @@ recco-platform.workspace = true
 gtk.workspace = true
 adw.workspace = true
 tracing.workspace = true
+
+# SIGINT/SIGTERM hanya ada di Unix; di Windows jendela ditutup lewat GApplication (lihat app.rs).
+[target.'cfg(unix)'.dependencies]
 signal-hook = "0.3"
 
 [lints]

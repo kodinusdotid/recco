@@ -70,6 +70,7 @@ pub fn run(init: UiInit) -> glib::ExitCode {
 }
 
 /// SIGINT/SIGTERM -> keluar anggun lewat main loop GTK (thread pemantau tidak menyentuh GTK secara langsung).
+#[cfg(unix)]
 fn watch_signals() {
     use signal_hook::consts::{SIGINT, SIGTERM};
     let mut signals = match signal_hook::iterator::Signals::new([SIGINT, SIGTERM]) {
@@ -95,6 +96,12 @@ fn watch_signals() {
         tracing::warn!(error = %e, "thread sinyal gagal dibuat");
     }
 }
+
+/// Windows: tidak ada SIGINT/SIGTERM untuk aplikasi GUI tanpa konsol. Penutupan jendela dan logoff ditangani
+/// GApplication/GTK; penangan Ctrl+C konsol tidak dipasang karena hanya relevan saat dijalankan dari terminal
+/// (keputusan terkecil, ADR-0004).
+#[cfg(not(unix))]
+fn watch_signals() {}
 
 fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
     style::install(&init.settings.theme);

@@ -3,14 +3,18 @@
 //! glibc menyimpan blok yang dibebaskan di arena per thread untuk dipakai lagi, jadi RSS tidak turun setelah rekaman
 //! selesai: buffer encoder (VP9 paling besar) tetap terhitung milik Recco. Diukur pada rekaman uji 480p: RSS setelah
 //! rekaman WebM 138 MB, setelah `malloc_trim` 70 MB; MP4 88 MB menjadi 73 MB.
+//!
+//! `malloc_trim` hanya ada di glibc; di libc lain (mis. musl) `trim` tidak melakukan apa-apa.
 #![allow(unsafe_code)]
 
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 unsafe extern "C" {
     /// glibc `malloc_trim(3)`: lepaskan halaman bebas di semua arena; mengembalikan 1 bila ada yang dilepas.
     fn malloc_trim(pad: usize) -> i32;
 }
 
 /// Lepaskan halaman heap yang tidak terpakai di semua arena malloc. Aman dipanggil dari thread mana pun.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub(crate) fn trim() {
     // SAFETY: malloc_trim tidak menerima pointer dan aman dipanggil bersamaan dengan malloc/free di thread lain
     // (glibc mengunci tiap arena selama pemangkasan).
@@ -21,10 +25,14 @@ pub(crate) fn trim() {
     );
 }
 
+/// Tanpa glibc: tidak ada `malloc_trim`, memori dikembalikan menurut kebijakan allocator.
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+pub(crate) fn trim() {}
+
 /// Setelah rekaman selesai dan `trim`, RSS kembali dekat ke nilai sebelum merekam (buffer encoder tidak tertahan).
 /// Diabaikan secara bawaan karena RSS ikut naik oleh uji lain di proses yang sama; jalankan sendiri:
 /// `BENCH_C=webm cargo test -p recco-platform-linux --release recording_memory -- --ignored --nocapture`.
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux", target_env = "gnu"))]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use std::path::Path;
