@@ -1,0 +1,33 @@
+# Plugin GStreamer di bundel .app macOS (nama berkas tanpa awalan libgst dan akhiran .dylib). EKSPERIMENTAL, belum
+# diuji. Sama dengan AppImage slim (ADR-0004 K2): tanpa x264, libav/FFmpeg, fdk-aac, dan openh264. H.264/AAC hanya
+# lewat VideoToolbox dan AudioToolbox milik macOS. Tanda ? = opsional.
+coreelements
+coretracers
+app
+audioconvert
+audiomixer
+audiorate
+audioresample
+audiotestsrc
+opus
+ogg
+overlaycomposition
+pbtypes
+playback
+typefindfunctions
+videoconvertscale
+videorate
+videotestsrc
+volume
+vorbis
+audioparsers
+debug
+flac?
+isomp4
+level
+matroska
+videocrop
+vpx
+# macOS: tangkap layar (avfvideosrc), encoder VideoToolbox (vtenc_*), audio Core Audio dan AAC AudioToolbox (atenc).
+applemedia
+osxaudio

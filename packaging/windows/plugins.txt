@@ -1,0 +1,40 @@
+# Plugin GStreamer di zip Windows (nama berkas tanpa awalan libgst dan akhiran .dll). EKSPERIMENTAL, belum diuji.
+# Sama dengan AppImage slim (ADR-0004 K2): tanpa x264, libav/FFmpeg, fdk-aac, dan openh264. H.264/AAC hanya lewat
+# Media Foundation, NVENC, Quick Sync, atau AMF milik Windows/driver. Tanda ? = opsional.
+coreelements
+coretracers
+app
+audioconvert
+audiomixer
+audiorate
+audioresample
+audiotestsrc
+opus
+ogg
+overlaycomposition
+pbtypes
+playback
+typefindfunctions
+videoconvertscale
+videorate
+videotestsrc
+volume
+vorbis
+audioparsers
+debug
+flac?
+isomp4
+level
+matroska
+videocrop
+vpx
+# Windows: tangkap layar (Direct3D 11, Windows Graphics Capture), audio WASAPI, encoder Media Foundation.
+d3d11
+d3d12?
+wasapi2
+mediafoundation?
+winscreencap?
+# Encoder perangkat keras: hanya memuat driver milik sistem saat dipakai.
+nvcodec?
+qsv?
+amfcodec?

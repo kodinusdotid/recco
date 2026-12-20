@@ -1,0 +1,30 @@
+# PKGBUILD Recco untuk Arch Linux. BELUM DIUJI: makepkg belum pernah dijalankan pada berkas ini.
+# Nama paket mengikuti scripts/deps.sh (arch). Build dari salinan kerja repo ini:
+#   cd packaging/arch && makepkg -si
+pkgname=recco
+pkgver=0.3.4
+pkgrel=1
+pkgdesc="Perekam layar untuk desktop Linux (Wayland, PipeWire, GStreamer)"
+arch=('x86_64')
+url="https://github.com/kodinusdotid/recco"
+license=('MIT')
+depends=('gtk4' 'libadwaita' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugin-pipewire'
+         'pipewire' 'xdg-desktop-portal')
+makedepends=('cargo' 'pkgconf' 'clang')
+optdepends=('gst-plugins-ugly: encoder H.264 (x264) untuk MP4/MOV'
+            'gst-libav: encoder AAC untuk MP4/MOV'
+            'xdg-desktop-portal-gnome: pemilih layar dan pintasan di GNOME')
+
+build() {
+  cd "$startdir/../.."
+  cargo build --release --locked -p recco-linux
+}
+
+package() {
+  cd "$startdir/../.."
+  install -Dm755 target/release/recco "$pkgdir/usr/bin/recco"
+  install -Dm644 data/linux/id.kodinus.recco.desktop "$pkgdir/usr/share/applications/id.kodinus.recco.desktop"
+  install -Dm644 data/linux/id.kodinus.recco.metainfo.xml "$pkgdir/usr/share/metainfo/id.kodinus.recco.metainfo.xml"
+  cp -r data/linux/icons/hicolor "$pkgdir/usr/share/icons/"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
