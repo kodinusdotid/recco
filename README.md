@@ -59,8 +59,10 @@ Paket `.deb` untuk Ubuntu 26.10 dibangun dengan `make build:release`. AppImage, 
 | Distro Linux lain (AppImage, Flatpak), desktop selain GNOME | **Dikompilasi di CI tanpa uji** | Dibangun dan diuji tanpa layar di CI; perekaman belum diuji di sesi desktop nyata |
 | Windows 10/11, macOS | **Eksperimental** | Kodenya ada, tetapi belum pernah dijalankan di perangkat. Jangan dipakai untuk rekaman penting |
 
-Keputusan dan batasannya: [ADR-0004](docs/adr/ADR-0004-multi-platform-and-packaging.md). Unduhan resmi saat ini hanya
-paket `.deb` di halaman Releases.
+Job CI untuk AppImage, distro lain, Windows, dan macOS sudah ditulis tetapi belum pernah dijalankan di GitHub
+Actions, jadi tingkat kedua dan ketiga di tabel ini masih target, belum bukti. Keputusan dan batasannya:
+[ADR-0004](docs/adr/ADR-0004-multi-platform-and-packaging.md), cara membangun: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Unduhan resmi saat ini hanya paket `.deb` di halaman Releases.
 
 ## Melaporkan masalah
 

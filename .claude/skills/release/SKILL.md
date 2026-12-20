@@ -31,12 +31,13 @@ git log --oneline origin/main..HEAD
 
 ## 2. Naikkan versi
 
-Empat berkas, dalam satu commit rilis:
+Enam berkas, dalam satu commit rilis:
 
 1. `Cargo.toml`: `version = "X.Y.Z"` di `[workspace.package]` (semua crate mewarisinya).
 2. `Cargo.lock`: `bash -c 'source scripts/dev-env.sh && cargo update -w'`.
 3. `README.md`: baris status `dalam pengembangan (X.Y.Z)`.
-4. `CHANGELOG.md`:
+4. `packaging/arch/PKGBUILD` (`pkgver`) dan `packaging/rpm/recco.spec` (`Version`): versinya ditulis tangan.
+5. `CHANGELOG.md`:
    - Sisipkan `## [X.Y.Z] - YYYY-MM-DD` tepat di bawah `## [Belum dirilis]` (yang kini kosong).
    - Di daftar tautan di akhir berkas: ubah `[Belum dirilis]` menjadi `compare/vX.Y.Z...HEAD` dan tambahkan
      `[X.Y.Z]: https://github.com/kodinusdotid/recco/releases/tag/vX.Y.Z` di atas tautan versi sebelumnya.
@@ -54,7 +55,7 @@ Harus lulus seluruhnya. Jangan merilis dengan uji yang gagal atau dilewati.
 Commit dulu, baru build, supaya `build-info.txt` mencatat commit rilis (bukan "dengan perubahan belum di-commit"):
 
 ```sh
-git add Cargo.toml Cargo.lock README.md CHANGELOG.md
+git add Cargo.toml Cargo.lock README.md CHANGELOG.md packaging/arch/PKGBUILD packaging/rpm/recco.spec
 git commit -m "chore(release): X.Y.Z"      # plus baris Co-Authored-By sesuai instruksi sesi
 make build:release                          # dist/release/: recco, .deb, .deb.sha256, SHA256SUMS, build-info.txt
 head -3 dist/release/build-info.txt         # versi dan commit harus cocok
@@ -95,6 +96,26 @@ gh release create vX.Y.Z --title "Recco X.Y.Z" --notes-file <catatan.md> --lates
 ```
 
 Tulis berkas catatan di scratchpad, bukan di repo.
+
+## 6a. AppImage dan artefak eksperimental (butuh persetujuan pemilik)
+
+Aset di langkah 6 tetap lima berkas `.deb`. Yang berikut **tidak** dilampirkan kecuali pemilik menyetujuinya secara
+eksplisit untuk rilis itu (ADR-0004 K2, K6); tanyakan, jangan menganggap persetujuan rilis sebelumnya berlaku:
+
+- **AppImage slim** (`make build:appimage`, hanya di kontainer `debian:trixie` agar baseline glibc 2.41 terjaga;
+  atau artefak job CI `appimage`). Aset: `Recco-X.Y.Z-x86_64.AppImage`, `.AppImage.zsync`, `.AppImage.sha256`.
+  Periksa dulu `bash scripts/test-appimage.sh <AppImage>` lulus dan `build-info.txt` menyebut varian `slim`.
+  Jangan pernah melampirkan varian `full` (memuat x264 dan libav).
+- **Windows/macOS** (artefak job `windows-experimental` dan `macos-experimental`, berlabel
+  `EKSPERIMENTAL-belum-diuji`). Bila disetujui, lampirkan sebagai pra-rilis atau dengan catatan tegas "Eksperimental,
+  belum diuji di perangkat" di catatan rilis; jangan menyebutnya "berfungsi".
+
+```sh
+gh release upload vX.Y.Z dist/release/Recco-X.Y.Z-x86_64.AppImage dist/release/Recco-X.Y.Z-x86_64.AppImage.zsync \
+  dist/release/Recco-X.Y.Z-x86_64.AppImage.sha256
+```
+
+Informasi pembaruan AppImage menunjuk `latest`: berkas `.zsync` harus ada di rilis yang sama dengan AppImage-nya.
 
 ## 7. Periksa hasil
 

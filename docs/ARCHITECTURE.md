@@ -32,13 +32,14 @@ Hanya crate yang dibutuhkan slice berjalan yang dibuat. Sejak ADR-0004, bagian m
 
 ```
 recco-linux / recco-windows* / recco-macos*   (bin "recco", composition root per OS)
+  ├── recco-desktop            (bersama: logging, muat config, jembatan Settings, jalankan UI; ADR-0004)
   ├── recco-ui-gtk             (GTK4 + libadwaita; dipakai ulang di semua OS, ADR-0004 K1)
   │     ├── recco-core
   │     └── recco-platform     (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto,
   │                             saran paket per distro)
   ├── recco-platform-linux     (portal ScreenCast/Screenshot/GlobalShortcuts, PipeWire, evdev, host_app, memory)
   ├── recco-platform-windows*  (d3d11screencapturesrc, wasapi2src, RegisterHotKey, hook keyboard)
-  ├── recco-platform-macos*    (avfvideosrc, osxaudiosrc, izin TCC, hotkey Carbon, CGEventTap)
+  ├── recco-platform-macos*    (avfvideosrc, osxaudiosrc, izin TCC, CGEventTap untuk hotkey dan keystroke)
   │     └── semuanya → recco-gst (GStreamer: perekam, encoder, finalisasi, thumbnail, keystroke, probe proses anak)
   │                       ├── recco-platform
   │                       └── recco-core
@@ -56,8 +57,9 @@ recco-linux / recco-windows* / recco-macos*   (bin "recco", composition root per
 | `recco-platform` | Kontrak tanpa dependensi toolkit/media: `MediaPlatform` (inventaris, mulai rekam, finalisasi, inspeksi, screenshot), `RecordingRequest`/`RecordingEvent`/`RecordingControl`, `VideoCodec`/`AudioCodec`/`Container` + matriks kompatibilitas, `resolve()` (rantai Auto PRD §12.7) | `thiserror`, `async-channel` |
 | `recco-gst` | Perakit pipeline rekaman (crop, skala, jeda, pratinjau, audio, MKV kerja) di belakang trait sumber per platform; penemuan encoder dengan uji encode nyata; finalisasi/remux + validasi (`Discoverer`); thumbnail; ekspor gambar; overlay keystroke (Pango + Cairo); protokol probe proses anak. **Bukan** crate netral | `gstreamer*`, `pangocairo`, `image`, `async-io` |
 | `recco-platform-linux` | Portal ScreenCast/Screenshot/GlobalShortcuts, sumber `pipewiresrc` video dan audio, perangkat audio (penyedia PipeWire), Sekitar Tetikus (konsumen PipeWire sendiri), evdev untuk keystroke, `host_app`, `malloc_trim`. `LinuxMedia` mendelegasikan sisanya ke `recco-gst` | `recco-gst`, `ashpd`, `pipewire`, `async-io` |
-| `recco-platform-windows`, `recco-platform-macos` | EKSPERIMENTAL (ADR-0004 K6): sumber video/audio, kandidat encoder, pintasan global, keystroke per OS | `recco-gst`, `windows` / `objc2-*` (hanya di OS-nya) |
-| `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), jalankan UI | `tracing`, `tracing-subscriber` |
+| `recco-platform-windows`, `recco-platform-macos` | EKSPERIMENTAL (ADR-0004 K6): sumber video/audio, kandidat encoder, pintasan global, keystroke per OS | `recco-gst`; Windows: `windows`; macOS: framework sistem lewat `extern "C"` (tanpa crate tambahan) |
+| `recco-desktop` | Composition root bersama: logging, panic hook, muat konfigurasi, jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), banner eksperimental, jalankan UI | `tracing`, `tracing-subscriber` |
+| `recco-linux`, `recco-windows`, `recco-macos` | Binary per OS: pilih backend media dan kumpulkan diagnostik lingkungan, lalu `recco_desktop::run` | crate platform OS-nya |
 
 ## 3. Batas slice 1–5
 
