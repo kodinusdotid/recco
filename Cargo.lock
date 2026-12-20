@@ -1390,6 +1390,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "recco-gst"
+version = "0.3.4"
+dependencies = [
+ "gstreamer",
+ "gstreamer-app",
+ "gstreamer-pbutils",
+ "gstreamer-video",
+ "image",
+ "recco-core",
+ "recco-platform",
+ "tracing",
+]
+
+[[package]]
 name = "recco-i18n"
 version = "0.3.4"
 dependencies = [
@@ -1429,10 +1443,10 @@ dependencies = [
  "gstreamer-app",
  "gstreamer-pbutils",
  "gstreamer-video",
- "image",
  "pangocairo",
  "pipewire",
  "recco-core",
+ "recco-gst",
  "recco-platform",
  "serde_json",
  "tracing",

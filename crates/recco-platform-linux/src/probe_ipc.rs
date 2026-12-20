@@ -170,7 +170,7 @@ pub(crate) fn decode_library(
                     .split_once('x')
                     .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)));
                 let thumbnail = match (*thumb, paths.get(out.len())) {
-                    ("1", Some(p)) => crate::thumbnail::cache_path(thumbnails, p),
+                    ("1", Some(p)) => recco_gst::thumbnail::cache_path(thumbnails, p),
                     _ => None,
                 };
                 out.push(LibraryInfo {
@@ -200,15 +200,15 @@ fn library_in_process(paths: &[PathBuf], thumbnails: Option<&Path>) -> Vec<Libra
     paths
         .iter()
         .map(|p| {
-            let info = crate::finalize::inspect(p).ok();
+            let info = recco_gst::finalize::inspect(p).ok();
             let duration = info.as_ref().and_then(|i| i.duration);
             let dimensions = info.and_then(|i| i.dimensions);
             let thumbnail = thumbnails.zip(dimensions).and_then(|(dir, dim)| {
-                let dest = crate::thumbnail::cache_path(dir, p)?;
+                let dest = recco_gst::thumbnail::cache_path(dir, p)?;
                 if dest.exists() {
                     return Some(dest);
                 }
-                match crate::thumbnail::generate(p, &dest, dim, duration) {
+                match recco_gst::thumbnail::generate(p, &dest, dim, duration) {
                     Ok(()) => Some(dest),
                     Err(e) => {
                         tracing::warn!(error = %e, file = %p.display(), "gambar mini tidak dapat dibuat");
@@ -347,7 +347,7 @@ mod tests {
             LibraryInfo {
                 duration: Some(Duration::from_millis(10_250)),
                 dimensions: Some((1920, 1080)),
-                thumbnail: crate::thumbnail::cache_path(&dir, &a),
+                thumbnail: recco_gst::thumbnail::cache_path(&dir, &a),
             },
             LibraryInfo::default(),
             LibraryInfo {
@@ -382,7 +382,7 @@ mod tests {
             ok.display()
         ))
         .unwrap();
-        crate::discovery::run_to_eos(&p.downcast().unwrap(), Duration::from_secs(20)).unwrap();
+        recco_gst::discovery::run_to_eos(&p.downcast().unwrap(), Duration::from_secs(20)).unwrap();
         let bad = dir.join("rusak.mkv");
         std::fs::write(&bad, b"bukan video").unwrap();
         let d = library_in_process(&[ok.clone(), bad, dir.join("tidak-ada.mkv")], Some(&thumbs));

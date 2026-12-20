@@ -12,14 +12,14 @@ use std::time::{Duration, UNIX_EPOCH};
 use gst::prelude::*;
 
 /// Lebar gambar mini dalam piksel (dua kali lebar tampilnya, agar tajam pada skala 2×).
-pub(crate) const WIDTH: u32 = 192;
+pub const WIDTH: u32 = 192;
 const STEP_TIMEOUT: Duration = Duration::from_secs(10);
 /// Frame diambil di sepertiga durasi, paling jauh detik ke-2: frame pertama rekaman sering masih menampilkan dialog
 /// berbagi layar yang baru ditutup.
 const MAX_POSITION: Duration = Duration::from_secs(2);
 
 /// Jalur gambar mini untuk `file` di `dir`; `None` bila metadata berkas tidak terbaca.
-pub(crate) fn cache_path(dir: &Path, file: &Path) -> Option<PathBuf> {
+pub fn cache_path(dir: &Path, file: &Path) -> Option<PathBuf> {
     let meta = std::fs::metadata(file).ok()?;
     let mtime = meta
         .modified()
@@ -35,7 +35,7 @@ pub(crate) fn cache_path(dir: &Path, file: &Path) -> Option<PathBuf> {
 }
 
 /// Ukuran gambar mini untuk video `w`×`h`: lebar `WIDTH` (tidak diperbesar), rasio dijaga, kelipatan 2.
-pub(crate) fn size_for(w: u32, h: u32) -> (u32, u32) {
+pub fn size_for(w: u32, h: u32) -> (u32, u32) {
     let tw = WIDTH.min(w).max(2) & !1;
     let th = u32::try_from(u64::from(h) * u64::from(tw) / u64::from(w.max(1)))
         .unwrap_or(2)
@@ -58,7 +58,7 @@ fn wait_async_done(bus: &gst::Bus) -> Result<(), String> {
 }
 
 /// Dekode satu frame dari `file` dan simpan sebagai PNG di `dest`.
-pub(crate) fn generate(
+pub fn generate(
     file: &Path,
     dest: &Path,
     dimensions: (u32, u32),

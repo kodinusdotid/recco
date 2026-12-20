@@ -27,7 +27,7 @@ fn failed(message: String, detail: &dyn std::fmt::Display) -> String {
 ///
 /// # Errors
 /// Pesan untuk pengguna bila gambar tidak dapat dibaca, dienkode, atau ditulis.
-pub(crate) fn save(png: &[u8], dest: &Path, export: ImageExport) -> Result<(u32, u32), String> {
+pub fn save(png: &[u8], dest: &Path, export: ImageExport) -> Result<(u32, u32), String> {
     let (bytes, size) = encode(png, export)?;
     if let Some(dir) = dest.parent() {
         std::fs::create_dir_all(dir).map_err(|e| {
@@ -58,7 +58,7 @@ pub(crate) fn save(png: &[u8], dest: &Path, export: ImageExport) -> Result<(u32,
 }
 
 /// Isi berkas dalam format `export` dan dimensinya.
-pub(crate) fn encode(png: &[u8], export: ImageExport) -> Result<(Vec<u8>, (u32, u32)), String> {
+pub fn encode(png: &[u8], export: ImageExport) -> Result<(Vec<u8>, (u32, u32)), String> {
     let format = export.format;
     // PNG dari sumber disalin apa adanya: tanpa enkode ulang, transparansi dan metadata tetap utuh.
     if format == ImageFormat::Png

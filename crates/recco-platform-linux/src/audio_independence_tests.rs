@@ -248,7 +248,7 @@ fn audio_independence_capture_never_interrupts_playback() {
 
     // Penangkapan ON: audio sistem ada di berkas, pemutaran tidak terganggu.
     let (on, peak_on) = record(&dir, &sink, true, &pid);
-    let info = crate::finalize::inspect(&on).unwrap();
+    let info = recco_gst::finalize::inspect(&on).unwrap();
     assert!(info.has_audio, "ON: berkas memuat audio");
     let peak_on = peak_on.expect("ON: level audio sistem dilaporkan");
     assert!(
@@ -258,13 +258,13 @@ fn audio_independence_capture_never_interrupts_playback() {
 
     // Penangkapan OFF: tidak ada trek audio; pemutaran tidak terganggu.
     let (off, peak_off) = record(&dir, &sink, false, &pid);
-    let info = crate::finalize::inspect(&off).unwrap();
+    let info = recco_gst::finalize::inspect(&off).unwrap();
     assert!(!info.has_audio, "OFF: berkas tanpa audio");
     assert!(peak_off.is_none());
 
     // ON lagi tanpa memulai ulang pemutar.
     let (again, _) = record(&dir, &sink, true, &pid);
-    assert!(crate::finalize::inspect(&again).unwrap().has_audio);
+    assert!(recco_gst::finalize::inspect(&again).unwrap().has_audio);
 
     assert_eq!(
         default_sink(),
@@ -370,7 +370,7 @@ fn audio_independence_removed_device_stops_cleanly_without_fallback() {
     match terminal {
         Some(RecordingEvent::Finished(r)) => {
             assert!(r.notice.is_some(), "pengguna diberi tahu");
-            assert!(crate::finalize::inspect(&r.path).unwrap().has_audio);
+            assert!(recco_gst::finalize::inspect(&r.path).unwrap().has_audio);
         }
         other => panic!("diharapkan rekaman tersimpan dengan pemberitahuan, dapat {other:?}"),
     }

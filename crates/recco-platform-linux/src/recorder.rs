@@ -16,12 +16,12 @@ use gst::prelude::*;
 use recco_platform::media::{RecordingControl, RecordingEvent, RecordingRequest, SourceKind};
 use recco_platform::{CaptureError, Receiver, Sender};
 
-use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
-use crate::finalize;
 use crate::follow_capture::{self, FollowConfig, FollowTarget};
 use crate::keystroke_overlay::Keys;
-use crate::pipeline::frame_from_sample;
 use crate::portal;
+use recco_gst::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
+use recco_gst::finalize;
+use recco_gst::pipeline::frame_from_sample;
 
 /// Sumber video.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -849,7 +849,7 @@ fn save_snapshot(
     .map_err(|e| fail(&e))?;
     let buf = png.buffer().ok_or_else(|| ENCODE.to_owned())?;
     let map = buf.map_readable().map_err(|e| fail(&e))?;
-    crate::image_export::save(map.as_slice(), dest, export)
+    recco_gst::image_export::save(map.as_slice(), dest, export)
 }
 
 impl Drop for LinuxRecording {

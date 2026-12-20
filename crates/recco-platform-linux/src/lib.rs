@@ -11,19 +11,15 @@ mod backend;
 mod cursor_meta;
 mod discovery;
 mod evdev;
-mod finalize;
 mod follow_capture;
 mod follow_frame;
 mod global_shortcuts;
 mod host_app;
-mod image_export;
 mod keystroke_overlay;
 mod memory;
-mod pipeline;
 mod portal;
 mod probe_ipc;
 mod recorder;
-mod thumbnail;
 
 use std::path::Path;
 
@@ -35,8 +31,8 @@ use recco_platform::media::{
 
 pub use backend::{LinuxCaptureBackend, ProbeInfo, Source};
 pub use host_app::register_host_app;
-pub use pipeline::{PipelineSpec, build_processing_description};
 pub use probe_ipc::{PROBE_ENV, child_main as media_probe_main};
+pub use recco_gst::pipeline::{PipelineSpec, build_processing_description};
 
 /// Implementasi `MediaPlatform` untuk Ubuntu (GNOME Wayland).
 #[derive(Debug, Default)]
@@ -88,11 +84,11 @@ impl MediaPlatform for LinuxMedia {
         container: Container,
         final_path: &Path,
     ) -> Result<RecordingResult, String> {
-        finalize::finalize(working, container, final_path)
+        recco_gst::finalize::finalize(working, container, final_path)
     }
 
     fn inspect(&self, path: &Path) -> Result<MediaInfo, String> {
-        finalize::inspect(path)
+        recco_gst::finalize::inspect(path)
     }
 
     fn describe(&self, paths: &[std::path::PathBuf], thumbnails: &Path) -> Vec<LibraryInfo> {
@@ -151,7 +147,7 @@ async fn screenshot(
     let png = std::fs::read(&src)
         .map_err(|e| screenshot_failed("Screenshot tidak dapat diambil. Coba lagi.", &e))?;
     // Dimensi dikembalikan dari gambar yang benar-benar dienkode, bukan dari permintaan.
-    image_export::save(&png, dest, export)
+    recco_gst::image_export::save(&png, dest, export)
 }
 
 #[cfg(test)]

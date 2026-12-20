@@ -9,8 +9,8 @@ use std::time::Duration;
 use gst::prelude::*;
 use recco_platform::media::{Preferences, RecordingRequest, SourceKind, resolve};
 
-use crate::discovery::run_to_eos;
 use crate::recorder::{PauseGate, build};
+use recco_gst::discovery::run_to_eos;
 
 /// Sumber putih live dengan capsfilter yang dapat diubah (meniru jendela yang diubah ukurannya).
 fn resizable_source(w: i32, h: i32) -> (gst::Element, gst::Element) {

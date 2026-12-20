@@ -16,8 +16,8 @@ use recco_platform::media::{
 };
 use recco_platform::{Receiver, media::RecordingControl};
 
-use crate::finalize;
 use crate::recorder::{self, AudioInput, Role, VideoInput};
+use recco_gst::finalize;
 
 fn inv() -> &'static MediaInventory {
     static INV: std::sync::OnceLock<MediaInventory> = std::sync::OnceLock::new();

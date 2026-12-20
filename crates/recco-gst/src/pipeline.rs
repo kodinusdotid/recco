@@ -42,7 +42,7 @@ pub fn build_processing_description(spec: &PipelineSpec) -> String {
 }
 
 /// Rakit pipeline: `source` ! pemrosesan ! appsink; frame dikirim ke `tx`.
-pub(crate) fn assemble(
+pub fn assemble(
     source: &gst::Element,
     spec: &PipelineSpec,
     tx: Sender<CaptureEvent>,
@@ -117,7 +117,7 @@ pub(crate) fn assemble(
 }
 
 /// Salin satu sample ke `VideoFrame` (satu salinan; data harus melewati batas thread).
-pub(crate) fn frame_from_sample(sample: &gst::Sample) -> Option<VideoFrame> {
+pub fn frame_from_sample(sample: &gst::Sample) -> Option<VideoFrame> {
     let caps = sample.caps()?;
     let info = gst_video::VideoInfo::from_caps(caps).ok()?;
     if info.format() != gst_video::VideoFormat::Bgrx {
