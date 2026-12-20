@@ -39,11 +39,11 @@ maintainer=${DEB_MAINTAINER:-$author}
 #   xdg-desktop-portal + backend ScreenCast/Screenshot/GlobalShortcuts (GNOME; backend lain yang menyediakan
 #                              xdg-desktop-portal-backend juga diterima)
 #   pipewire                   layanan sesi tempat portal membagikan layar dan audio
-runtime_depends="gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, xdg-desktop-portal, xdg-desktop-portal-gnome | xdg-desktop-portal-backend, pipewire"
-# Disarankan: encoder MP4. Tanpa ini Recco tetap merekam WebM/MKV (VP8/VP9 + Opus) dan hanya menawarkan yang ada.
-#   gstreamer1.0-plugins-ugly  x264enc (H.264)
-#   gstreamer1.0-libav         avenc_aac (AAC)
-recommends="gstreamer1.0-plugins-ugly, gstreamer1.0-libav"
+#   gstreamer1.0-plugins-ugly  x264enc (H.264) untuk MP4 dan MOV
+#   gstreamer1.0-libav         avenc_aac (AAC) untuk MP4 dan MOV
+# Encoder MP4/MOV wajib sejak 0.3.3 (sebelumnya Recommends): tanpa keduanya Recco hanya menawarkan WebM/MKV, dan
+# pemasangan dengan --no-install-recommends membuat MP4 hilang tanpa penjelasan.
+runtime_depends="gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, xdg-desktop-portal, xdg-desktop-portal-gnome | xdg-desktop-portal-backend, pipewire"
 # Opsional: encoder perangkat keras (VA-API, NVENC), openh264, x265.
 suggests="gstreamer1.0-plugins-bad"
 
@@ -86,7 +86,6 @@ Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $installed_kb
 Depends: $lib_depends, $runtime_depends
-Recommends: $recommends
 Suggests: $suggests
 Section: video
 Priority: optional
@@ -96,8 +95,7 @@ Description: Recco desktop screen recorder
  follows the mouse, with system audio and microphone. Uses the desktop
  screen-sharing portal and PipeWire, so it works on GNOME Wayland.
  .
- MP4 needs the H.264 and AAC encoders from the recommended packages; without
- them Recco records WebM and MKV.
+ Records MP4 and MOV (H.264 + AAC), WebM and MKV (VP8/VP9 + Opus).
 EOF
 
 # --- Keluaran ------------------------------------------------------------------------------------------------------
@@ -117,7 +115,6 @@ rustc: $(rustc --version 2>/dev/null || echo tidak-diketahui)
 profil cargo: release
 binary: $(file -b "$out/recco")
 Depends: $lib_depends, $runtime_depends
-Recommends: $recommends
 Suggests: $suggests
 EOF
 

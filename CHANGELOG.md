@@ -5,6 +5,11 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Diubah
+- Paket `.deb` kini langsung memasang encoder MP4 dan MOV (`gstreamer1.0-plugins-ugly` untuk H.264 dan
+  `gstreamer1.0-libav` untuk AAC) bersama dependensi lain. Sebelumnya keduanya hanya disarankan, sehingga
+  pemasangan dengan `--no-install-recommends` membuat Recco hanya menawarkan WebM dan MKV.
+
 ## [0.3.2] - 2026-12-20
 
 ### Diperbaiki

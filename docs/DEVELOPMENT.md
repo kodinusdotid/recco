@@ -144,10 +144,11 @@ seterusnya) tidak ikut dibersihkan, begitu juga entri `.desktop` build pengemban
 `Depends` pustaka bersama dihitung `dpkg-shlibdeps` dari binary rilis, jadi paket harus dibangun di distribusi
 tujuan (Ubuntu 26.10). Yang tidak terlihat oleh linker ditulis tangan di `scripts/package-deb.sh`:
 
-- Wajib: `gstreamer1.0-pipewire`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, `xdg-desktop-portal`,
-  `xdg-desktop-portal-gnome | xdg-desktop-portal-backend`, `pipewire`.
-- Disarankan (MP4): `gstreamer1.0-plugins-ugly` (x264), `gstreamer1.0-libav` (AAC). Tanpa keduanya Recco merekam
-  WebM/MKV.
+- Wajib: `gstreamer1.0-pipewire`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`,
+  `gstreamer1.0-plugins-ugly` (x264, untuk MP4/MOV), `gstreamer1.0-libav` (AAC, untuk MP4/MOV), `xdg-desktop-portal`,
+  `xdg-desktop-portal-gnome | xdg-desktop-portal-backend`, `pipewire`. `apt install ./recco_*.deb` memasang semuanya.
+- Tidak ikut paket: `build-essential`, `pkg-config`, dan paket `-dev`/`libclang-dev` di Prasyarat. Itu hanya untuk
+  mengompilasi Recco; pengguna paket `.deb` tidak membutuhkannya.
 - Opsional: `gstreamer1.0-plugins-bad` (encoder VA-API/NVENC, openh264, x265).
 
 Pemelihara di paket diambil dari `authors` Cargo.toml yang tidak memuat alamat email; isi `DEB_MAINTAINER="Nama
