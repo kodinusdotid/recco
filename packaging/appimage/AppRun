@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# AppRun Recco (dipasang scripts/package-appimage.sh setelah linuxdeploy; memuat hook linuxdeploy sendiri).
+#
+# Urutan: periksa glibc host, muat hook linuxdeploy (GTK, GStreamer), lalu timpa bagian yang tidak cocok untuk
+# Recco. Yang sengaja diambil dari host (ADR-0004 K4): libpipewire dan modul SPA, portal, Mesa/GL/EGL/DRM/GBM/VA,
+# libwayland.
+set -u
+
+APPDIR=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+export APPDIR
+
+# --- glibc --------------------------------------------------------------------------------------------------------
+# Tanpa pemeriksaan ini, glibc lama menghasilkan "version `GLIBC_2.xx' not found" dari loader, yang tidak menjelaskan
+# apa yang harus dilakukan pengguna.
+read_build() { sed -n "s/^$1=//p" "$APPDIR/.recco-build" 2>/dev/null; }
+need_glibc=$(read_build glibc)
+if [ -n "$need_glibc" ]; then
+  have_glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')
+  if [ -z "$have_glibc" ]; then
+    echo "Recco: AppImage ini membutuhkan glibc $need_glibc atau lebih baru, tetapi sistem ini tidak memakai glibc" >&2
+    echo "(mis. musl). Pasang Recco dari paket distro atau Flatpak." >&2
+    exit 127
+  fi
+  if [ "$(printf '%s\n%s\n' "$need_glibc" "$have_glibc" | sort -V | head -n1)" != "$need_glibc" ]; then
+    echo "Recco: AppImage ini membutuhkan glibc $need_glibc atau lebih baru; sistem ini memakai glibc $have_glibc." >&2
+    echo "Distro ini terlalu lama untuk AppImage Recco. Lihat docs/DEVELOPMENT.md (bagian AppImage) untuk distro yang" >&2
+    echo "didukung." >&2
+    exit 127
+  fi
+fi
+
+# --- Hook linuxdeploy -------------------------------------------------------------------------------------------------
+# Nilai milik pengguna disimpan dulu karena hook GTK menimpanya.
+user_gdk_backend=${GDK_BACKEND-}
+user_gtk_theme=${GTK_THEME-}
+for hook in "$APPDIR"/apprun-hooks/*.sh; do
+  [ -f "$hook" ] || continue
+  # shellcheck disable=SC1090
+  . "$hook"
+done
+
+# Hook GTK memaksa GDK_BACKEND=x11, sedangkan Recco adalah aplikasi Wayland (X11 hanya fallback GTK sendiri).
+if [ -n "$user_gdk_backend" ]; then export GDK_BACKEND=$user_gdk_backend; else unset GDK_BACKEND; fi
+# Hook GTK memaksa GTK_THEME=Adwaita:<varian>; libadwaita mengatur gayanya sendiri dan GTK_THEME merusaknya.
+if [ -n "$user_gtk_theme" ]; then export GTK_THEME=$user_gtk_theme; else unset GTK_THEME; fi
+
+# --- GStreamer ------------------------------------------------------------------------------------------------------
+# Hanya plugin bundel: plugin host dibangun untuk GStreamer host dan tidak dicampur (varian slim tidak pernah memuat
+# x264/libav dari host).
+export GST_PLUGIN_SYSTEM_PATH_1_0="$APPDIR/usr/lib/gstreamer-1.0"
+unset GST_PLUGIN_PATH GST_PLUGIN_PATH_1_0 GST_PLUGIN_SYSTEM_PATH
+scanner=$(find "$APPDIR/usr/lib" -type f -name gst-plugin-scanner 2>/dev/null | head -n1)
+if [ -n "$scanner" ]; then
+  export GST_PLUGIN_SCANNER_1_0="$scanner"
+  export GST_PLUGIN_SCANNER="$scanner"
+fi
+# Mount AppImage hanya-baca: registri di cache pengguna, satu berkas per build agar registri build lain tidak dipakai.
+cache_home=${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}
+registry_dir="$cache_home/recco/gstreamer-1.0"
+mkdir -p "$registry_dir" 2>/dev/null || registry_dir=${TMPDIR:-/tmp}
+export GST_REGISTRY_1_0="$registry_dir/registry-appimage-$(read_build id)-x86_64.bin"
+export GST_REGISTRY_REUSE_PLUGIN_SCANNER=no
+
+# --- GLib/GTK ---------------------------------------------------------------------------------------------------------
+# Modul GIO host (gvfs, dconf) dibangun untuk GLib host; memuatnya ke GLib bundel bisa crash. Folder bundel (boleh
+# kosong) dipakai sebagai gantinya. Recco tidak memakai GSettings untuk pengaturannya sendiri.
+export GIO_MODULE_DIR="$APPDIR/usr/lib/gio/modules"
+case ":${XDG_DATA_DIRS-}:" in
+  *":$APPDIR/usr/share:"*) ;;
+  *) export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac
+if [ -z "${GSETTINGS_SCHEMA_DIR-}" ] && [ -d "$APPDIR/usr/share/glib-2.0/schemas" ]; then
+  export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"
+fi
+
+# Penanda jenis paket untuk dialog Diagnostik; APPIMAGE diatur runtime, tapi tidak saat AppDir dijalankan langsung.
+export RECCO_PACKAGE=appimage
+
+exec "$APPDIR/usr/bin/recco" "$@"

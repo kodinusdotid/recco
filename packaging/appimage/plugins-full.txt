@@ -1,0 +1,4 @@
+# Tambahan varian full (RECCO_APPIMAGE_CODECS=full): x264 (GPL) dan gst-libav (avenc_aac; FFmpeg Debian dibangun
+# GPL dan tertaut ke x264/x265). Hanya untuk build lokal; tidak pernah diunggah CI (ADR-0004 K2).
+x264
+libav

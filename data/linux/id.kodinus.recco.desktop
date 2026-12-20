@@ -7,4 +7,5 @@ Icon=id.kodinus.recco
 Terminal=false
 Categories=GTK;AudioVideo;Recorder;
 StartupNotify=true
+StartupWMClass=id.kodinus.recco
 DBusActivatable=false

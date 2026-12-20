@@ -1,0 +1,39 @@
+# Plugin GStreamer di AppImage slim (nama berkas tanpa awalan libgst dan akhiran .so).
+# Hanya komponen tanpa keraguan lisensi di matriks L-1 (docs/codec-licensing-matrix.md): core, base, good;
+# VP8/VP9, Opus/Vorbis, Matroska/WebM. Tanda ? = opsional (dibundel bila ada di mesin build).
+#
+# core
+coreelements
+coretracers
+# base
+app
+audioconvert
+audiomixer
+audiorate
+audioresample
+audiotestsrc
+opus
+ogg
+overlaycomposition
+pbtypes
+playback
+typefindfunctions
+videoconvertscale
+videorate
+videotestsrc
+volume
+vorbis
+# good
+audioparsers
+debug
+flac?
+isomp4
+level
+matroska
+videocrop
+vpx
+# pipewiresrc; libpipewire diambil dari host (ADR-0004 K4)
+pipewire
+# Encoder perangkat keras: plugin hanya memuat libva/driver NVIDIA milik host saat dipakai (ADR-0004 K4).
+va?
+nvcodec?

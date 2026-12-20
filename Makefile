@@ -22,7 +22,7 @@ TARGET_DIR  ?= target
 DIST_DIR    ?= dist/release
 ENV         := source scripts/dev-env.sh &&
 
-.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release run run-release \
+.PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release build\:appimage test-appimage run run-release \
         verify boundaries audit deps system-test install-desktop uninstall-desktop sysroot clean
 
 ##@ Development
@@ -66,6 +66,14 @@ build-release: ## Build rilis yang dioptimalkan (binary saja)
 build\:release: ## Build rilis + paket .deb, checksum SHA-256, dan pemeriksaan paket di dist/release
 	$(ENV) $(CARGO) build -p $(PACKAGE) --release --locked $(CARGO_FLAGS)
 	bash scripts/package-deb.sh $(TARGET_DIR)/release/$(APP_NAME) $(DIST_DIR)
+
+build\:appimage: ## AppImage x86_64 + .zsync, checksum, dan uji isi di dist/release (RECCO_APPIMAGE_CODECS=slim|full)
+	$(ENV) $(CARGO) build -p $(PACKAGE) --release --locked $(CARGO_FLAGS)
+	bash scripts/package-appimage.sh $(TARGET_DIR)/release/$(APP_NAME) $(DIST_DIR)
+	bash scripts/test-appimage.sh $$(ls -t $(DIST_DIR)/Recco-*.AppImage | head -n1)
+
+test-appimage: ## Uji AppImage terbaru di dist/release; CONTAINERS=1 untuk uji di kontainer distro (docker/podman)
+	bash scripts/test-appimage.sh $(if $(CONTAINERS),--containers) $$(ls -t $(DIST_DIR)/Recco-*.AppImage | head -n1)
 
 run: build ## Build lalu jalankan Recco
 	$(ENV) $(TARGET_DIR)/$(call profile_dir,$(BUILD_PROFILE))/$(APP_NAME) $(RUN_ARGS)
