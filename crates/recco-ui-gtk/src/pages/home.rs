@@ -14,7 +14,7 @@ use recco_platform::{PixelFormat, VideoFrame};
 
 use super::{Folder, group, notice_label};
 use crate::icons;
-use crate::model::{AudioKind, PrimaryAction, Tone, ToolbarModel, audio_indicator, format_size};
+use crate::model::{PrimaryAction, ToolbarModel, format_size};
 use crate::session::{LOW_SPACE, LibraryItem, LibraryState};
 use crate::toolbar::modes;
 use crate::window::Ctx;
@@ -195,35 +195,6 @@ fn texture(f: &VideoFrame) -> Option<gdk::MemoryTexture> {
     ))
 }
 
-/// Format, fps, dan audio yang akan dipakai dalam dua kalimat, mis. "Disimpan sebagai MP4 dengan 30 fps. Audio
-/// sistem dan mikrofon ikut direkam." Format hanya disebut bila dapat dipenuhi.
-fn summary(c: &Ctx) -> String {
-    let s = c.settings();
-    let caps = c.caps();
-    let video = match c.selection().as_ref() {
-        Ok(sel) => tf!(
-            "home.summary.saved_as",
-            format = sel.container.label(),
-            fps = s.fps
-        ),
-        Err(_) => tf!("home.summary.recorded_at", fps = s.fps),
-    };
-    let on = |kind, enabled, cap| audio_indicator(kind, enabled, cap).tone == Tone::Ok;
-    let system = on(AudioKind::System, s.system_audio, &caps.system_audio);
-    let mic = on(AudioKind::Microphone, s.mic, &caps.microphone);
-    format!("{video} {}", audio_sentence(system, mic))
-}
-
-/// Kalimat tentang suara yang ikut direkam.
-fn audio_sentence(system: bool, mic: bool) -> &'static str {
-    match (system, mic) {
-        (true, true) => t!("home.audio.both"),
-        (true, false) => t!("home.audio.system_only"),
-        (false, true) => t!("home.audio.mic_only"),
-        (false, false) => t!("home.audio.none"),
-    }
-}
-
 /// Keterangan mode yang dipilih dan tombol mulai merekam (titik fokus layar). Selama merekam, kartu ini menampilkan
 /// status dan pratinjau kecil; tombol mulai disembunyikan karena STOP ada di bilah rekam.
 fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
@@ -238,11 +209,17 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         .css_classes(["recco-readiness-title"])
         .build();
     title.set_accessible_role(gtk::AccessibleRole::Heading);
-    let hint = gtk::Label::builder().xalign(0.0).wrap(true).build();
-    let detail = gtk::Label::builder()
+    let hint = gtk::Label::builder()
         .xalign(0.0)
         .wrap(true)
-        .css_classes(["dim-label"])
+        .css_classes(["recco-panel-hint"])
+        .build();
+    // Hanya terlihat selama hitung mundur sebelum merekam.
+    let countdown = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .visible(false)
+        .css_classes(["recco-panel-hint", "dim-label"])
         .build();
     let text = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -251,7 +228,7 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         .build();
     text.append(&title);
     text.append(&hint);
-    text.append(&detail);
+    text.append(&countdown);
     let head = gtk::Box::builder().spacing(12).build();
     head.append(&icon);
     head.append(&text);
@@ -278,15 +255,22 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
             });
     }
 
-    let rec_content = gtk::Box::builder().spacing(8).build();
+    let rec_content = gtk::Box::builder()
+        .spacing(8)
+        .halign(gtk::Align::Center)
+        .build();
     rec_content.append(&gtk::Image::from_icon_name(icons::RECORD));
     rec_content.append(&gtk::Label::new(Some(t!("home.record.start"))));
     let hero = gtk::Button::builder()
         .child(&rec_content)
         .css_classes(["recco-rec", "recco-hero"])
+        .hexpand(true)
         .action_name("win.toggle-record")
         .build();
-    let shot_content = gtk::Box::builder().spacing(8).build();
+    let shot_content = gtk::Box::builder()
+        .spacing(8)
+        .halign(gtk::Align::Center)
+        .build();
     shot_content.append(&gtk::Image::from_icon_name(icons::SCREENSHOT));
     shot_content.append(&gtk::Label::new(Some(t!("home.record.screenshot"))));
     let shot = gtk::Button::builder()
@@ -295,10 +279,10 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         .action_name("win.screenshot")
         .tooltip_text(t!("home.record.screenshot_tooltip"))
         .build();
-    // Satu grup tombol berbentuk pil: kedua tombol menempel, hanya ujung luar yang membulat.
+    // Satu grup tombol berbentuk pil selebar kartu: kedua tombol menempel, hanya ujung luar yang membulat. Mulai
+    // merekam mengisi sisa lebar; screenshot selebar isinya, atau selebar kartu saat sendirian (selama merekam).
     let actions = gtk::Box::builder()
         .margin_top(8)
-        .halign(gtk::Align::Start)
         .css_classes(["recco-action-group"])
         .build();
     actions.append(&hero);
@@ -318,8 +302,8 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
         let c = Rc::downgrade(ctx);
         let last = Rc::clone(&last);
         let hero = hero.clone();
-        let detail = detail.clone();
         let shot = shot.clone();
+        let countdown = countdown.clone();
         Rc::new(move || {
             let Some(c) = c.upgrade() else { return };
             let Some(m) = last.borrow().clone() else {
@@ -332,7 +316,7 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
                 .copied()
                 .unwrap_or(modes()[0]);
             icon.set_icon_name(Some(icon_name));
-            let (t, h, d) = match (m.primary, m.primary_enabled) {
+            let (t, h) = match (m.primary, m.primary_enabled) {
                 (PrimaryAction::Record, true) => (
                     mode_title.to_owned(),
                     tf!(
@@ -340,26 +324,23 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
                         mode = mode_sub,
                         hint = mode_hint(mode)
                     ),
-                    summary(&c),
                 ),
                 (PrimaryAction::Record, false) => (
                     t!("home.record.cannot").to_owned(),
                     m.primary_reason.clone().unwrap_or_default(),
-                    String::new(),
                 ),
                 (PrimaryAction::Stop, _) => (
                     m.ui_state.label().to_owned(),
                     m.primary_reason.clone().unwrap_or_default(),
-                    summary(&c),
                 ),
             };
             title.set_label(&t);
             hint.set_label(&h);
             hint.set_visible(!h.is_empty());
-            detail.set_label(&d);
-            detail.set_visible(!d.is_empty());
+            countdown.set_visible(false);
             hero.set_visible(m.primary == PrimaryAction::Record);
             // Selama merekam tombol mulai disembunyikan; screenshot sendirian menjadi pil utuh.
+            shot.set_hexpand(!hero.is_visible());
             if hero.is_visible() {
                 shot.remove_css_class("alone");
             } else {
@@ -381,8 +362,8 @@ fn mode_panel(ctx: &Rc<Ctx>) -> gtk::Box {
     }
     ctx.on_settings(move |_| refresh());
     ctx.countdown.connect(move |n| {
-        detail.set_visible(true);
-        detail.set_label(&tn!("home.record.countdown", *n));
+        countdown.set_visible(true);
+        countdown.set_label(&tn!("home.record.countdown", *n));
     });
     card
 }

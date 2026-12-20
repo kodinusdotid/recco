@@ -23,16 +23,6 @@ window = "Jendelanya dipilih di dialog sistem saat rekaman dimulai."
 region = "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya."
 mouse = "Pilih layar di dialog sistem. Area rekaman bergerak mengikuti tetikus di layar itu."
 
-[summary]
-saved_as = "Disimpan sebagai {format} dengan {fps} fps."
-recorded_at = "Direkam dengan {fps} fps."
-
-[audio]
-both = "Audio sistem dan mikrofon ikut direkam."
-system_only = "Audio sistem ikut direkam, mikrofon tidak."
-mic_only = "Mikrofon ikut direkam, audio sistem tidak."
-none = "Tanpa suara: audio sistem dan mikrofon tidak direkam."
-
 [duration]
 hours = "{n} jam"
 minutes = "{n} menit"

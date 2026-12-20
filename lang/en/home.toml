@@ -29,16 +29,6 @@ window = "You choose the window in the system dialog when recording starts."
 region = "Choose a screen in the system dialog, then drag a box over its picture."
 mouse = "Choose a screen in the system dialog. The recorded area moves with the mouse on that screen."
 
-[summary]
-saved_as = "Saved as {format} at {fps} fps."
-recorded_at = "Recorded at {fps} fps."
-
-[audio]
-both = "System audio and the microphone are recorded too."
-system_only = "System audio is recorded too, the microphone isn't."
-mic_only = "The microphone is recorded too, system audio isn't."
-none = "No sound: system audio and the microphone aren't recorded."
-
 [duration]
 pair = "{first} {second}"
 

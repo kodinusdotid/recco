@@ -16,6 +16,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   menghasilkan huruf besar dan simbol, Backspace menghapus huruf terakhir, dan teks yang panjang menampilkan bagian
   terakhirnya. Kombinasi seperti Ctrl + S serta tombol seperti Enter, Tab, Esc, panah, dan F1 tetap tampil sebagai
   tombol. Huruf mengikuti tata letak keyboard US, dan Caps Lock belum diperhitungkan.
+- Kartu mode di Beranda lebih ringkas. Kalimat tentang format, frame rate, dan audio dihapus, tombol Mulai merekam
+  dan Ambil screenshot kini selebar kartu, dan baris keterangannya lebih lega.
 
 ## [0.2.2] - 2026-12-20
 

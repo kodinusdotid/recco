@@ -258,6 +258,7 @@ button.recco-mode-tile:checked image { color: var(--accent-color); }
 button.recco-mode-tile:checked label { font-weight: 700; }
 button.recco-mode-tile:disabled { opacity: 0.55; }
 .recco-panel-icon { color: var(--accent-color); margin-top: 2px; }
+.recco-panel-hint { line-height: 1.2; }
 
 /* Grup tombol di tab Rekam: Mulai merekam (oranye, tindakan utama) dan Ambil screenshot (netral) menempel menjadi
    satu pil. Hanya ujung luar yang membulat; garis 1 px di antara keduanya memisahkan dua tindakan. Tinggi 44 px. */
