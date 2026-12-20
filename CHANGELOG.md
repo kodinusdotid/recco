@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.3.0] - 2026-12-20
+
 ### Ditambahkan
 - Antarmuka tersedia dalam Bahasa Indonesia dan English. Pilihan Bahasa ada di Umum, bawaannya mengikuti bahasa
   sistem, dan perubahan berlaku setelah Recco dibuka ulang. Bila bahasa sistem bukan salah satu dari keduanya,
@@ -149,7 +151,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.2.2...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.0
 [0.2.2]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.2
 [0.2.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.2.0
