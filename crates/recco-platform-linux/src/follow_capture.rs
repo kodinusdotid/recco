@@ -49,8 +49,7 @@ pub(crate) enum FollowTarget {
     Name(String),
 }
 
-/// Frame keluaran terakhir (berbagi buffer, tanpa salin) untuk screenshot area yang sedang direkam.
-pub(crate) type LastFrame = Arc<Mutex<Option<gst::Sample>>>;
+pub(crate) use recco_gst::recorder::LastFrame;
 
 /// Konfigurasi sesi.
 #[derive(Debug, Clone)]
@@ -138,22 +137,6 @@ impl Drop for FollowCapture {
             "statistik Sekitar Tetikus"
         );
     }
-}
-
-/// `appsrc` untuk sumber ini (caps diisi setelah format disepakati).
-pub(crate) fn make_appsrc() -> Result<gst_app::AppSrc, String> {
-    let src = gst::ElementFactory::make("appsrc")
-        .name("vsrc")
-        .build()
-        .map_err(|e| format!("elemen appsrc tidak tersedia: {e}"))?
-        .downcast::<gst_app::AppSrc>()
-        .map_err(|_| "appsrc bukan AppSrc".to_owned())?;
-    src.set_is_live(true);
-    src.set_do_timestamp(true);
-    src.set_format(gst::Format::Time);
-    src.set_property("max-buffers", 4u64);
-    src.set_property_from_str("leaky-type", "downstream");
-    Ok(src)
 }
 
 /// Mulai thread pembaca. `appsrc` harus sudah di pipeline yang berjalan.

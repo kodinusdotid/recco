@@ -19,7 +19,9 @@ use recco_platform::media::{
     Preferences, RecordingControl, RecordingEvent, RecordingRequest, SourceKind, resolve,
 };
 
-use crate::recorder::{self, AudioInput, Role, VideoInput};
+use recco_gst::recorder::{self, AudioInput, Role, SyntheticVideo};
+
+use crate::video::LinuxSources;
 
 struct Kill(Child);
 impl Drop for Kill {
@@ -126,7 +128,14 @@ fn record(dir: &Path, sink: &str, capture: bool, pid: &str) -> (PathBuf, Option<
         vec![]
     };
     let (tx, rx) = recco_platform::bounded(64);
-    let s = recorder::start(req, VideoInput::Synthetic, audio, tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        audio,
+        std::sync::Arc::new(LinuxSources),
+        tx,
+    )
+    .unwrap();
     let mut peak: Option<f64> = None;
     let mut pump = |d: Duration| {
         let start = Instant::now();
@@ -328,8 +337,9 @@ fn audio_independence_removed_device_stops_cleanly_without_fallback() {
     let (tx, rx) = recco_platform::bounded(64);
     let _s = recorder::start(
         req,
-        VideoInput::Synthetic,
+        SyntheticVideo,
         vec![(Role::System, AudioInput::Monitor(format!("{sink}.monitor")))],
+        std::sync::Arc::new(LinuxSources),
         tx,
     )
     .unwrap();

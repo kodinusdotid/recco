@@ -1,10 +1,12 @@
-//! Perekam: portal ScreenCast → pipewiresrc (+ pulsesrc audio sistem/mikrofon) → encoder → berkas kerja MKV.
+//! Perekam: sumber video dan audio milik OS → crop/skala → encoder → berkas kerja MKV, lalu finalisasi.
+//!
+//! Sama di semua OS (ADR-0004 K5). Yang berbeda per OS hanya sumbernya: [`VideoBackend`] (Linux: portal ScreenCast +
+//! `pipewiresrc`; Windows/macOS: elemen tangkap layar GStreamer) dan [`Sources`] (sumber audio, pembaca tombol).
 //!
 //! Thread model sama dengan sesi pratinjau: satu thread `recco-record` per sesi menjalankan loop async; perintah
 //! UI (stop/jeda/lanjut) masuk lewat kanal berbatas. Kejadian akhir (`Finished`/`Failed`) selalu dikirim.
 //! Semua sumber live memakai jam sistem sehingga timestamp video dan audio berada pada satu garis waktu.
 
-use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,55 +16,162 @@ use futures_lite::StreamExt;
 use futures_lite::future::{or, pending};
 use gst::prelude::*;
 use recco_platform::media::{RecordingControl, RecordingEvent, RecordingRequest, SourceKind};
-use recco_platform::{CaptureError, Receiver, Sender};
+use recco_platform::{CaptureError, Receiver, Sender, VideoFrame};
 
-use crate::follow_capture::{self, FollowConfig, FollowTarget};
-use crate::portal;
-use recco_gst::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
-use recco_gst::finalize;
-use recco_gst::keystroke_overlay::Keys;
-use recco_gst::pipeline::frame_from_sample;
+use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
+use crate::finalize;
+use crate::keystroke_overlay::{KeyReader, Keys};
+use crate::pipeline::frame_from_sample;
 
-/// Sumber video.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum VideoInput {
-    /// Dialog portal (jalur produk).
-    Portal(SourceKind),
-    /// `videotestsrc` live (uji otomatis; tidak menyentuh layar).
-    #[cfg_attr(not(test), allow(dead_code))]
-    Synthetic,
-    /// Sekitar Tetikus dari node video uji lokal bernama ini (uji otomatis; bukan layar, tanpa portal).
-    #[cfg(test)]
-    FollowTest(String),
+/// Frame keluaran terakhir (berbagi buffer, tanpa salin) untuk screenshot area yang sedang direkam (Sekitar Tetikus).
+pub type LastFrame = Arc<Mutex<Option<gst::Sample>>>;
+
+/// Selesai saat pengguna menekan STOP (atau UI pergi) selama sumber dipilih.
+pub struct Cancel<'a>(&'a Receiver<Cmd>);
+
+impl Cancel<'_> {
+    /// Tunggu perintah apa pun dari UI; dipakai untuk membatalkan dialog pemilihan sumber.
+    pub async fn wait(&self) {
+        let _ = self.0.recv().await;
+    }
+}
+
+/// Selesai (satu item) bila sumber ditutup dari luar, mis. berbagi layar dihentikan dari GNOME.
+pub type ClosedSignal<'a> = std::pin::Pin<Box<dyn futures_lite::Stream<Item = ()> + 'a>>;
+
+/// Sumber video satu sesi rekaman, milik OS. Dibuat per sesi dan dipindah ke thread perekam; `close` selalu
+/// dipanggil di akhir sesi, juga bila `open` gagal atau dibatalkan. Metode selain `close` menerima `&self` karena
+/// sinyal penutupan dari `open` dapat meminjam sumber selama rekaman.
+#[allow(
+    async_fn_in_trait,
+    reason = "hanya dipakai generik di thread perekam; future tidak perlu Send"
+)]
+pub trait VideoBackend: Send + 'static {
+    /// Pilih dan buka sumber (dialog sistem bila ada). `Ok` membawa sinyal penutupan dari luar bila OS punya;
+    /// `Err` = kejadian akhir tanpa berkas (dibatalkan, ditolak).
+    async fn open<'s>(
+        &'s self,
+        req: &RecordingRequest,
+        tx: &Sender<RecordingEvent>,
+        cancel: Cancel<'_>,
+    ) -> Result<Option<ClosedSignal<'s>>, RecordingEvent>;
+
+    /// Elemen sumber video bernama `vsrc`. Dapat dipanggil lebih dari sekali (frame pemilihan wilayah, lalu rekaman).
+    ///
+    /// # Errors
+    /// Alasan teknis bila elemen tidak dapat dibuat.
+    fn make(&self) -> Result<gst::Element, String>;
+
+    /// Satu frame BGRx resolusi penuh untuk memilih wilayah. Memblokir sampai frame tiba atau 10 s.
+    ///
+    /// # Errors
+    /// Alasan teknis bila tidak ada frame.
+    fn grab_frame(&self) -> Result<VideoFrame, String> {
+        grab_frame(self.make()?)
+    }
+
+    /// `true` bila sumber mendorong frame sendiri ke `appsrc` (Sekitar Tetikus); [`Self::start_appsrc`] lalu
+    /// dipanggil setelah pipeline berjalan.
+    fn uses_appsrc(&self) -> bool {
+        false
+    }
+
+    /// Mulai pembaca yang mendorong ke `appsrc`, setelah pipeline PLAYING. Pembaca berhenti saat nilai yang
+    /// dikembalikan di-drop, sebelum pipeline dihentikan.
+    ///
+    /// # Errors
+    /// Alasan teknis bila pembaca tidak dapat dimulai.
+    fn start_appsrc(
+        &self,
+        _appsrc: gst_app::AppSrc,
+        _last: LastFrame,
+    ) -> Result<Box<dyn Send>, String> {
+        Err("sumber ini tidak memakai appsrc".to_owned())
+    }
+
+    /// Tutup sumber daya sesi (sesi portal, fd).
+    async fn close(&mut self) {}
+}
+
+/// Layanan OS selain video: sumber audio dan pembaca tombol overlay.
+pub trait Sources: Send + Sync + 'static {
+    /// Elemen sumber audio untuk perangkat atau keluaran sistem (`AudioInput::Synthetic` ditangani perekam).
+    ///
+    /// # Errors
+    /// Alasan teknis bila sumber tidak dapat dibuat.
+    fn audio(&self, role: Role, input: &AudioInput) -> Result<gst::Element, String>;
+
+    /// Pembaca tombol untuk overlay keystroke.
+    fn keys(&self) -> Arc<dyn KeyReader>;
+}
+
+/// Tanpa audio perangkat dan tanpa pembaca tombol (uji dengan sumber sintetis).
+#[derive(Debug, Default)]
+pub struct NoSources;
+
+impl Sources for NoSources {
+    fn audio(&self, role: Role, _input: &AudioInput) -> Result<gst::Element, String> {
+        Err(format!("sumber {} tidak tersedia", role.label()))
+    }
+    fn keys(&self) -> Arc<dyn KeyReader> {
+        Arc::new(crate::keystroke_overlay::NoKeyReader)
+    }
+}
+
+/// `videotestsrc` live (uji otomatis; tidak menyentuh layar).
+#[derive(Debug, Default)]
+pub struct SyntheticVideo;
+
+impl VideoBackend for SyntheticVideo {
+    async fn open<'s>(
+        &'s self,
+        _req: &RecordingRequest,
+        _tx: &Sender<RecordingEvent>,
+        _cancel: Cancel<'_>,
+    ) -> Result<Option<ClosedSignal<'s>>, RecordingEvent> {
+        Ok(None)
+    }
+
+    fn make(&self) -> Result<gst::Element, String> {
+        let s = el("videotestsrc", Some("vsrc"))?;
+        s.set_property("is-live", true);
+        s.set_property_from_str("pattern", "ball");
+        Ok(s)
+    }
 }
 
 /// Sumber audio.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum AudioInput {
-    /// Perangkat pulse/PipeWire (`"default"` = default).
+pub enum AudioInput {
+    /// Perangkat masukan (`"default"` = default sistem); ID dari inventaris OS.
     Device(String),
     /// Keluaran sistem (monitor; `"default"` = keluaran default).
     Monitor(String),
     /// `audiotestsrc` live dengan frekuensi ini (uji otomatis).
-    #[cfg_attr(not(test), allow(dead_code))]
     Synthetic(f64),
 }
 
 /// Peran sumber audio (untuk level dan pesan galat).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Role {
+pub enum Role {
+    /// Suara sistem (keluaran).
     System,
+    /// Mikrofon.
     Microphone,
 }
 
 impl Role {
-    fn name(self) -> &'static str {
+    /// Nama pendek untuk nama elemen (`asrc_<nama>`, `level_<nama>`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
         match self {
             Self::System => "system",
             Self::Microphone => "mic",
         }
     }
-    fn label(self) -> &'static str {
+    /// Nama dalam kalimat log dan pesan.
+    #[must_use]
+    pub fn label(self) -> &'static str {
         match self {
             Self::System => "audio sistem",
             Self::Microphone => "mikrofon",
@@ -94,24 +203,24 @@ pub(crate) struct PauseGate {
 }
 
 impl PauseGate {
-    pub(crate) fn pause(&mut self, now: u64) {
+    pub fn pause(&mut self, now: u64) {
         if !self.is_paused() {
             self.spans.push((now, None));
         }
     }
 
-    pub(crate) fn resume(&mut self, now: u64) {
+    pub fn resume(&mut self, now: u64) {
         if let Some((start, end @ None)) = self.spans.last_mut() {
             *end = Some(now.max(*start));
         }
     }
 
-    pub(crate) fn is_paused(&self) -> bool {
+    pub fn is_paused(&self) -> bool {
         self.spans.last().is_some_and(|(_, e)| e.is_none())
     }
 
     /// `None` = buang (di dalam jeda); `Some(geser)` = kurangi timestamp sebesar `geser`.
-    pub(crate) fn decide(&self, rt: u64) -> Option<u64> {
+    pub fn decide(&self, rt: u64) -> Option<u64> {
         let mut shift = 0;
         for &(start, end) in &self.spans {
             match end {
@@ -124,7 +233,7 @@ impl PauseGate {
     }
 
     /// Waktu yang benar-benar terekam sampai running time `now` (beku selama jeda).
-    pub(crate) fn recorded(&self, now: u64) -> u64 {
+    pub fn recorded(&self, now: u64) -> u64 {
         let paused: u64 = self
             .spans
             .iter()
@@ -284,7 +393,7 @@ fn install_crop(pad: &gst::Pad, vcrop: &gst::Element, region: Option<CropRect>) 
 
 /// Ukuran keluaran Sekitar Tetikus: ukuran pilihan, genap, diperkecil agar muat di layar yang dipilih bila ukurannya
 /// diketahui dari portal.
-pub(crate) fn follow_out(size: (u32, u32), stream: Option<(u32, u32)>) -> (u32, u32) {
+pub fn follow_out(size: (u32, u32), stream: Option<(u32, u32)>) -> (u32, u32) {
     match stream {
         Some(d) if d.0 >= 2 && d.1 >= 2 => recco_core::follow::fit_within(size, d),
         _ => (size.0.max(2) & !1, size.1.max(2) & !1),
@@ -629,129 +738,74 @@ fn add_preview(
         .map_err(|e| format!("link pratinjau: {e}"))
 }
 
-/// Buat elemen sumber audio.
-pub(crate) fn audio_source(role: Role, input: &AudioInput) -> Result<gst::Element, String> {
-    let n = role.name();
+/// Buat elemen sumber audio: sintetis di sini, perangkat lewat `sources` milik OS.
+fn audio_source(
+    role: Role,
+    input: &AudioInput,
+    sources: &dyn Sources,
+) -> Result<gst::Element, String> {
     match input {
         AudioInput::Synthetic(freq) => {
-            let s = el("audiotestsrc", Some(&format!("asrc_{n}")))?;
+            let s = el("audiotestsrc", Some(&format!("asrc_{}", role.name())))?;
             s.set_property("is-live", true);
             s.set_property("freq", *freq);
             s.set_property("volume", 0.3f64);
             Ok(s)
         }
-        AudioInput::Device(dev) | AudioInput::Monitor(dev) => {
-            let s = el("pipewiresrc", Some(&format!("asrc_{n}")))?;
-            let props = audio_stream_properties(role, input);
-            tracing::debug!(%props, "properti stream audio");
-            let props: gst::Structure = props
-                .parse()
-                .map_err(|e| format!("properti stream audio tidak sah: {e}"))?;
-            s.set_property("stream-properties", &props);
-            if let Some(target) = audio_target(input, dev) {
-                s.set_property("target-object", target);
-            }
-            s.set_property("do-timestamp", true);
-            Ok(s)
-        }
+        AudioInput::Device(_) | AudioInput::Monitor(_) => sources.audio(role, input),
     }
 }
 
-/// Node tujuan: `None` = default sistem. Monitor keluaran dipanggil dengan nama sink (ID inventaris memakai
-/// akhiran `.monitor` gaya PulseAudio).
-fn audio_target<'a>(input: &AudioInput, dev: &'a str) -> Option<&'a str> {
-    if dev == "default" {
-        return None;
-    }
-    Some(match input {
-        AudioInput::Monitor(_) => dev.strip_suffix(".monitor").unwrap_or(dev),
-        _ => dev,
-    })
-}
-
-/// Properti stream PipeWire. Perangkat yang dipilih eksplisit **tidak pernah** jatuh ke perangkat lain: tanpa
-/// `node.dont-fallback`, target yang tidak ada membuat WirePlumber menyambungkan stream ke sumber default (mis.
-/// mikrofon headset, yang juga memaksa profil Bluetooth berpindah dan mengganggu pemutaran); tanpa
-/// `node.dont-reconnect`, perangkat yang dicabut membuat stream dipindah ke sumber default secara diam-diam.
-/// Dengan keduanya, perangkat hilang = galat jelas dan rekaman disimpan sampai titik itu.
-pub(crate) fn audio_stream_properties(role: Role, input: &AudioInput) -> String {
-    let explicit =
-        matches!(input, AudioInput::Device(d) | AudioInput::Monitor(d) if d != "default");
-    let mut p = format!(
-        "props,node.name=recco-capture-{},media.name=\"Recco {}\",media.role=Production,node.dont-reconnect=true",
-        role.name(),
-        role.label()
+/// Satu frame BGRx resolusi penuh dari `src` (untuk memilih wilayah). Memblokir sampai frame tiba atau 10 s.
+///
+/// # Errors
+/// Alasan teknis bila pipeline tidak dapat dimulai atau tidak ada frame.
+pub fn grab_frame(src: gst::Element) -> Result<VideoFrame, String> {
+    let p = gst::Pipeline::new();
+    let conv = el("videoconvert", None)?;
+    let caps = el("capsfilter", None)?;
+    caps.set_property(
+        "caps",
+        gst::Caps::builder("video/x-raw")
+            .field("format", "BGRx")
+            .build(),
     );
-    if explicit {
-        p.push_str(",node.dont-fallback=true");
-    }
-    if matches!(input, AudioInput::Monitor(_)) {
-        // Rekam monitor keluaran (tidak membuat/menyentuh stream pemutaran).
-        p.push_str(",stream.capture.sink=true");
-    }
-    p
+    let sink = el("appsink", None)?;
+    let appsink = sink
+        .clone()
+        .downcast::<gst_app::AppSink>()
+        .map_err(|_| "appsink bukan AppSink".to_string())?;
+    appsink.set_max_buffers(1);
+    appsink.set_drop(true);
+    appsink.set_sync(false);
+    p.add_many([&src, &conv, &caps, &sink])
+        .map_err(|e| e.to_string())?;
+    gst::Element::link_many([&src, &conv, &caps, &sink]).map_err(|e| e.to_string())?;
+    p.set_state(gst::State::Playing)
+        .map_err(|e| format!("frame monitor tidak dapat diambil: {e}"))?;
+    let sample = appsink.try_pull_sample(gst::ClockTime::from_seconds(10));
+    let _ = p.set_state(gst::State::Null);
+    let sample = sample.ok_or("tidak ada frame dari monitor dalam 10 detik")?;
+    frame_from_sample(&sample).ok_or_else(|| "frame monitor tidak dapat dibaca".to_owned())
 }
 
-/// Cara membuat elemen sumber video (dapat dibuat lebih dari sekali: frame pemilihan wilayah, lalu rekaman).
-enum SrcSpec {
-    Synthetic,
-    PipeWire {
-        fd: std::os::fd::RawFd,
-        path: String,
-    },
-}
-
-impl SrcSpec {
-    fn make(&self) -> Result<gst::Element, String> {
-        match self {
-            Self::Synthetic => {
-                let s = el("videotestsrc", Some("vsrc"))?;
-                s.set_property("is-live", true);
-                s.set_property_from_str("pattern", "ball");
-                Ok(s)
-            }
-            Self::PipeWire { fd, path } => {
-                let s = el("pipewiresrc", Some("vsrc"))?;
-                // pipewiresrc menduplikasi fd; fd asli tetap milik sesi.
-                s.set_property("fd", *fd);
-                s.set_property("path", path.as_str());
-                s.set_property("do-timestamp", true);
-                s.set_property("keepalive-time", 1000i32);
-                Ok(s)
-            }
-        }
-    }
-
-    /// Satu frame BGRx resolusi penuh (untuk memilih wilayah). Memblokir sampai frame tiba atau 10 s.
-    fn grab_frame(&self) -> Result<recco_platform::VideoFrame, String> {
-        let p = gst::Pipeline::new();
-        let src = self.make()?;
-        let conv = el("videoconvert", None)?;
-        let caps = el("capsfilter", None)?;
-        caps.set_property(
-            "caps",
-            gst::Caps::builder("video/x-raw")
-                .field("format", "BGRx")
-                .build(),
-        );
-        let sink = el("appsink", None)?;
-        let appsink = sink
-            .clone()
-            .downcast::<gst_app::AppSink>()
-            .map_err(|_| "appsink bukan AppSink".to_string())?;
-        appsink.set_max_buffers(1);
-        appsink.set_drop(true);
-        appsink.set_sync(false);
-        p.add_many([&src, &conv, &caps, &sink])
-            .map_err(|e| e.to_string())?;
-        gst::Element::link_many([&src, &conv, &caps, &sink]).map_err(|e| e.to_string())?;
-        p.set_state(gst::State::Playing)
-            .map_err(|e| format!("frame monitor tidak dapat diambil: {e}"))?;
-        let sample = appsink.try_pull_sample(gst::ClockTime::from_seconds(10));
-        let _ = p.set_state(gst::State::Null);
-        let sample = sample.ok_or("tidak ada frame dari monitor dalam 10 detik")?;
-        frame_from_sample(&sample).ok_or_else(|| "frame monitor tidak dapat dibaca".to_owned())
-    }
+/// `appsrc` bernama `vsrc` untuk sumber yang mendorong frame sendiri (caps diisi setelah format disepakati).
+///
+/// # Errors
+/// Alasan teknis bila elemen `appsrc` tidak tersedia.
+pub fn make_appsrc() -> Result<gst_app::AppSrc, String> {
+    let src = gst::ElementFactory::make("appsrc")
+        .name("vsrc")
+        .build()
+        .map_err(|e| format!("elemen appsrc tidak tersedia: {e}"))?
+        .downcast::<gst_app::AppSrc>()
+        .map_err(|_| "appsrc bukan AppSrc".to_owned())?;
+    src.set_is_live(true);
+    src.set_do_timestamp(true);
+    src.set_format(gst::Format::Time);
+    src.set_property("max-buffers", 4u64);
+    src.set_property_from_str("leaky-type", "downstream");
+    Ok(src)
 }
 
 enum Cmd {
@@ -766,7 +820,7 @@ struct Shared {
     pipeline: Mutex<Option<gst::Pipeline>>,
     gate: Arc<Mutex<PauseGate>>,
     /// Frame terakhir Sekitar Tetikus (kosong untuk mode lain).
-    follow_last: follow_capture::LastFrame,
+    follow_last: LastFrame,
     /// Overlay keystroke sesi ini, bila dipasang.
     keys: Mutex<Option<Arc<Keys>>>,
 }
@@ -778,13 +832,13 @@ impl Shared {
     }
 }
 
-/// Kendali sesi rekaman Linux.
-pub(crate) struct LinuxRecording {
+/// Kendali satu sesi rekaman.
+pub struct GstRecording {
     cmd: Sender<Cmd>,
     shared: Arc<Shared>,
 }
 
-impl RecordingControl for LinuxRecording {
+impl RecordingControl for GstRecording {
     fn stop(&self) {
         let _ = self.cmd.try_send(Cmd::Stop);
     }
@@ -849,23 +903,28 @@ fn save_snapshot(
     .map_err(|e| fail(&e))?;
     let buf = png.buffer().ok_or_else(|| ENCODE.to_owned())?;
     let map = buf.map_readable().map_err(|e| fail(&e))?;
-    recco_gst::image_export::save(map.as_slice(), dest, export)
+    crate::image_export::save(map.as_slice(), dest, export)
 }
 
-impl Drop for LinuxRecording {
+impl Drop for GstRecording {
     /// UI pergi: hentikan dan finalisasi di latar (berkas tidak ditinggalkan setengah jadi).
     fn drop(&mut self) {
         let _ = self.cmd.try_send(Cmd::Stop);
     }
 }
 
-/// Mulai sesi. Kembali segera; kemajuan lewat `events`.
-pub(crate) fn start(
+/// Mulai sesi dengan sumber video `video`, sumber audio `audio` (dibuat lewat `sources`). Kembali segera;
+/// kemajuan lewat `events`.
+///
+/// # Errors
+/// GStreamer tidak dapat diinisialisasi atau thread perekam tidak dapat dibuat.
+pub fn start<V: VideoBackend>(
     req: RecordingRequest,
-    video: VideoInput,
+    video: V,
     audio: Vec<(Role, AudioInput)>,
+    sources: Arc<dyn Sources>,
     events: Sender<RecordingEvent>,
-) -> Result<LinuxRecording, String> {
+) -> Result<GstRecording, String> {
     gst::init().map_err(|e| format!("GStreamer tidak dapat diinisialisasi: {e}"))?;
     let (cmd_tx, cmd_rx) = recco_platform::bounded(8);
     let shared = Arc::new(Shared::default());
@@ -873,17 +932,26 @@ pub(crate) fn start(
     std::thread::Builder::new()
         .name("recco-record".into())
         .spawn(move || {
-            let last = async_io::block_on(run(req, video, audio, &events, cmd_rx, thread_shared));
+            let last = async_io::block_on(run(
+                req,
+                video,
+                audio,
+                &*sources,
+                &events,
+                cmd_rx,
+                thread_shared,
+            ));
             async_io::block_on(send(&events, last));
         })
         .map_err(|e| format!("thread perekam gagal dibuat: {e}"))?;
-    Ok(LinuxRecording {
+    Ok(GstRecording {
         cmd: cmd_tx,
         shared,
     })
 }
 
-async fn send(tx: &Sender<RecordingEvent>, ev: RecordingEvent) {
+/// Kirim kejadian ke UI; menyerah setelah 2 s bila UI tidak menerima (rekaman tidak pernah tertahan UI).
+pub async fn send(tx: &Sender<RecordingEvent>, ev: RecordingEvent) {
     let sent = or(async { tx.send(ev).await.is_ok() }, async {
         async_io::Timer::after(EVENT_SEND_TIMEOUT).await;
         false
@@ -891,26 +959,6 @@ async fn send(tx: &Sender<RecordingEvent>, ev: RecordingEvent) {
     .await;
     if !sent {
         tracing::debug!("kejadian rekaman tidak terkirim (UI tidak menerima)");
-    }
-}
-
-/// Sumber daya portal yang ditutup di akhir sesi.
-#[derive(Default)]
-struct PortalRes {
-    session: Option<ashpd::desktop::Session<ashpd::desktop::screencast::Screencast>>,
-    fd: Option<OwnedFd>,
-}
-
-impl PortalRes {
-    async fn close(&mut self) {
-        if let Some(s) = self.session.take() {
-            let _ = or(async { s.close().await.ok() }, async {
-                async_io::Timer::after(Duration::from_secs(2)).await;
-                None
-            })
-            .await;
-        }
-        self.fd = None;
     }
 }
 
@@ -926,13 +974,18 @@ enum End {
 }
 
 /// Pesan bila komponen perekam tidak dapat dijalankan (elemen hilang, negosiasi gagal, dsb.).
-const START_FAILED: &str = "Rekaman tidak dapat dimulai karena komponen perekam di komputer ini tidak dapat dijalankan \
+pub const START_FAILED: &str = "Rekaman tidak dapat dimulai karena komponen perekam di komputer ini tidak dapat dijalankan \
      dengan pengaturan sekarang. Coba format video lain di halaman Video. Bila tetap gagal, lampirkan Informasi \
      sistem (Ctrl+D) saat melaporkan masalah.";
 const AUDIO_FAILED: &str = "Rekaman tidak dapat dimulai karena mikrofon atau audio sistem tidak dapat dibuka. Periksa \
      perangkat di halaman Audio, atau matikan audio lalu coba lagi.";
 
-fn failed(message: impl Into<String>, partial: Option<PathBuf>, cancelled: bool) -> RecordingEvent {
+/// Kegagalan tanpa detail teknis; `cancelled` = dibatalkan pengguna (bukan galat).
+pub fn failed(
+    message: impl Into<String>,
+    partial: Option<PathBuf>,
+    cancelled: bool,
+) -> RecordingEvent {
     RecordingEvent::Failed {
         message: message.into(),
         detail: None,
@@ -942,7 +995,7 @@ fn failed(message: impl Into<String>, partial: Option<PathBuf>, cancelled: bool)
 }
 
 /// Kegagalan dengan detail teknis untuk tampilan diagnostik; detail juga dicatat di log.
-fn failed_with(message: impl Into<String>, detail: impl Into<String>) -> RecordingEvent {
+pub fn failed_with(message: impl Into<String>, detail: impl Into<String>) -> RecordingEvent {
     let detail = detail.into();
     tracing::warn!(%detail, "rekaman gagal");
     RecordingEvent::Failed {
@@ -953,18 +1006,18 @@ fn failed_with(message: impl Into<String>, detail: impl Into<String>) -> Recordi
     }
 }
 
-async fn run(
+async fn run<V: VideoBackend>(
     req: RecordingRequest,
-    video: VideoInput,
+    mut video: V,
     audio: Vec<(Role, AudioInput)>,
+    sources: &dyn Sources,
     tx: &Sender<RecordingEvent>,
     cmd: Receiver<Cmd>,
     shared: Arc<Shared>,
 ) -> RecordingEvent {
-    let mut portal_res = PortalRes::default();
     let mut req = req;
-    let result = record(&mut req, video, &audio, tx, &cmd, &shared, &mut portal_res).await;
-    portal_res.close().await;
+    let result = record(&mut req, &video, &audio, sources, tx, &cmd, &shared).await;
+    video.close().await;
     let end = match result {
         Ok(end) => end,
         Err(ev) => return ev,
@@ -1009,98 +1062,20 @@ async fn run(
 }
 
 /// Pilih sumber, rakit, dan jalankan sampai berhenti. `Err` = kejadian akhir tanpa berkas untuk difinalisasi.
-async fn record(
+async fn record<V: VideoBackend>(
     req: &mut RecordingRequest,
-    video: VideoInput,
+    video: &V,
     audio: &[(Role, AudioInput)],
+    sources: &dyn Sources,
     tx: &Sender<RecordingEvent>,
     cmd: &Receiver<Cmd>,
     shared: &Shared,
-    res: &mut PortalRes,
 ) -> Result<End, RecordingEvent> {
-    let mut portal_closed = None;
-    let mut follow_cfg = None;
-    let spec = match video {
-        VideoInput::Synthetic => SrcSpec::Synthetic,
-        #[cfg(test)]
-        VideoInput::FollowTest(name) => {
-            follow_cfg = Some(FollowConfig {
-                last_frame: Arc::clone(&shared.follow_last),
-                target: FollowTarget::Name(name),
-                stream_size: None,
-                out: (req.follow_size.0.max(2) & !1, req.follow_size.1.max(2) & !1),
-                fps: req.fps.clamp(1, 240),
-                draw_cursor: req.cursor,
-            });
-            SrcSpec::Synthetic
-        }
-        VideoInput::Portal(kind) => {
-            send(tx, RecordingEvent::AwaitingSelection).await;
-            let (proxy, session) = portal::create_session()
-                .await
-                .map_err(|e| capture_failed(&e))?;
-            let session = &*res.session.insert(session);
-            portal_closed = session.receive_closed().await.ok();
-            let types = match kind {
-                SourceKind::Monitor | SourceKind::Region | SourceKind::FollowMouse => {
-                    portal::SourceType::MONITOR
-                }
-                SourceKind::Window => portal::SourceType::WINDOW,
-            };
-            // Sekitar Tetikus butuh posisi kursor: mode Metadata (kursor tidak digambar mutter; Recco
-            // menggambarnya sendiri bila diminta, jadi tidak pernah ganda).
-            let cursor_mode = if kind == SourceKind::FollowMouse {
-                portal::CursorMode::METADATA
-            } else {
-                portal::cursor_mode(req.cursor)
-            };
-            let chosen = or(
-                async { Some(portal::choose_sources(&proxy, session, cursor_mode, types).await) },
-                async {
-                    let _ = cmd.recv().await;
-                    None
-                },
-            )
-            .await;
-            let Some(chosen) = chosen else {
-                return Err(failed("Perekaman dibatalkan.", None, true));
-            };
-            let chosen = chosen.map_err(|e| capture_failed(&e))?;
-            tracing::info!(node = chosen.node_id, size = ?chosen.size, ?kind, "sumber rekaman dipilih lewat portal");
-            let fd = portal::open_remote(&proxy, session)
-                .await
-                .map_err(|e| capture_failed(&e))?;
-            let spec = SrcSpec::PipeWire {
-                fd: fd.as_raw_fd(),
-                path: chosen.node_id.to_string(),
-            };
-            if kind == SourceKind::FollowMouse {
-                let stream_size = chosen
-                    .size
-                    .and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?)));
-                // Area tidak pernah lebih besar dari layar yang dipilih (bisa lebih kecil dari layar terbesar yang
-                // dipakai UI): diperkecil dengan rasio tetap, bukan diisi pinggiran hitam.
-                let out = follow_out(req.follow_size, stream_size);
-                if out != req.follow_size {
-                    tracing::info!(chosen = ?req.follow_size, ?stream_size, ?out, "area Sekitar Tetikus diperkecil agar muat di layar");
-                }
-                follow_cfg = Some(FollowConfig {
-                    last_frame: Arc::clone(&shared.follow_last),
-                    target: FollowTarget::Node(chosen.node_id),
-                    stream_size,
-                    out,
-                    fps: req.fps.clamp(1, 240),
-                    draw_cursor: req.cursor,
-                });
-            }
-            res.fd = Some(fd);
-            spec
-        }
-    };
+    let mut closed = video.open(req, tx, Cancel(cmd)).await?;
 
     // Wilayah: tangkap satu frame monitor, minta pengguna memilih wilayah, crop di pipeline.
     if req.source == SourceKind::Region && req.region.is_none() {
-        let frame = spec.grab_frame().map_err(|e| {
+        let frame = video.grab_frame().map_err(|e| {
             failed_with(
                 "Gambar layar untuk memilih wilayah tidak dapat diambil. Coba lagi, atau rekam layar penuh.",
                 e,
@@ -1125,13 +1100,14 @@ async fn record(
         tracing::info!(?region, "wilayah dipilih");
         req.region = Some(region);
     }
-    let follow_src = match follow_cfg {
-        Some(_) => Some(follow_capture::make_appsrc().map_err(|e| failed_with(START_FAILED, e))?),
-        None => None,
+    let follow_src = if video.uses_appsrc() {
+        Some(make_appsrc().map_err(|e| failed_with(START_FAILED, e))?)
+    } else {
+        None
     };
     let video_src = match &follow_src {
         Some(a) => a.clone().upcast::<gst::Element>(),
-        None => spec.make().map_err(|e| failed_with(START_FAILED, e))?,
+        None => video.make().map_err(|e| failed_with(START_FAILED, e))?,
     };
     // Hitung mundur sebelum pipeline dibangun: tidak ada yang direkam dan Stop membatalkan tanpa berkas.
     for remaining in (1..=req.countdown_s).rev() {
@@ -1161,7 +1137,7 @@ async fn record(
     for (role, input) in audio {
         audio_els.push((
             *role,
-            audio_source(*role, input).map_err(|e| failed_with(AUDIO_FAILED, e))?,
+            audio_source(*role, input, sources).map_err(|e| failed_with(AUDIO_FAILED, e))?,
         ));
     }
     if let Some(dir) = req.working_path.parent()
@@ -1176,7 +1152,7 @@ async fn record(
     let keys = req
         .keystrokes
         .as_ref()
-        .map(|o| Keys::new(o, Arc::new(crate::evdev::Evdev)));
+        .map(|o| Keys::new(o, sources.keys()));
     if let Ok(mut g) = shared.keys.lock() {
         g.clone_from(&keys);
     }
@@ -1205,28 +1181,16 @@ async fn record(
         ));
     }
     // Pembaca Sekitar Tetikus dimulai setelah pipeline berjalan (appsrc live menolak buffer sebelum PLAYING).
-    let follow = match (follow_cfg, follow_src) {
-        (Some(cfg), Some(appsrc)) => {
-            // Portal: fd sesi (duplikat; aslinya tetap milik sesi). Uji: sambungan PipeWire biasa.
-            let fd = match (&res.fd, &cfg.target) {
-                (Some(fd), _) => fd
-                    .try_clone()
-                    .map(Some)
-                    .map_err(|e| format!("fd PipeWire: {e}")),
-                (None, FollowTarget::Name(_)) => Ok(None),
-                (None, FollowTarget::Node(_)) => Err("fd PipeWire sesi tidak ada".to_owned()),
-            };
-            let started = fd.and_then(|fd| follow_capture::start(fd, cfg, appsrc));
-            match started {
-                Ok(f) => Some(f),
-                Err(e) => {
-                    let _ = pipeline.set_state(gst::State::Null);
-                    let _ = std::fs::remove_file(&req.working_path);
-                    return Err(failed_with(START_FAILED, e));
-                }
+    let follow = match follow_src {
+        Some(appsrc) => match video.start_appsrc(appsrc, Arc::clone(&shared.follow_last)) {
+            Ok(f) => Some(f),
+            Err(e) => {
+                let _ = pipeline.set_state(gst::State::Null);
+                let _ = std::fs::remove_file(&req.working_path);
+                return Err(failed_with(START_FAILED, e));
             }
-        }
-        _ => None,
+        },
+        None => None,
     };
     tracing::info!(path = %req.working_path.display(), encoder = %req.selection.video.id, "rekaman dimulai");
     // Pembaca tombol hanya selama pipeline berjalan; guard menutupnya di setiap jalan keluar.
@@ -1249,7 +1213,7 @@ async fn record(
             }),
             or(
                 async {
-                    match portal_closed.as_mut() {
+                    match closed.as_mut() {
                         Some(s) => {
                             let _ = s.next().await;
                             Wake::PortalClosed
@@ -1377,8 +1341,9 @@ async fn record(
     Ok(end)
 }
 
-/// Kegagalan dari portal berbagi layar, dalam bahasa pengguna.
-fn capture_failed(e: &CaptureError) -> RecordingEvent {
+/// Kegagalan dari dialog pemilihan sumber (portal berbagi layar, dsb.), dalam bahasa pengguna.
+#[must_use]
+pub fn capture_failed(e: &CaptureError) -> RecordingEvent {
     match e {
         CaptureError::Cancelled => failed("Pemilihan layar dibatalkan.", None, true),
         CaptureError::Portal(_) => failed_with(
@@ -1426,34 +1391,6 @@ fn forward_levels(msg: &gst::Message, tx: &Sender<RecordingEvent>) {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn explicit_audio_devices_never_fall_back_or_follow_default() {
-        gst::init().unwrap();
-        let mic = AudioInput::Device("alsa_input.usb".into());
-        let p = audio_stream_properties(Role::Microphone, &mic);
-        assert!(p.contains("node.dont-fallback=true") && p.contains("node.dont-reconnect=true"));
-        assert!(!p.contains("capture.sink"));
-        assert_eq!(audio_target(&mic, "alsa_input.usb"), Some("alsa_input.usb"));
-
-        let out = AudioInput::Monitor("bluez_output.x.1.monitor".into());
-        let p = audio_stream_properties(Role::System, &out);
-        assert!(p.contains("stream.capture.sink=true") && p.contains("node.dont-fallback=true"));
-        assert_eq!(
-            audio_target(&out, "bluez_output.x.1.monitor"),
-            Some("bluez_output.x.1")
-        );
-
-        // Default: mengikuti default sistem (pilihan pengguna), tetap tidak dipindah diam-diam saat merekam.
-        let def = AudioInput::Monitor("default".into());
-        let p = audio_stream_properties(Role::System, &def);
-        assert!(!p.contains("dont-fallback") && p.contains("node.dont-reconnect=true"));
-        assert_eq!(audio_target(&def, "default"), None);
-        for input in [mic, out, def] {
-            let s = audio_stream_properties(Role::System, &input);
-            assert!(s.parse::<gst::Structure>().is_ok(), "{s}");
-        }
-    }
 
     #[test]
     fn crop_values_clamp_and_round() {

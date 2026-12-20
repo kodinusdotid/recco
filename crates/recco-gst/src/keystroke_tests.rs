@@ -10,8 +10,8 @@ use gst::prelude::*;
 use recco_core::keystroke::{Anchor, KeyState, KeystrokeStyle};
 use recco_platform::media::{KeystrokeOverlay, Preferences, RecordingRequest, SourceKind, resolve};
 
+use crate::keystroke_overlay::{Input, Keys, NoKeyReader, rendered_size};
 use crate::recorder::{PauseGate, build};
-use recco_gst::keystroke_overlay::{Input, Keys, NoKeyReader, rendered_size};
 
 const MARGIN: u32 = 24;
 
@@ -62,7 +62,7 @@ fn record(size: (u32, u32), enabled: bool) -> PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let inv = crate::discovery::inventory();
+    let inv = crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY);
     let sel = resolve(
         &inv,
         &Preferences {

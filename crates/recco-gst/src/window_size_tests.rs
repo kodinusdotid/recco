@@ -9,8 +9,8 @@ use std::time::Duration;
 use gst::prelude::*;
 use recco_platform::media::{Preferences, RecordingRequest, SourceKind, resolve};
 
+use crate::discovery::run_to_eos;
 use crate::recorder::{PauseGate, build};
-use recco_gst::discovery::run_to_eos;
 
 /// Sumber putih live dengan capsfilter yang dapat diubah (meniru jendela yang diubah ukurannya).
 fn resizable_source(w: i32, h: i32) -> (gst::Element, gst::Element) {
@@ -84,7 +84,7 @@ fn px(frame: &[u8], w: u32, x: u32, y: u32) -> u8 {
 /// dimensi ganjil, VP9 tidak, jadi satu encoder saja dapat menyembunyikan kesalahan negosiasi).
 fn encoders() -> Vec<String> {
     gst::init().unwrap();
-    let ids: Vec<String> = crate::discovery::inventory()
+    let ids: Vec<String> = crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY)
         .video_encoders
         .into_iter()
         .map(|e| e.id)
@@ -125,7 +125,7 @@ fn record_with_sizes(
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let inv = crate::discovery::inventory();
+    let inv = crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY);
     let sel = resolve(
         &inv,
         &Preferences {
@@ -287,7 +287,7 @@ fn crop_meta_from_source_is_honoured() {
     let dir = std::env::temp_dir().join(format!("recco-cropmeta-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let inv = crate::discovery::inventory();
+    let inv = crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY);
     let sel = resolve(
         &inv,
         &Preferences {
@@ -376,13 +376,13 @@ fn region_selection_crops_to_selected_rectangle() {
     use recco_core::naming;
     use recco_platform::media::{RecordingControl, RecordingEvent};
 
-    use crate::recorder::{self, VideoInput};
+    use crate::recorder::{self, NoSources, SyntheticVideo};
 
     gst::init().unwrap();
     let dir = std::env::temp_dir().join(format!("recco-region-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let inv = crate::discovery::inventory();
+    let inv = crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY);
     let sel = resolve(
         &inv,
         &Preferences {
@@ -432,7 +432,14 @@ fn region_selection_crops_to_selected_rectangle() {
 
     // Pilih wilayah.
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(mk("ok"), VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        mk("ok"),
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     let RecordingEvent::SelectRegion(frame) =
         next(&rx, &|e| matches!(e, RecordingEvent::SelectRegion(_)))
     else {
@@ -464,7 +471,14 @@ fn region_selection_crops_to_selected_rectangle() {
 
     // Batal.
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(mk("batal"), VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        mk("batal"),
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     next(&rx, &|e| matches!(e, RecordingEvent::SelectRegion(_)));
     s.set_region(None);
     let ev = next(&rx, &|e| {

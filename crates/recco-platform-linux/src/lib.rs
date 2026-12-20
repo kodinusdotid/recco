@@ -17,7 +17,7 @@ mod global_shortcuts;
 mod host_app;
 mod memory;
 mod portal;
-mod recorder;
+mod video;
 
 use std::path::Path;
 
@@ -63,21 +63,22 @@ impl MediaPlatform for LinuxMedia {
         request: RecordingRequest,
         events: Sender<RecordingEvent>,
     ) -> Result<Box<dyn RecordingControl>, String> {
+        use recco_gst::recorder::{AudioInput, Role};
         let mut audio = Vec::new();
         if let Some(dev) = &request.system_audio {
-            audio.push((
-                recorder::Role::System,
-                recorder::AudioInput::Monitor(dev.clone()),
-            ));
+            audio.push((Role::System, AudioInput::Monitor(dev.clone())));
         }
         if let Some(dev) = &request.microphone {
-            audio.push((
-                recorder::Role::Microphone,
-                recorder::AudioInput::Device(dev.clone()),
-            ));
+            audio.push((Role::Microphone, AudioInput::Device(dev.clone())));
         }
-        let video = recorder::VideoInput::Portal(request.source);
-        let s = recorder::start(request, video, audio, events)?;
+        let video = video::PortalVideo::new(request.source);
+        let s = recco_gst::recorder::start(
+            request,
+            video,
+            audio,
+            std::sync::Arc::new(video::LinuxSources),
+            events,
+        )?;
         Ok(Box::new(s))
     }
 
@@ -155,28 +156,7 @@ async fn screenshot(
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod recording_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod audio_independence_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod window_size_tests;
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod keystroke_tests;
-
-#[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::cast_precision_loss
-)]
-mod mp4_tests;
 
 #[cfg(test)]
 #[allow(

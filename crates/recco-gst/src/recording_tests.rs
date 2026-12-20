@@ -10,12 +10,12 @@ use recco_platform::media::{
     SourceKind, resolve,
 };
 
-use crate::recorder::{self, AudioInput, Role, VideoInput};
-use recco_gst::finalize;
+use crate::finalize;
+use crate::recorder::{self, AudioInput, NoSources, Role, SyntheticVideo};
 
 fn inv() -> &'static MediaInventory {
     static INV: std::sync::OnceLock<MediaInventory> = std::sync::OnceLock::new();
-    INV.get_or_init(crate::discovery::inventory)
+    INV.get_or_init(|| crate::discovery::inventory(&crate::discovery::SOFTWARE_ONLY))
 }
 
 fn tmpdir(tag: &str) -> PathBuf {
@@ -136,7 +136,14 @@ fn record_stop_produces_valid_file_and_removes_working_file() {
     };
     let (working, wanted) = (req.working_path.clone(), req.final_path.clone());
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        synthetic_audio(1),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     let ev = wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -175,7 +182,14 @@ fn keystroke_overlay_without_keyboard_access_still_records() {
     });
     let (working, wanted) = (req.working_path.clone(), req.final_path.clone());
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, Vec::new(), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        Vec::new(),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| matches!(e, RecordingEvent::Recording) || is_terminal(e),
@@ -206,7 +220,14 @@ fn pause_excludes_paused_time_from_file() {
         return;
     };
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        synthetic_audio(1),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -241,7 +262,14 @@ fn two_audio_sources_are_mixed_and_report_levels() {
         return;
     };
     let (tx, rx) = recco_platform::bounded(64);
-    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(2), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        synthetic_audio(2),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -269,7 +297,14 @@ fn preview_frames_are_delivered_while_recording() {
         return;
     };
     let (tx, rx) = recco_platform::bounded(8);
-    let s = recorder::start(req, VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -305,7 +340,14 @@ fn snapshot_of_working_file_mid_recording_is_recoverable() {
     };
     let working = req.working_path.clone();
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        synthetic_audio(1),
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -339,7 +381,14 @@ fn every_offered_container_produces_a_valid_file_or_explicit_mkv_fallback() {
             continue;
         };
         let (tx, rx) = recco_platform::bounded(16);
-        let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
+        let s = recorder::start(
+            req,
+            SyntheticVideo,
+            synthetic_audio(1),
+            std::sync::Arc::new(NoSources),
+            tx,
+        )
+        .unwrap();
         wait_for(
             &rx,
             |e| *e == RecordingEvent::Recording,
@@ -373,7 +422,14 @@ fn remux_mechanics_to_mp4_work_on_stream_copy() {
     };
     let wanted = req.final_path.clone();
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -400,7 +456,14 @@ fn countdown_is_announced_not_recorded_and_cancellable() {
     };
     req.countdown_s = 2;
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     let ev = wait_for(
         &rx,
         |e| *e == RecordingEvent::Recording,
@@ -425,7 +488,14 @@ fn countdown_is_announced_not_recorded_and_cancellable() {
     };
     req.countdown_s = 5;
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     wait_for(
         &rx,
         |e| matches!(e, RecordingEvent::Countdown(_)),
@@ -454,7 +524,14 @@ fn stop_before_any_frame_leaves_no_file() {
         return;
     };
     let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, vec![], tx).unwrap();
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(NoSources),
+        tx,
+    )
+    .unwrap();
     s.stop();
     let ev = wait_for(&rx, is_terminal, Duration::from_secs(40));
     assert!(is_terminal(ev.last().unwrap()));
@@ -504,56 +581,4 @@ fn print_inventory() {
             r.map(|s| (s.video.id, s.audio.map(|a| a.id), s.container, s.notice))
         );
     }
-}
-
-fn rss_kb() -> u64 {
-    std::fs::read_to_string("/proc/self/status")
-        .ok()
-        .and_then(|t| {
-            t.lines()
-                .find(|l| l.starts_with("VmRSS:"))
-                .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
-        })
-        .unwrap_or(0)
-}
-
-/// Setelah rekaman selesai dan `release_memory`, RSS kembali dekat ke nilai sebelum merekam (buffer encoder tidak
-/// tertahan). Diabaikan secara bawaan karena RSS ikut naik oleh uji lain di proses yang sama; jalankan sendiri:
-/// `BENCH_C=webm cargo test -p recco-platform-linux --release recording_memory -- --ignored --nocapture`.
-#[test]
-#[ignore = "ukur sendiri, tanpa uji lain di proses yang sama"]
-fn recording_memory_is_returned_after_release() {
-    let dir = tmpdir("memory");
-    let c = std::env::var("BENCH_C").unwrap_or_else(|_| "auto".into());
-    let Some(req) = request(&dir, &c, true, true) else {
-        eprintln!("dilewati: tidak ada encoder");
-        return;
-    };
-    crate::memory::trim();
-    let before = rss_kb();
-    let (tx, rx) = recco_platform::bounded(16);
-    let s = recorder::start(req, VideoInput::Synthetic, synthetic_audio(1), tx).unwrap();
-    wait_for(
-        &rx,
-        |e| *e == RecordingEvent::Recording,
-        Duration::from_secs(10),
-    );
-    pump(&rx, Duration::from_secs(4));
-    let during = rss_kb();
-    s.stop();
-    let ev = wait_for(&rx, is_terminal, Duration::from_secs(40));
-    let _ = finalize::inspect(&finished(&ev).path);
-    drop(s);
-    drop(rx);
-    std::thread::sleep(Duration::from_millis(500));
-    let after = rss_kb();
-    crate::memory::trim();
-    let released = rss_kb();
-    eprintln!("RSS kB: sebelum={before} merekam={during} selesai={after} dilepas={released}");
-    assert!(
-        released < before + 20 * 1024,
-        "RSS tertahan {} kB setelah rekaman",
-        released.saturating_sub(before)
-    );
-    let _ = std::fs::remove_dir_all(dir);
 }

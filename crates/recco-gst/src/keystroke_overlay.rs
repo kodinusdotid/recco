@@ -523,9 +523,8 @@ fn finish(
 }
 
 /// Ukuran gambar satu kombinasi di frame `frame` (untuk uji rekaman).
-#[doc(hidden)]
-#[must_use]
-pub fn rendered_size(
+#[cfg(test)]
+pub(crate) fn rendered_size(
     keys: &[&'static str],
     count: u32,
     frame: (u32, u32),

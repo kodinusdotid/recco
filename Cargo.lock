@@ -1393,6 +1393,8 @@ dependencies = [
 name = "recco-gst"
 version = "0.3.4"
 dependencies = [
+ "async-io",
+ "futures-lite",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-pbutils",
