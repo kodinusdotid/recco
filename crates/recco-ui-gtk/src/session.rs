@@ -344,6 +344,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
             style: s.keystroke,
             enabled: s.keystrokes,
         }),
+        target: None,
     })
 }
 
@@ -385,8 +386,92 @@ fn toggle_record(ctx: &Rc<Ctx>) {
         {
             ctx.toast(&tf!("session.toast.low_space", size = format_size(f)));
         }
+        let mut req = req;
+        match choose_target(&ctx, req.source).await {
+            Ok(target) => req.target = target,
+            Err(message) => {
+                ctx.set_state(RecordingState::Idle);
+                if let Some(m) = message {
+                    ctx.toast(&m);
+                }
+                return;
+            }
+        }
         start(&ctx, req);
     });
+}
+
+/// Pemilih layar/jendela milik Recco untuk OS tanpa dialog sistem (Windows, macOS). `Ok(None)` = backend memilih
+/// sendiri (portal Linux); `Err(None)` = dibatalkan pengguna; `Err(Some)` = pesan untuk pengguna.
+async fn choose_target(ctx: &Rc<Ctx>, kind: SourceKind) -> Result<Option<String>, Option<String>> {
+    let media = Arc::clone(&ctx.init.media);
+    let Ok(Some(found)) = gio::spawn_blocking(move || media.capture_targets(kind)).await else {
+        return Ok(None);
+    };
+    let targets = found.map_err(|e| Some(tf!("session.picker.failed", reason = e)))?;
+    let window = kind == SourceKind::Window;
+    match targets.as_slice() {
+        [] => Err(Some(
+            if window {
+                t!("session.picker.empty_window")
+            } else {
+                t!("session.picker.empty_monitor")
+            }
+            .to_owned(),
+        )),
+        [only] => Ok(Some(only.id.clone())),
+        _ => {
+            let dialog = adw::AlertDialog::new(
+                Some(if window {
+                    t!("session.picker.window_heading")
+                } else {
+                    t!("session.picker.monitor_heading")
+                }),
+                Some(t!("session.picker.body")),
+            );
+            let list = gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .css_classes(["boxed-list"])
+                .build();
+            let mut group: Option<gtk::CheckButton> = None;
+            let mut checks = Vec::new();
+            for t in &targets {
+                let check = gtk::CheckButton::new();
+                check.set_group(group.as_ref());
+                if group.is_none() {
+                    check.set_active(true);
+                    group = Some(check.clone());
+                }
+                let row = adw::ActionRow::builder()
+                    .title(glib::markup_escape_text(&t.label))
+                    .activatable_widget(&check)
+                    .build();
+                row.add_prefix(&check);
+                list.append(&row);
+                checks.push(check);
+            }
+            let scroll = gtk::ScrolledWindow::builder()
+                .child(&list)
+                .propagate_natural_height(true)
+                .max_content_height(360)
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .build();
+            dialog.set_extra_child(Some(&scroll));
+            dialog.add_response("cancel", t!("session.picker.cancel"));
+            dialog.add_response("record", t!("session.picker.record"));
+            dialog.set_response_appearance("record", adw::ResponseAppearance::Suggested);
+            dialog.set_default_response(Some("record"));
+            dialog.set_close_response("cancel");
+            if dialog.choose_future(Some(&ctx.window)).await != "record" {
+                return Err(None);
+            }
+            Ok(checks
+                .iter()
+                .position(gtk::CheckButton::is_active)
+                .and_then(|i| targets.get(i))
+                .map(|t| t.id.clone()))
+        }
+    }
 }
 
 fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {

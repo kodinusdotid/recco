@@ -95,6 +95,7 @@ fn record(size: (u32, u32), enabled: bool) -> PathBuf {
         separate_audio: false,
         follow_size: size,
         keystrokes: Some(overlay),
+        target: None,
     };
     let keys = Keys::new(&overlay, Arc::new(NoKeyReader));
     let src = black_source(

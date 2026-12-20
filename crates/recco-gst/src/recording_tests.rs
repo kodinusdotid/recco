@@ -61,6 +61,7 @@ fn request(dir: &Path, c: &str, audio: bool, preview: bool) -> Option<RecordingR
         separate_audio: false,
         follow_size: (1280, 720),
         keystrokes: None,
+        target: None,
     })
 }
 

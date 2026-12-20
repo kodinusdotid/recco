@@ -28,3 +28,14 @@ partial = "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulih
 working_file = "Berkas kerja: {path}"
 close = "Tutup"
 details = "Detail teknis"
+
+# Pemilih layar/jendela milik Recco (Windows dan macOS; di Linux dialog portal yang dipakai).
+[picker]
+monitor_heading = "Pilih layar"
+window_heading = "Pilih jendela"
+body = "Pilih yang ingin direkam."
+record = "Rekam"
+cancel = "Batal"
+empty_monitor = "Tidak ada layar yang dapat direkam."
+empty_window = "Tidak ada jendela yang dapat direkam. Buka jendela yang ingin direkam, lalu coba lagi."
+failed = "Daftar layar dan jendela tidak dapat dibaca: {reason}"

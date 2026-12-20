@@ -30,3 +30,14 @@ partial = "{message}\n\nThe part already recorded isn't lost and can be recovere
 working_file = "Working file: {path}"
 close = "Close"
 details = "Technical details"
+
+# Recco's own screen/window picker (Windows and macOS; Linux uses the portal dialog).
+[picker]
+monitor_heading = "Choose a Screen"
+window_heading = "Choose a Window"
+body = "Choose what to record."
+record = "Record"
+cancel = "Cancel"
+empty_monitor = "There is no screen to record."
+empty_window = "There is no window to record. Open the window you want to record, then try again."
+failed = "The list of screens and windows can't be read: {reason}"

@@ -505,6 +505,18 @@ pub struct RecordingRequest {
     /// Overlay keystroke yang digambar ke dalam video. `None` = tidak dipasang (pembaca tombol tidak tersedia);
     /// `Some` dengan `enabled: false` = dipasang tetapi kosong, sehingga dapat dinyalakan selama merekam.
     pub keystrokes: Option<KeystrokeOverlay>,
+    /// Layar atau jendela yang dipilih di pemilih Recco ([`CaptureTarget::id`]). `None` di Linux: portal yang
+    /// menampilkan pilihannya.
+    pub target: Option<String>,
+}
+
+/// Layar atau jendela yang dapat direkam, untuk OS tanpa dialog pemilihan sistem (Windows, macOS).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaptureTarget {
+    /// ID untuk [`RecordingRequest::target`]; hanya bermakna bagi backend yang membuatnya.
+    pub id: String,
+    /// Nama untuk pengguna (nama layar beserta ukurannya, atau judul jendela).
+    pub label: String,
 }
 
 /// Overlay keystroke untuk satu rekaman.
@@ -706,6 +718,12 @@ pub trait MediaPlatform: Send + Sync {
     /// Kembalikan memori yang sudah dibebaskan ke sistem (mis. buffer encoder setelah rekaman selesai). Dipanggil
     /// dari thread pekerja; boleh dipanggil kapan saja. Bawaan: tidak melakukan apa-apa.
     fn release_memory(&self) {}
+
+    /// Daftar layar (`Monitor`, `Region`, `FollowMouse`) atau jendela (`Window`) untuk dipilih di Recco. `None` =
+    /// sistem menampilkan pemilihnya sendiri (portal Linux). Memblokir sebentar. Bawaan: `None`.
+    fn capture_targets(&self, _kind: SourceKind) -> Option<Result<Vec<CaptureTarget>, String>> {
+        None
+    }
 }
 
 /// Pintasan yang diminta dari sistem.
