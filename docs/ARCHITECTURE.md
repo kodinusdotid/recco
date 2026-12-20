@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Hidup; ditulis **sebelum** kode produksi pertama (aturan rekayasa 2026-12-19) |
 | **Tanggal** | 2026-12-19 |
-| **Scope** | Ubuntu 26.10, GNOME Wayland, GTK4 + libadwaita (PRD §5.0). Windows, 24.04, distro lain: tidak dikerjakan |
+| **Scope** | Tervalidasi: Ubuntu 26.10, GNOME Wayland, GTK4 + libadwaita (PRD §5.0). Dikompilasi di CI tanpa uji: AppImage/Flatpak di distro lain, desktop non-GNOME. Eksperimental, belum diuji di perangkat: Windows, macOS (PRD v0.8, ADR-0004) |
 | **Sumber kebenaran** | PRD (requirement dan ID), ADR-0001/ADR-0002 (PENDING; bukti Phase 1). Dokumen ini hanya menetapkan **bentuk implementasi**; bila bertentangan, PRD menang |
 | **Otorisasi** | Phase 2 dibuka dengan risiko Phase 1 terbuka (PRD §28.5, OR-1..OR-11) |
 
@@ -28,18 +28,24 @@
 
 ## 2. Crate dan arah dependensi
 
-Hanya crate yang dibutuhkan slice berjalan yang dibuat. Crate lain pada PRD §10.9 (`recco-platform*`, `recco-media`, `recco-screenshot`, `recco-replay`, `recco-ui-win`, `recco-windows`) dibuat **ketika slice yang membutuhkannya dimulai**, tidak sebagai kerangka kosong.
+Hanya crate yang dibutuhkan slice berjalan yang dibuat. Sejak ADR-0004, bagian media yang tidak bergantung pada portal/PipeWire/evdev ada di `recco-gst`, dan crate Windows/macOS eksperimental dikompilasi kosong di OS lain. Crate lain pada PRD §10.9 (`recco-platform*`, `recco-media`, `recco-screenshot`, `recco-replay`, `recco-ui-win`, `recco-windows`) dibuat **ketika slice yang membutuhkannya dimulai**, tidak sebagai kerangka kosong.
 
 ```
-recco-linux (bin "recco", composition root)
-  ├── recco-ui-gtk          (GTK4 + libadwaita)
+recco-linux / recco-windows* / recco-macos*   (bin "recco", composition root per OS)
+  ├── recco-ui-gtk             (GTK4 + libadwaita; dipakai ulang di semua OS, ADR-0004 K1)
   │     ├── recco-core
-  │     └── recco-platform  (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto)
-  ├── recco-platform-linux  (portal ScreenCast/Screenshot, PipeWire, GStreamer)
-  │     ├── recco-platform
-  │     └── recco-core
-  ├── recco-store           (config, path XDG)
-  └── recco-core            (error, state machine, diagnostics, penamaan berkas; std + thiserror)
+  │     └── recco-platform     (kontrak media netral: trait MediaPlatform, tipe codec/kontainer, resolver Auto,
+  │                             saran paket per distro)
+  ├── recco-platform-linux     (portal ScreenCast/Screenshot/GlobalShortcuts, PipeWire, evdev, host_app, memory)
+  ├── recco-platform-windows*  (d3d11screencapturesrc, wasapi2src, RegisterHotKey, hook keyboard)
+  ├── recco-platform-macos*    (avfvideosrc, osxaudiosrc, izin TCC, hotkey Carbon, CGEventTap)
+  │     └── semuanya → recco-gst (GStreamer: perekam, encoder, finalisasi, thumbnail, keystroke, probe proses anak)
+  │                       ├── recco-platform
+  │                       └── recco-core
+  ├── recco-store              (config, path per OS: XDG di Linux)
+  └── recco-core               (error, state machine, diagnostics, penamaan berkas; std + thiserror)
+
+* EKSPERIMENTAL: `#![cfg(windows)]` / `#![cfg(target_os = "macos")]`, kosong di OS lain.
 ```
 
 | Crate | Tanggung jawab (Slice 1) | Dependensi eksternal |
@@ -48,7 +54,9 @@ recco-linux (bin "recco", composition root)
 | `recco-store` | Path XDG; `Config` TOML ber-versi skema, migrasi, fallback+backup bila korup (SET-09), tulis atomik | `serde`, `toml`, `thiserror` |
 | `recco-ui-gtk` | `adw::Application` (ID `id.kodinus.recco`), siklus hidup, jendela panel kontrol (toolbar rekam, navigasi samping, halaman), dialog diagnostik dan tentang, aksi; model tampilan murni (`model.rs`: kapabilitas → status kontrol) yang diuji tanpa display. Tidak bergantung pada `recco-store`: pengaturan diterima sebagai struct `Settings` + callback simpan dari composition root | `gtk4`, `libadwaita`, `tracing` |
 | `recco-platform` | Kontrak tanpa dependensi toolkit/media: `MediaPlatform` (inventaris, mulai rekam, finalisasi, inspeksi, screenshot), `RecordingRequest`/`RecordingEvent`/`RecordingControl`, `VideoCodec`/`AudioCodec`/`Container` + matriks kompatibilitas, `resolve()` (rantai Auto PRD §12.7) | `thiserror`, `async-channel` |
-| `recco-platform-linux` | Penemuan encoder dengan uji encode nyata (di proses anak), perangkat audio (penyedia perangkat PipeWire), perekam (portal → `pipewiresrc` video + audio → crop/encoder → MKV kerja; frame pemilihan wilayah), finalisasi/remux + validasi (`Discoverer`), screenshot portal | `gstreamer*`, `ashpd`, `async-io` |
+| `recco-gst` | Perakit pipeline rekaman (crop, skala, jeda, pratinjau, audio, MKV kerja) di belakang trait sumber per platform; penemuan encoder dengan uji encode nyata; finalisasi/remux + validasi (`Discoverer`); thumbnail; ekspor gambar; overlay keystroke (Pango + Cairo); protokol probe proses anak. **Bukan** crate netral | `gstreamer*`, `pangocairo`, `image`, `async-io` |
+| `recco-platform-linux` | Portal ScreenCast/Screenshot/GlobalShortcuts, sumber `pipewiresrc` video dan audio, perangkat audio (penyedia PipeWire), Sekitar Tetikus (konsumen PipeWire sendiri), evdev untuk keystroke, `host_app`, `malloc_trim`. `LinuxMedia` mendelegasikan sisanya ke `recco-gst` | `recco-gst`, `ashpd`, `pipewire`, `async-io` |
+| `recco-platform-windows`, `recco-platform-macos` | EKSPERIMENTAL (ADR-0004 K6): sumber video/audio, kandidat encoder, pintasan global, keystroke per OS | `recco-gst`, `windows` / `objc2-*` (hanya di OS-nya) |
 | `recco-linux` | Binary: logging, panic hook, muat konfigurasi, kumpulkan diagnostik lingkungan (hanya `std`), jembatan `Config` ⇄ `Settings` UI (`settings_bridge.rs`, simpan atomik di thread pekerja), jalankan UI | `tracing`, `tracing-subscriber` |
 
 ## 3. Batas slice 1–5

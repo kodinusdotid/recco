@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Recco
-Comment=Perekam layar untuk GNOME Wayland
+Comment=Perekam layar dan audio
 Exec=recco
 Icon=id.kodinus.recco
 Terminal=false
-Categories=GNOME;GTK;AudioVideo;Recorder;
+Categories=GTK;AudioVideo;Recorder;
 StartupNotify=true
 DBusActivatable=false
