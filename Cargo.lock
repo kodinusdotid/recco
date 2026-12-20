@@ -1407,7 +1407,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "recco-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "recco-i18n",
  "thiserror",
@@ -1415,7 +1415,7 @@ dependencies = [
 
 [[package]]
 name = "recco-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "recco-core",
  "recco-i18n",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "recco-gst"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-io",
  "futures-lite",
@@ -1445,14 +1445,14 @@ dependencies = [
 
 [[package]]
 name = "recco-i18n"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "toml",
 ]
 
 [[package]]
 name = "recco-linux"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "recco-core",
  "recco-desktop",
@@ -1463,7 +1463,7 @@ dependencies = [
 
 [[package]]
 name = "recco-macos"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "recco-core",
  "recco-desktop",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "recco-platform"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-channel",
  "recco-core",
@@ -1482,7 +1482,7 @@ dependencies = [
 
 [[package]]
 name = "recco-platform-linux"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ashpd",
  "async-io",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "recco-platform-macos"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "gstreamer",
  "recco-core",
@@ -1513,7 +1513,7 @@ dependencies = [
 
 [[package]]
 name = "recco-platform-windows"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-io",
  "gstreamer",
@@ -1529,7 +1529,7 @@ dependencies = [
 
 [[package]]
 name = "recco-store"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "tempfile",
@@ -1539,7 +1539,7 @@ dependencies = [
 
 [[package]]
 name = "recco-ui-gtk"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "gdk4-wayland",
  "gtk4",
@@ -1553,7 +1553,7 @@ dependencies = [
 
 [[package]]
 name = "recco-windows"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "recco-core",
  "recco-desktop",

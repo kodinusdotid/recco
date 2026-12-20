@@ -5,6 +5,8 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.4.1] - 2026-12-20
+
 ### Diperbaiki
 - Recco tidak lagi tertutup paksa saat dibuka, atau saat pengaturan pintasan disimpan, ketika pintasan di luar
   jendela perlu meminta izin sistem. Di 0.4.0, setelah izin itu pernah disetujui, Recco tertutup setiap kali dibuka.
@@ -228,7 +230,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.4.0...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.4.1
 [0.4.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.4.0
 [0.3.4]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.4
 [0.3.3]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.3
