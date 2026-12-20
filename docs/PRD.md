@@ -646,7 +646,7 @@ Kolom: **Wl** = Linux Wayland (GNOME), **X11** = Linux X11, **W10** = Windows 10
 
 | ID | Requirement | Pri | Acceptance Criteria |
 |---|---|---|---|
-| PLAT-01 | **Environment diagnostics**: sesi (Wayland/X11), versi portal/PipeWire/GStreamer, build Windows, encoder, device audio/kamera, izin. Satu halaman, dapat disalin untuk bug report (tanpa data pribadi). | P0/P0 | Semua kapabilitas yang memengaruhi matrix terlihat. |
+| PLAT-01 | **Environment diagnostics**: sesi (Wayland/X11), versi portal/PipeWire/GStreamer, build Windows, encoder, device audio/kamera, izin. Satu halaman, dapat disalin untuk bug report (tanpa data pribadi). Teks yang sama dipakai halaman **Laporkan masalah** (Alt+8), yang menautkan ke GitHub Issues tanpa mengirim apa pun sendiri (v0.8). | P0/P0 | Semua kapabilitas yang memengaruhi matrix terlihat. |
 | PLAT-02 | **`PlatformCapabilities`**: UI capability-driven (§5.2). | P0/P0 | Tidak ada tombol yang gagal diam-diam. |
 | PLAT-03 | Single instance + IPC (CLI: `--record`, `--stop`, `--toggle`, `--pause`, `--screenshot`). | P0/P0 | Instance kedua meneruskan perintah ke instance pertama. |
 | PLAT-04 | Tray/status icon (Windows: kontrol dan indikator saat jendela diminimalkan; mendukung NFR-S2). | P2/P0 | Ikon menampilkan state rekam; menu Stop/Pause berfungsi. |

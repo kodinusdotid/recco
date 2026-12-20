@@ -35,6 +35,8 @@ pub struct UiInit {
     pub save_settings: SettingsSaver,
     /// Folder cache aplikasi (gambar mini), sesuai konvensi OS.
     pub cache_dir: PathBuf,
+    /// Folder berkas log (`recco.log`), sesuai konvensi OS; dibuka dari halaman Laporkan masalah.
+    pub log_dir: PathBuf,
     /// Nama OS untuk banner "Eksperimental, belum diuji" (Windows, macOS); `None` untuk platform tervalidasi.
     pub experimental: Option<String>,
 }
@@ -138,7 +140,19 @@ fn setup_actions(app: &adw::Application, init: &Rc<UiInit>) {
             })
             .build()
     };
-    app.add_action_entries([quit, about, diagnostics]);
+    // Membuka halaman Laporkan masalah di jendela aktif (menu utama dan dialog galat rekaman).
+    let report_bug = gio::ActionEntry::builder("report-bug")
+        .activate(|app: &adw::Application, _, _| {
+            if let Some(w) = app.active_window() {
+                let _ = WidgetExt::activate_action(
+                    &w,
+                    "win.navigate",
+                    Some(&crate::model::Section::Report.id().to_variant()),
+                );
+            }
+        })
+        .build();
+    app.add_action_entries([quit, about, diagnostics, report_bug]);
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("app.diagnostics", &["<Primary>d"]);
     // Pintasan rekam dipasang oleh jendela dari pengaturan pengguna (crate::shortcuts).

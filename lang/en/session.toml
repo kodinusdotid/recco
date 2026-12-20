@@ -29,6 +29,7 @@ heading = "Recording failed"
 partial = "{message}\n\nThe part already recorded isn't lost and can be recovered from Home."
 working_file = "Working file: {path}"
 close = "Close"
+report = "Report a Bug"
 details = "Technical details"
 
 # Recco's own screen/window picker (Windows and macOS; Linux uses the portal dialog).

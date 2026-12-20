@@ -5,6 +5,8 @@ title = "Version"
 recco = "Recco version"
 diagnostics = "System information"
 diagnostics_subtitle = "System and recorder component versions, to attach when reporting a problem (Ctrl+D)."
+report = "Report a bug"
+report_subtitle = "How to report a bug on GitHub and what to attach (Alt+8)."
 
 [license]
 title = "License"

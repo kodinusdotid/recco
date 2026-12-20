@@ -723,11 +723,13 @@ pub enum Section {
     Output,
     /// Tentang.
     About,
+    /// Laporkan masalah. Setelah Tentang agar Alt+7 tetap Tentang.
+    Report,
 }
 
 impl Section {
     /// Urutan tampilan.
-    pub const ALL: [Section; 7] = [
+    pub const ALL: [Section; 8] = [
         Self::Home,
         Self::General,
         Self::Video,
@@ -735,6 +737,7 @@ impl Section {
         Self::Recording,
         Self::Output,
         Self::About,
+        Self::Report,
     ];
 
     /// ID stabil (nama halaman stack dan parameter aksi `win.navigate`).
@@ -748,6 +751,7 @@ impl Section {
             Self::Recording => "recording",
             Self::Output => "output",
             Self::About => "about",
+            Self::Report => "report",
         }
     }
 
@@ -768,6 +772,7 @@ impl Section {
             Self::Recording => t!("model.section.recording.title"),
             Self::Output => t!("model.section.output.title"),
             Self::About => t!("model.section.about.title"),
+            Self::Report => t!("model.section.report.title"),
         }
     }
 
@@ -782,6 +787,7 @@ impl Section {
             Self::Recording => icons::RECORDING,
             Self::Output => icons::FOLDER,
             Self::About => icons::INFO,
+            Self::Report => icons::BUG,
         }
     }
 
@@ -796,6 +802,7 @@ impl Section {
             Self::Recording => t!("model.section.recording.description"),
             Self::Output => t!("model.section.output.description"),
             Self::About => t!("model.section.about.description"),
+            Self::Report => t!("model.section.report.description"),
         }
     }
 }
@@ -2556,6 +2563,11 @@ mod tests {
             assert_eq!(Section::from_id(s.id()), Some(s));
         }
         assert_eq!(Section::from_id("nope"), None);
+        assert_eq!(Section::from_id("report"), Some(Section::Report));
+        // Alt+n = posisi n: Tentang tetap Alt+7, Laporkan masalah Alt+8.
+        assert_eq!(Section::ALL.len(), 8);
+        assert_eq!(Section::ALL[6], Section::About);
+        assert_eq!(Section::ALL[7], Section::Report);
         let ids: std::collections::HashSet<_> = Section::ALL.iter().map(|s| s.id()).collect();
         assert_eq!(ids.len(), Section::ALL.len());
     }

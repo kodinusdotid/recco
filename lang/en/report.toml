@@ -1,0 +1,29 @@
+# Report a Bug page. Recco never sends anything itself: links open in the browser, and system information is copied
+# and then pasted by the user.
+
+steps = "1. Search first to see whether the same problem has been reported.\n2. Copy the system information and check the log.\n3. Open a new report on GitHub and paste the system information into its field."
+
+[search]
+title = "Before You Report"
+row = "Search existing reports"
+row_subtitle = "If one already exists, add your details there instead of opening a new report."
+
+[attach]
+title = "Information to Attach"
+copy = "Copy system information"
+copy_subtitle = "Recco, system, and recorder component versions. Contains no recording names, personal folders, or screen content."
+copy_button = "Copy"
+copied = "System information copied. Paste it into the \"System information\" field of the report."
+view = "View system information"
+view_subtitle = "The same content that gets copied (Ctrl+D)."
+logs = "Open log folder"
+logs_subtitle = "Logs can contain file and folder names. Check them before uploading."
+logs_failed = "The log folder can't be opened: {path}"
+
+[new]
+title = "Report"
+row = "Open a new report on GitHub"
+row_subtitle = "Needs a GitHub account. Reports are public."
+
+[privacy]
+note = "Don't attach recordings or screenshots that show personal data, passwords, or conversations. If needed, record the problem again using a different window."

@@ -13,6 +13,7 @@ navigation = "Navigation"
 [menu]
 diagnostics = "System information"
 about = "About Recco"
+report = "Report a bug"
 quit = "Quit"
 
 [report]

@@ -158,3 +158,11 @@ GitHub Actions (`.github/workflows/release.yml`) menjalankan `make verify` dan `
 Ubuntu 26.10. Pull request hanya diperiksa; run manual mengunggah artefak `recco-linux-amd64-deb`,
 `recco-linux-amd64-binary`, dan `recco-linux-amd64-checksums`; tag `v*` (harus sama dengan versi Cargo) juga
 melampirkan `.deb` dan checksum ke GitHub Release.
+
+## Laporan masalah
+
+URL tracker diturunkan dari `repository` di `[workspace.package]` (`Cargo.toml`); `recco-ui-gtk/src/links.rs` membentuk
+`/issues` dan `/issues/new?template=bug_report.yml` darinya, dan `package-deb.sh` mengisi `Homepage` dari nilai yang
+sama. Nama template di URL harus sama dengan berkas `.github/ISSUE_TEMPLATE/bug_report.yml` (diuji). Halaman
+Laporkan masalah (Alt+8) hanya membuka tautan lewat sistem dan menyalin teks informasi sistem yang sama dengan dialog
+Ctrl+D; tidak ada data yang dikirim Recco dan isi diagnostik tidak dimasukkan ke URL.

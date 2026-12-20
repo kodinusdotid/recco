@@ -1,0 +1,29 @@
+# Halaman Laporkan masalah. Recco tidak mengirim apa pun sendiri: tautan dibuka di peramban, informasi sistem disalin
+# lalu ditempel pengguna.
+
+steps = "1. Cari dulu apakah masalah yang sama sudah dilaporkan.\n2. Salin informasi sistem dan periksa log.\n3. Buat laporan baru di GitHub, lalu tempel informasi sistem di kolomnya."
+
+[search]
+title = "Sebelum melapor"
+row = "Cari laporan yang sudah ada"
+row_subtitle = "Bila sudah ada, tambahkan keterangan di sana daripada membuat laporan baru."
+
+[attach]
+title = "Informasi untuk dilampirkan"
+copy = "Salin informasi sistem"
+copy_subtitle = "Versi Recco, sistem, dan komponen perekam. Tidak memuat nama rekaman, folder pribadi, atau isi layar."
+copy_button = "Salin"
+copied = "Informasi sistem disalin. Tempel di kolom \"Informasi sistem\" pada laporan."
+view = "Lihat informasi sistem"
+view_subtitle = "Isi yang sama dengan yang disalin (Ctrl+D)."
+logs = "Buka folder log"
+logs_subtitle = "Log dapat memuat nama berkas dan folder. Periksa isinya sebelum mengunggah."
+logs_failed = "Folder log tidak dapat dibuka: {path}"
+
+[new]
+title = "Laporkan"
+row = "Buat laporan baru di GitHub"
+row_subtitle = "Butuh akun GitHub. Laporan dapat dibaca siapa saja."
+
+[privacy]
+note = "Jangan lampirkan rekaman atau screenshot yang memperlihatkan data pribadi, kata sandi, atau isi percakapan. Bila perlu, rekam ulang masalahnya dengan jendela lain."

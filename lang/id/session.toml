@@ -27,6 +27,7 @@ heading = "Rekaman gagal"
 partial = "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulihkan dari Beranda."
 working_file = "Berkas kerja: {path}"
 close = "Tutup"
+report = "Laporkan masalah"
 details = "Detail teknis"
 
 # Pemilih layar/jendela milik Recco (Windows dan macOS; di Linux dialog portal yang dipakai).

@@ -86,6 +86,10 @@ description = "Where recordings and screenshots are saved, and their file names.
 title = "About"
 description = "Recco version and licenses."
 
+[section.report]
+title = "Report a Bug"
+description = "How to report a bug in Recco so it can be fixed."
+
 [choice]
 auto = "Automatic"
 auto_with = "Automatic ({value})"

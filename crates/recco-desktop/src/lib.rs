@@ -89,6 +89,10 @@ pub fn run(version: &str, platform: impl FnOnce() -> Platform) -> ExitCode {
         experimental: platform.experimental,
         settings,
         cache_dir: paths.cache_dir().to_owned(),
+        log_dir: paths
+            .log_file()
+            .parent()
+            .map_or_else(|| paths.state_dir().to_owned(), std::path::Path::to_owned),
         save_settings: settings_bridge::saver(paths, loaded.config),
     };
     let code = recco_ui_gtk::run(init);

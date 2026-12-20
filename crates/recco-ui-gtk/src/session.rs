@@ -637,7 +637,11 @@ fn handle(ctx: &Rc<Ctx>, ev: RecordingEvent) {
 /// dan disalin untuk laporan masalah).
 fn failure_dialog(ctx: &Rc<Ctx>, heading: &str, body: &str, detail: Option<&str>) {
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+    // Hanya membuka halaman; detail teknis tidak disalin kecuali pengguna menyalinnya sendiri.
+    dialog.add_response("report", t!("session.failure.report"));
     dialog.add_response("ok", t!("session.failure.close"));
+    dialog.set_default_response(Some("ok"));
+    dialog.set_close_response("ok");
     if let Some(d) = detail {
         let text = gtk::Label::builder()
             .label(d)
@@ -654,9 +658,16 @@ fn failure_dialog(ctx: &Rc<Ctx>, heading: &str, body: &str, detail: Option<&str>
         dialog.set_extra_child(Some(&expander));
     }
     let c = Rc::clone(ctx);
-    dialog.connect_response(None, move |_, _| {
+    dialog.connect_response(None, move |_, response| {
         if c.state() == RecordingState::Error {
             c.set_state(RecordingState::Idle);
+        }
+        if response == "report" {
+            let _ = WidgetExt::activate_action(
+                &c.window,
+                "win.navigate",
+                Some(&crate::model::Section::Report.id().to_variant()),
+            );
         }
     });
     dialog.present(Some(&ctx.window));

@@ -5,6 +5,11 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Halaman Laporkan masalah (Alt+8) menjelaskan cara melapor galat di GitHub: mencari laporan yang sudah ada, menyalin informasi sistem, membuka folder log, lalu membuat laporan baru. Recco tidak mengirim apa pun sendiri; tautan dibuka di peramban dan informasi sistem ditempel sendiri oleh pengguna. Halaman ini juga dapat dibuka dari menu utama, halaman Tentang, dan dialog rekaman gagal.
+- Formulir laporan galat di GitHub meminta versi, jenis paket, distro, dan informasi sistem.
+
 ## [0.3.4] - 2026-12-20
 
 ### Diperbaiki

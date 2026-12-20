@@ -744,6 +744,7 @@ fn build_ui(ctx: &Rc<Ctx>, shell: &Shell, section: Section) {
 
     let menu = gio::Menu::new();
     menu.append(Some(t!("window.menu.diagnostics")), Some("app.diagnostics"));
+    menu.append(Some(t!("window.menu.report")), Some("app.report-bug"));
     menu.append(Some(t!("window.menu.about")), Some("app.about"));
     menu.append(Some(t!("window.menu.quit")), Some("app.quit"));
     let menu_btn = gtk::MenuButton::builder()

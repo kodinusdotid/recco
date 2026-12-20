@@ -10,6 +10,7 @@ mod keys;
 mod keystroke;
 mod media;
 mod output;
+mod report;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -36,6 +37,7 @@ pub(crate) fn build(section: Section, ctx: &Rc<Ctx>) -> gtk::Widget {
         Section::Recording => media::recording(ctx),
         Section::Output => output::build(ctx),
         Section::About => about::build(ctx),
+        Section::Report => report::build(ctx),
     };
     page(section, &content)
 }

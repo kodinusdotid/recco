@@ -7,6 +7,7 @@ mod dialogs;
 mod displays;
 mod follow_size;
 mod icons;
+mod links;
 mod model;
 mod pages;
 mod region;

@@ -86,6 +86,10 @@ description = "Tempat dan nama berkas rekaman serta screenshot."
 title = "Tentang"
 description = "Versi dan lisensi Recco."
 
+[section.report]
+title = "Laporkan masalah"
+description = "Cara melaporkan galat di Recco agar dapat diperbaiki."
+
 [choice]
 auto = "Otomatis"
 auto_with = "Otomatis ({value})"

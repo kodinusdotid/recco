@@ -62,6 +62,14 @@ Paket `.deb` untuk Ubuntu 26.10 dibangun dengan `make build:release`. AppImage, 
 Keputusan dan batasannya: [ADR-0004](docs/adr/ADR-0004-multi-platform-and-packaging.md). Unduhan resmi saat ini hanya
 paket `.deb` di halaman Releases.
 
+## Melaporkan masalah
+
+Laporkan galat di [GitHub Issues](https://github.com/kodinusdotid/recco/issues). Cari dulu laporan yang sudah ada,
+lalu buat laporan baru dengan [formulir galat](https://github.com/kodinusdotid/recco/issues/new?template=bug_report.yml).
+Di Recco, halaman **Laporkan masalah** (Alt+8) menyalin informasi sistem yang perlu ditempel di formulir dan membuka
+folder log. Recco tidak mengirim apa pun sendiri. Laporan bersifat publik: jangan lampirkan rekaman yang memuat data
+pribadi.
+
 ## Pengembangan
 
 | Perintah | Kegunaan |
