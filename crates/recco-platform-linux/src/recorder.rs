@@ -17,10 +17,10 @@ use recco_platform::media::{RecordingControl, RecordingEvent, RecordingRequest, 
 use recco_platform::{CaptureError, Receiver, Sender};
 
 use crate::follow_capture::{self, FollowConfig, FollowTarget};
-use crate::keystroke_overlay::Keys;
 use crate::portal;
 use recco_gst::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
 use recco_gst::finalize;
+use recco_gst::keystroke_overlay::Keys;
 use recco_gst::pipeline::frame_from_sample;
 
 /// Sumber video.
@@ -1173,7 +1173,10 @@ async fn record(
         ));
     }
     let preview = req.preview.then(|| tx.clone());
-    let keys = req.keystrokes.as_ref().map(Keys::new);
+    let keys = req
+        .keystrokes
+        .as_ref()
+        .map(|o| Keys::new(o, Arc::new(crate::evdev::Evdev)));
     if let Ok(mut g) = shared.keys.lock() {
         g.clone_from(&keys);
     }

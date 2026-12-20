@@ -15,7 +15,6 @@ mod follow_capture;
 mod follow_frame;
 mod global_shortcuts;
 mod host_app;
-mod keystroke_overlay;
 mod memory;
 mod portal;
 mod probe_ipc;

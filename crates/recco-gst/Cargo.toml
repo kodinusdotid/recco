@@ -16,6 +16,7 @@ gst-app.workspace = true
 gst-video.workspace = true
 gst-pbutils.workspace = true
 image.workspace = true
+pangocairo.workspace = true
 tracing.workspace = true
 
 [lints]

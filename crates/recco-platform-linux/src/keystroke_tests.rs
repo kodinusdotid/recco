@@ -10,9 +10,8 @@ use gst::prelude::*;
 use recco_core::keystroke::{Anchor, KeyState, KeystrokeStyle};
 use recco_platform::media::{KeystrokeOverlay, Preferences, RecordingRequest, SourceKind, resolve};
 
-use crate::evdev::Input;
-use crate::keystroke_overlay::{Keys, rendered_size};
 use crate::recorder::{PauseGate, build};
+use recco_gst::keystroke_overlay::{Input, Keys, NoKeyReader, rendered_size};
 
 const MARGIN: u32 = 24;
 
@@ -97,7 +96,7 @@ fn record(size: (u32, u32), enabled: bool) -> PathBuf {
         follow_size: size,
         keystrokes: Some(overlay),
     };
-    let keys = Keys::new(&overlay);
+    let keys = Keys::new(&overlay, Arc::new(NoKeyReader));
     let src = black_source(
         i32::try_from(size.0).unwrap(),
         i32::try_from(size.1).unwrap(),
