@@ -5,6 +5,11 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Ditambahkan
+- Langkah rilis ditulis sebagai skill proyek di `.claude/skills/release/SKILL.md`: menaikkan versi, catatan
+  perubahan, verifikasi, paket `.deb`, tag, push, dan GitHub Release beserta asetnya, sehingga agen coding merilis
+  dengan urutan yang sama setiap kali.
+
 ## [0.3.0] - 2026-12-20
 
 ### Ditambahkan
