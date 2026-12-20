@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use recco_platform::install::Installer;
 use recco_platform::media::{
     AudioCodec, AudioDevice, AudioEncoder, Container, LibraryInfo, MediaInventory, VideoCodec,
     VideoEncoder,
@@ -74,6 +75,7 @@ pub fn encode(inv: &MediaInventory) -> String {
     for n in &inv.notes {
         out += &format!("note\t{}\n", clean(n));
     }
+    out += &format!("installer\t{}\n", inv.installer.id());
     out + "end\n"
 }
 
@@ -119,6 +121,7 @@ pub fn decode(text: &str) -> Result<MediaInventory, String> {
                 name: (*name).to_owned(),
             }),
             ["note", n] => inv.notes.push((*n).to_owned()),
+            ["installer", id] => inv.installer = Installer::from_id(id).unwrap_or_default(),
             ["end"] => complete = true,
             _ => {}
         }
@@ -478,8 +481,10 @@ mod tests {
             }],
             system_sources: vec![],
             notes: vec!["catatan".into()],
+            installer: Installer::Zypper,
         };
         let back = decode(&encode(&inv)).unwrap();
+        assert_eq!(back.installer, Installer::Zypper);
         assert_eq!(back.runtime, inv.runtime);
         assert_eq!(back.screen_capture, Ok(()));
         assert_eq!(back.follow_mouse, Ok(()));

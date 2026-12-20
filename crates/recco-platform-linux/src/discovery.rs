@@ -41,22 +41,23 @@ const AUDIO_ELEMENTS: [&str; 5] = [
     "level",
 ];
 
+/// Pesan elemen tangkap yang hilang, dengan saran paket sesuai distro (atau penjelasan untuk AppImage/Flatpak).
+fn missing(what: &str) -> String {
+    use recco_platform::install::{Installer, MissingComponent as M, install_sentence};
+    format!(
+        "{what} belum dapat dipakai karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
+        install_sentence(Installer::from_system(), &[M::PipewirePlugin, M::GstBase])
+    )
+}
+
 /// Profil inventaris Linux.
 pub(crate) const SPEC: ProbeSpec = ProbeSpec {
     video: VIDEO_CANDIDATES,
     audio: AUDIO_CANDIDATES,
     screen_elements: &CAPTURE_ELEMENTS,
     audio_elements: &AUDIO_ELEMENTS,
-    screen_missing: || {
-        "Rekam layar belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
-         gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
-            .to_owned()
-    },
-    audio_missing: || {
-        "Rekam audio belum dapat dipakai karena komponen perekam belum lengkap. Pasang paket \
-         gstreamer1.0-pipewire dan gstreamer1.0-plugins-base, lalu buka ulang Recco."
-            .to_owned()
-    },
+    screen_missing: || missing("Rekam layar"),
+    audio_missing: || missing("Rekam audio"),
     follow_mouse: || async_io::block_on(crate::portal::cursor_metadata_supported()),
     audio_devices,
 };

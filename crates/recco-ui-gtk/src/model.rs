@@ -1908,6 +1908,7 @@ mod tests {
             }],
             system_sources: vec![],
             notes: vec![],
+            installer: recco_platform::install::Installer::Apt,
         }
     }
 

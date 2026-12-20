@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use gst::prelude::*;
+use recco_platform::install::Installer;
 use recco_platform::media::{
     AudioCodec, AudioDevice, AudioEncoder, Container, MediaInventory, VideoCodec, VideoEncoder,
 };
@@ -242,7 +243,10 @@ pub fn probe_audio(id: &str) -> Result<(), String> {
 /// Probe lengkap untuk `spec`. Memblokir (pemindaian registry pertama dapat makan beberapa detik).
 #[must_use]
 pub fn inventory(spec: &ProbeSpec) -> MediaInventory {
-    let mut inv = MediaInventory::default();
+    let mut inv = MediaInventory {
+        installer: Installer::from_system(),
+        ..MediaInventory::default()
+    };
     if let Err(e) = gst::init() {
         inv.notes
             .push(format!("GStreamer tidak dapat diinisialisasi: {e}"));

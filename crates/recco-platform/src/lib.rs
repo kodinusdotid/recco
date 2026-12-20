@@ -2,6 +2,7 @@
 //!
 //! Tidak ada tipe GPU, GStreamer, GTK, atau D-Bus di API publik (OR-1, NFR-M1, AC-29).
 
+pub mod install;
 pub mod media;
 
 use std::sync::Arc;
