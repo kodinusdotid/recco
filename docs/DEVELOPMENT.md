@@ -114,6 +114,30 @@ Mode ini merekam area berukuran tetap yang mengikuti tetikus di satu monitor (ca
 - **Pemecahan masalah:** area diam di tengah = belum ada posisi kursor dari sistem; video berpinggiran hitam =
   monitor lebih kecil dari ukuran area (pilih ukuran lebih kecil).
 
+## Pintasan tidak jalan di luar jendela
+
+Keputusan dan batasnya ada di `docs/adr/ADR-0005-global-shortcuts.md`. Urutan pemeriksaan:
+
+1. Versi GNOME minimal 48: `gnome-shell --version`.
+2. Portal menyediakan antarmukanya (versi 2 juga punya `ConfigureShortcuts`):
+
+   ```sh
+   gdbus introspect --session --dest org.freedesktop.portal.Desktop \
+     --object-path /org/freedesktop/portal/desktop | grep -A3 'interface org.freedesktop.portal.GlobalShortcuts'
+   ```
+
+3. Halaman Pintasan, baris "Saat aplikasi lain aktif": mode bukan Mati dan izin sudah diberikan (tombol
+   **Izinkan…** hilang). Status dan tombol yang dipegang sistem juga ada di Informasi sistem (Ctrl+D), bagian Pintasan.
+4. Log Recco (`~/.local/state/recco/recco.log`) mencatat `pintasan di luar jendela terpasang`, `pintasan di luar
+   jendela ditekan id=…`, `pintasan diikat ulang`, dan akhir sesi. Hanya ID aksi yang dicatat, bukan tombol lain.
+5. Log portal: `journalctl --user -u xdg-desktop-portal -u xdg-desktop-portal-gnome --since -10min`.
+6. Uji sistem di sesi GNOME nyata: `make system-test-shortcuts` (butuh `ydotool` dan `ydotoold` dengan akses
+   `/dev/uinput`; persetujuan dialog sistem diberikan manual pada percobaan pertama). Daftar uji manual:
+   `docs/evidence/shortcuts/README.md`.
+
+Jalan keluar bila portal tidak ada: `recco --toggle-record`, `--pause`, `--screenshot` meneruskan aksi ke instans yang
+berjalan (aksi GApplication `app.toggle-record`, `app.pause`, `app.screenshot`), atau membuka Recco bila belum berjalan.
+
 ## Rilis dan paket .deb
 
 ```sh

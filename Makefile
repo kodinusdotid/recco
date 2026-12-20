@@ -23,7 +23,7 @@ DIST_DIR    ?= dist/release
 ENV         := source scripts/dev-env.sh &&
 
 .PHONY: help check fmt fmt-fix clippy test test-verbose test-pipewire build build-release build\:release run run-release \
-        verify boundaries audit deps system-test install-desktop uninstall-desktop sysroot clean
+        verify boundaries audit deps system-test system-test-shortcuts install-desktop uninstall-desktop sysroot clean
 
 ##@ Development
 help: ## Tampilkan daftar target
@@ -88,6 +88,9 @@ audit: ## Periksa advisory keamanan dependensi (cargo-audit)
 
 system-test: build ## Uji sistem Slice 1 (membuka jendela Recco di sesi GNOME ini, sekitar 1 menit)
 	$(ENV) bash scripts/system-test-slice1.sh
+
+system-test-shortcuts: build ## Uji sistem pintasan di luar jendela (sesi GNOME 48+ nyata, butuh ydotool/ydotoold)
+	$(ENV) bash scripts/system-test-shortcuts.sh
 
 deps: ## Tampilkan dependensi sistem dan alat yang dibutuhkan
 	@echo "Rust $$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml) atau lebih baru (rustup, cargo, rustfmt, clippy)"
