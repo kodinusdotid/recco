@@ -5,6 +5,10 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Diperbaiki
+- Keystroke di video kini menampilkan huruf besar dan simbol yang diketik sambil menahan Shift. Sebelumnya Shift
+  terlupakan sejak frame berikutnya, sehingga "Halo" tampil sebagai "halo" dan "!" sebagai "1".
+
 ## [0.3.3] - 2026-12-20
 
 ### Diubah

@@ -490,6 +490,8 @@ pub struct Shown {
 #[derive(Debug, Clone)]
 pub struct Tracker {
     held: Vec<u16>,
+    /// Waktu kejadian tombol terakhir (termasuk pengulangan otomatis).
+    last_event: u64,
     items: VecDeque<Item>,
     max_items: usize,
     duration_ms: u64,
@@ -503,6 +505,7 @@ impl Tracker {
         let s = style.clamped();
         Self {
             held: Vec::new(),
+            last_event: 0,
             items: VecDeque::new(),
             max_items: usize::try_from(s.max_items).unwrap_or(3),
             duration_ms: u64::from(s.duration_ms),
@@ -575,6 +578,7 @@ impl Tracker {
         if mouse_button && !self.mouse {
             return;
         }
+        self.last_event = now;
         match state {
             KeyState::Repeated => return,
             KeyState::Released => {
@@ -717,7 +721,9 @@ impl Tracker {
                 i.since = now;
             }
         }
-        if self.items.iter().all(|i| !i.live) {
+        // Pelepasan yang tidak terbaca: lupakan tombol yang ditahan setelah lama tanpa kejadian tombol. Ketikan tidak
+        // pernah live, jadi syarat "tidak ada yang live" akan menghapus Shift yang masih ditahan di tengah ketikan.
+        if now.saturating_sub(self.last_event) > LIVE_MAX_MS {
             self.held.clear();
         }
         let (duration, items) = (self.duration_ms, &mut self.items);
@@ -811,6 +817,37 @@ mod tests {
         let now = tap(&mut t, &codes("1"), now + 10);
         t.key(SHIFT, KeyState::Released, now);
         assert_eq!(keys(&mut t, now + 10), ["«Hai!»"]);
+    }
+
+    #[test]
+    fn shift_held_across_frames_keeps_capitals() {
+        let mut t = tracker();
+        let now = tap(&mut t, &codes("a"), 0);
+        t.key(SHIFT, KeyState::Pressed, now);
+        t.shown(now + 5);
+        let mut now = now + 10;
+        for c in codes("bc") {
+            t.key(c, KeyState::Pressed, now);
+            t.shown(now + 5);
+            t.key(c, KeyState::Released, now + 30);
+            t.shown(now + 35);
+            now += 100;
+        }
+        t.key(SHIFT, KeyState::Released, now);
+        assert_eq!(keys(&mut t, now + 10), ["«aBC»"]);
+
+        let mut t = tracker();
+        t.key(SHIFT, KeyState::Pressed, 0);
+        t.shown(5);
+        let mut now = 10;
+        for c in codes("hai") {
+            t.key(c, KeyState::Pressed, now);
+            t.shown(now + 5);
+            t.key(c, KeyState::Released, now + 30);
+            t.shown(now + 35);
+            now += 100;
+        }
+        assert_eq!(keys(&mut t, now), ["«HAI»"]);
     }
 
     #[test]
