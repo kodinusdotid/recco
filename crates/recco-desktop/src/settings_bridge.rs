@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
 use recco_core::keystroke::{Anchor, KeystrokeStyle};
+use recco_core::shortcuts::{GlobalMode, Onboarding};
 use recco_store::{Config, Paths};
 use recco_ui_gtk::{Settings, SettingsSaver};
 
@@ -43,7 +44,8 @@ pub fn to_settings(c: &Config) -> Settings {
         filename_prefix: c.recording.filename_prefix.clone(),
         filename_template: c.recording.filename_template.clone(),
         shortcuts_enabled: c.recording.shortcuts_enabled,
-        global_shortcuts: c.recording.global_shortcuts,
+        global_mode: GlobalMode::from_id(&c.recording.global_shortcuts),
+        global_onboarding: Onboarding::from_id(&c.recording.global_shortcuts_onboarding),
         shortcut_toggle_record: c.recording.shortcuts.toggle_record.clone(),
         shortcut_pause: c.recording.shortcuts.pause.clone(),
         shortcut_screenshot: c.recording.shortcuts.screenshot.clone(),
@@ -99,7 +101,8 @@ pub fn apply(c: &mut Config, s: &Settings) {
         .filename_template
         .clone_from(&s.filename_template);
     c.recording.shortcuts_enabled = s.shortcuts_enabled;
-    c.recording.global_shortcuts = s.global_shortcuts;
+    c.recording.global_shortcuts = s.global_mode.id().to_owned();
+    c.recording.global_shortcuts_onboarding = s.global_onboarding.id().to_owned();
     c.recording
         .shortcuts
         .toggle_record
@@ -161,7 +164,8 @@ mod tests {
         c.recording.follow_lock_aspect = false;
         c.recording.filename_preset = "custom".into();
         c.recording.filename_template = "{prefix} {DD}".into();
-        c.recording.global_shortcuts = true;
+        c.recording.global_shortcuts = "on".into();
+        c.recording.global_shortcuts_onboarding = "later".into();
         c.recording.shortcuts.pause = "F9".into();
         c.keystroke.enabled = true;
         c.keystroke.position = "custom".into();

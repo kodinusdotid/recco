@@ -115,10 +115,69 @@ impl WindowsMedia {
     }
 }
 
+/// Pintasan `RegisterHotKey`. Recco sendiri pemegang tombolnya (tidak ada pengaturan pintasan sistem), jadi
+/// `rebind` mendaftar ulang dan `configure` mengembalikan galat kosong: UI memakai dialog penangkap tombol Recco.
 struct HotkeySession {
-    _thread: win32::MessageThread,
+    thread: std::cell::RefCell<Option<win32::MessageThread>>,
+    events: Sender<GlobalShortcutEvent>,
 }
-impl GlobalShortcutSession for HotkeySession {}
+
+impl GlobalShortcutSession for HotkeySession {
+    fn rebind(&self, shortcuts: Vec<GlobalShortcut>) {
+        // Lepas dulu agar tombol yang sama dapat didaftarkan lagi.
+        self.thread.borrow_mut().take();
+        match register_hotkeys(&shortcuts, &self.events) {
+            Ok(t) => *self.thread.borrow_mut() = Some(t),
+            Err(e) => {
+                let _ = self.events.try_send(GlobalShortcutEvent::Failed(e));
+            }
+        }
+    }
+
+    fn configure(&self, _parent: Option<String>) -> Result<(), String> {
+        Err(String::new())
+    }
+}
+
+/// Daftarkan `shortcuts` di thread pesan baru; `Bound` (dan `Failed` untuk tombol yang bentrok) dikirim ke `events`.
+fn register_hotkeys(
+    shortcuts: &[GlobalShortcut],
+    events: &Sender<GlobalShortcutEvent>,
+) -> Result<win32::MessageThread, String> {
+    let mut keys = Vec::new();
+    let mut by_id: Vec<(i32, String, shortcut::Parsed)> = Vec::new();
+    for (i, s) in shortcuts.iter().enumerate() {
+        let Some(p) = s.trigger.as_deref().and_then(shortcut::parse) else {
+            continue;
+        };
+        let id = i32::try_from(i + 1).map_err(|e| e.to_string())?;
+        keys.push((id, p.modifiers | shortcut::MOD_NOREPEAT, p.vk));
+        by_id.push((id, s.id.clone(), p));
+    }
+    if keys.is_empty() {
+        return Err("Tidak ada pintasan dengan tombol yang dapat didaftarkan.".to_owned());
+    }
+    let names: Vec<(i32, String)> = by_id.iter().map(|(i, n, _)| (*i, n.clone())).collect();
+    let tx = events.clone();
+    let (thread, ok, failed) = win32::start_hotkeys(keys, move |id| {
+        if let Some((_, name)) = names.iter().find(|(i, _)| *i == id) {
+            let _ = tx.try_send(GlobalShortcutEvent::Activated(name.clone()));
+        }
+    })?;
+    let bound: Vec<(String, String)> = by_id
+        .iter()
+        .filter(|(id, _, _)| ok.contains(id))
+        .map(|(_, name, p)| (name.clone(), shortcut::describe(*p)))
+        .collect();
+    let _ = events.try_send(GlobalShortcutEvent::Bound(bound));
+    if !failed.is_empty() {
+        let _ = events.try_send(GlobalShortcutEvent::Failed(
+            "Sebagian pintasan sedang dipakai aplikasi lain. Ganti tombolnya di halaman Pintasan."
+                .to_owned(),
+        ));
+    }
+    Ok(thread)
+}
 
 impl MediaPlatform for WindowsMedia {
     fn inventory(&self) -> MediaInventory {
@@ -186,40 +245,14 @@ impl MediaPlatform for WindowsMedia {
     fn global_shortcuts(
         &self,
         shortcuts: Vec<GlobalShortcut>,
+        _parent: Option<String>,
         events: Sender<GlobalShortcutEvent>,
     ) -> Result<Box<dyn GlobalShortcutSession>, String> {
-        let mut keys = Vec::new();
-        let mut by_id: Vec<(i32, String, shortcut::Parsed)> = Vec::new();
-        for (i, s) in shortcuts.iter().enumerate() {
-            let Some(p) = s.trigger.as_deref().and_then(shortcut::parse) else {
-                continue;
-            };
-            let id = i32::try_from(i + 1).map_err(|e| e.to_string())?;
-            keys.push((id, p.modifiers | shortcut::MOD_NOREPEAT, p.vk));
-            by_id.push((id, s.id.clone(), p));
-        }
-        if keys.is_empty() {
-            return Err("Tidak ada pintasan dengan tombol yang dapat didaftarkan.".to_owned());
-        }
-        let names: Vec<(i32, String)> = by_id.iter().map(|(i, n, _)| (*i, n.clone())).collect();
-        let tx = events.clone();
-        let (thread, ok, failed) = win32::start_hotkeys(keys, move |id| {
-            if let Some((_, name)) = names.iter().find(|(i, _)| *i == id) {
-                let _ = tx.try_send(GlobalShortcutEvent::Activated(name.clone()));
-            }
-        })?;
-        let bound: Vec<(String, String)> = by_id
-            .iter()
-            .filter(|(id, _, _)| ok.contains(id))
-            .map(|(_, name, p)| (name.clone(), shortcut::describe(*p)))
-            .collect();
-        let _ = events.try_send(GlobalShortcutEvent::Bound(bound));
-        if !failed.is_empty() {
-            let _ = events.try_send(GlobalShortcutEvent::Failed(
-                "Sebagian pintasan sedang dipakai aplikasi lain. Ganti tombolnya di halaman Pintasan.".to_owned(),
-            ));
-        }
-        Ok(Box::new(HotkeySession { _thread: thread }))
+        let thread = register_hotkeys(&shortcuts, &events)?;
+        Ok(Box::new(HotkeySession {
+            thread: std::cell::RefCell::new(Some(thread)),
+            events,
+        }))
     }
 
     fn capture_targets(&self, kind: SourceKind) -> Option<Result<Vec<CaptureTarget>, String>> {

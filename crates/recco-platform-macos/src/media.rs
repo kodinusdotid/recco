@@ -78,10 +78,73 @@ impl MacMedia {
     }
 }
 
+/// Recco sendiri pemegang tombolnya (tidak ada pengaturan pintasan sistem), jadi `rebind` memasang tap baru dan
+/// `configure` mengembalikan galat kosong: UI memakai dialog penangkap tombol Recco.
 struct TapSession {
-    _tap: Tap,
+    tap: std::cell::RefCell<Option<Tap>>,
+    events: Sender<GlobalShortcutEvent>,
 }
-impl GlobalShortcutSession for TapSession {}
+
+impl GlobalShortcutSession for TapSession {
+    fn rebind(&self, shortcuts: Vec<GlobalShortcut>) {
+        self.tap.borrow_mut().take();
+        match start_shortcut_tap(&shortcuts, &self.events) {
+            Ok(t) => *self.tap.borrow_mut() = Some(t),
+            Err(e) => {
+                let _ = self.events.try_send(GlobalShortcutEvent::Failed(e));
+            }
+        }
+    }
+
+    fn configure(&self, _parent: Option<String>) -> Result<(), String> {
+        Err(String::new())
+    }
+}
+
+fn start_shortcut_tap(
+    shortcuts: &[GlobalShortcut],
+    events: &Sender<GlobalShortcutEvent>,
+) -> Result<Tap, String> {
+    if !cg::input_access() {
+        cg::request_input_access();
+        return Err(NEED_INPUT_ACCESS.to_owned());
+    }
+    let parsed: Vec<(String, String, shortcut::Parsed)> = shortcuts
+        .iter()
+        .filter_map(|s| {
+            let t = s.trigger.as_deref()?;
+            Some((s.id.clone(), shortcut::describe(t), shortcut::parse(t)?))
+        })
+        .collect();
+    if parsed.is_empty() {
+        return Err("Tidak ada pintasan dengan tombol yang dapat dipakai di macOS.".to_owned());
+    }
+    let bound = parsed
+        .iter()
+        .map(|(id, shown, _)| (id.clone(), shown.clone()))
+        .collect();
+    let keys: Vec<(String, shortcut::Parsed)> =
+        parsed.into_iter().map(|(id, _, p)| (id, p)).collect();
+    let tx = events.clone();
+    let tap = Tap::start(
+        "recco-shortcuts",
+        &[event::KEY_DOWN],
+        Box::new(move |e| {
+            if e.autorepeat {
+                return;
+            }
+            if let Some((id, _)) = keys.iter().find(|(_, p)| p.matches(e.keycode, e.flags)) {
+                let _ = tx.try_send(GlobalShortcutEvent::Activated(id.clone()));
+            }
+        }),
+    )
+    .map_err(|e| {
+        tracing::warn!(detail = %e, "tap pintasan gagal");
+        NEED_INPUT_ACCESS.to_owned()
+    })?;
+    let _ = events.try_send(GlobalShortcutEvent::Bound(bound));
+    Ok(tap)
+}
 
 impl MediaPlatform for MacMedia {
     fn inventory(&self) -> MediaInventory {
@@ -150,47 +213,14 @@ impl MediaPlatform for MacMedia {
     fn global_shortcuts(
         &self,
         shortcuts: Vec<GlobalShortcut>,
+        _parent: Option<String>,
         events: Sender<GlobalShortcutEvent>,
     ) -> Result<Box<dyn GlobalShortcutSession>, String> {
-        if !cg::input_access() {
-            cg::request_input_access();
-            return Err(NEED_INPUT_ACCESS.to_owned());
-        }
-        let parsed: Vec<(String, String, shortcut::Parsed)> = shortcuts
-            .iter()
-            .filter_map(|s| {
-                let t = s.trigger.as_deref()?;
-                Some((s.id.clone(), shortcut::describe(t), shortcut::parse(t)?))
-            })
-            .collect();
-        if parsed.is_empty() {
-            return Err("Tidak ada pintasan dengan tombol yang dapat dipakai di macOS.".to_owned());
-        }
-        let bound = parsed
-            .iter()
-            .map(|(id, shown, _)| (id.clone(), shown.clone()))
-            .collect();
-        let keys: Vec<(String, shortcut::Parsed)> =
-            parsed.into_iter().map(|(id, _, p)| (id, p)).collect();
-        let tx = events.clone();
-        let tap = Tap::start(
-            "recco-shortcuts",
-            &[event::KEY_DOWN],
-            Box::new(move |e| {
-                if e.autorepeat {
-                    return;
-                }
-                if let Some((id, _)) = keys.iter().find(|(_, p)| p.matches(e.keycode, e.flags)) {
-                    let _ = tx.try_send(GlobalShortcutEvent::Activated(id.clone()));
-                }
-            }),
-        )
-        .map_err(|e| {
-            tracing::warn!(detail = %e, "tap pintasan gagal");
-            NEED_INPUT_ACCESS.to_owned()
-        })?;
-        let _ = events.try_send(GlobalShortcutEvent::Bound(bound));
-        Ok(Box::new(TapSession { _tap: tap }))
+        let tap = start_shortcut_tap(&shortcuts, &events)?;
+        Ok(Box::new(TapSession {
+            tap: std::cell::RefCell::new(Some(tap)),
+            events,
+        }))
     }
 
     fn capture_targets(&self, kind: SourceKind) -> Option<Result<Vec<CaptureTarget>, String>> {

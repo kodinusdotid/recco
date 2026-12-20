@@ -13,6 +13,11 @@ title = "Language"
 subtitle = "Follow system uses the desktop language when available."
 system = "Follow system"
 
+[notify]
+title = "Notifications"
+switch = "Notify while Recco is in the background"
+subtitle = "When recording starts, pauses, or stops from a shortcut while the Recco window isn't active. Notifications don't bring the Recco window forward."
+
 [help]
 title = "Help"
 diagnostics = "System information"

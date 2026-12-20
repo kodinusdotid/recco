@@ -12,9 +12,7 @@ use recco_core::shortcuts::ShortcutAction;
 use recco_core::{DiagnosticsReport, RecordingState};
 use recco_i18n::{t, tf};
 use recco_platform::VideoFrame;
-use recco_platform::media::{
-    GlobalShortcutSession, MediaInventory, RecordingControl, Selection, SourceKind,
-};
+use recco_platform::media::{MediaInventory, RecordingControl, Selection, SourceKind};
 
 use crate::app::{APP_ID, UiInit};
 use crate::icons;
@@ -23,7 +21,9 @@ use crate::model::{
 };
 use crate::pages;
 use crate::session::{self, LibraryState};
-use crate::shortcuts::{self, GlobalState};
+use recco_core::shortcuts::GlobalState;
+
+use crate::shortcuts;
 use crate::toolbar::RecordingToolbar;
 
 thread_local! {
@@ -32,6 +32,17 @@ thread_local! {
     static UI_SCOPE: Cell<u32> = const { Cell::new(0) };
     /// Inventaris terakhir, untuk laporan diagnostik tingkat aplikasi.
     static LAST_INVENTORY: RefCell<Option<Rc<MediaInventory>>> = const { RefCell::new(None) };
+    /// Konteks jendela utama, untuk aksi dari luar jendela (perintah baris perintah).
+    static MAIN_CTX: RefCell<std::rc::Weak<Ctx>> = const { RefCell::new(std::rc::Weak::new()) };
+}
+
+/// Jalankan aksi jendela `win.<id>` yang datang dari luar jendela (perintah `recco --<id>`), dengan umpan balik yang
+/// sama seperti pintasan di luar jendela.
+pub(crate) fn external_action(window: &gtk::Window, id: &str) {
+    if let Some(ctx) = MAIN_CTX.with(|c| c.borrow().upgrade()) {
+        crate::feedback::global_action(&ctx, id);
+    }
+    gtk::prelude::WidgetExt::activate_action(window, &format!("win.{id}"), None).ok();
 }
 
 type Handler<T> = (u32, Box<dyn Fn(&T)>);
@@ -96,12 +107,13 @@ pub(crate) struct Ctx {
     pub(crate) library_changed: Signal<LibraryState>,
     /// Tutup jendela setelah rekaman selesai difinalisasi.
     pub(crate) close_when_idle: Cell<bool>,
-    /// Sesi pintasan di luar jendela (portal); drop = dilepas.
-    pub(crate) global_session: RefCell<Option<Box<dyn GlobalShortcutSession>>>,
-    /// Permintaan terakhir ke portal (untuk mendeteksi perubahan yang relevan).
-    pub(crate) global_key: RefCell<Option<shortcuts::GlobalRequest>>,
-    pub(crate) global_state: RefCell<GlobalState>,
+    /// Pengendali sesi pintasan di luar jendela (satu sesi portal seumur aplikasi, ADR-0005).
+    pub(crate) global: RefCell<crate::global::Controller>,
     pub(crate) global_changed: Signal<GlobalState>,
+    /// Identitas jendela utama berformat portal (`wayland:<handle>`), untuk dialog sistem.
+    pub(crate) window_handle: RefCell<shortcuts::Handle>,
+    /// Notifikasi status rekaman aktif (pintasan di luar jendela ditekan saat jendela tidak aktif).
+    pub(crate) feedback_armed: Cell<bool>,
     /// Hasil pemeriksaan akses keyboard terakhir (untuk keystroke).
     keys_support: RefCell<Result<(), String>>,
     /// Sesi yang berjalan memasang overlay keystroke (berlaku hanya selama `session` ada).
@@ -402,19 +414,24 @@ pub(crate) fn present(app: &adw::Application, init: &Rc<UiInit>) {
         library: RefCell::default(),
         library_changed: Signal::default(),
         close_when_idle: Cell::new(false),
-        global_session: RefCell::default(),
-        global_key: RefCell::default(),
-        global_state: RefCell::default(),
+        global: RefCell::new(crate::global::Controller::new({
+            let media = Arc::clone(&init.media);
+            Box::new(move |wanted, parent, tx| media.global_shortcuts(wanted, parent, tx))
+        })),
         global_changed: Signal::default(),
+        window_handle: RefCell::default(),
+        feedback_armed: Cell::new(false),
         keys_support: RefCell::new(init.media.keystroke_support()),
         keys_overlay: Cell::new(false),
     });
+    MAIN_CTX.with(|c| *c.borrow_mut() = Rc::downgrade(&ctx));
     // Kapabilitas awal termasuk hasil pemeriksaan keyboard, sebelum tampilan pertama dibangun.
     ctx.refresh();
 
     let shell = Rc::new(Shell::new(&window, &toasts));
     install_actions(&ctx, &shell);
     session::install(&ctx);
+    crate::feedback::install(&ctx);
     crate::follow_size::install(&ctx);
     build_ui(&ctx, &shell, Section::Home);
 
@@ -1011,7 +1028,72 @@ pub(crate) fn media_report(r: &mut DiagnosticsReport, inv: Option<&MediaInventor
 pub(crate) fn diagnostics_report(init: &UiInit) -> DiagnosticsReport {
     let mut report = full_report(init);
     LAST_INVENTORY.with(|l| media_report(&mut report, l.borrow().as_deref()));
+    if let Some(ctx) = MAIN_CTX.with(|c| c.borrow().upgrade()) {
+        shortcut_report(&mut report, &ctx);
+    }
     report
+}
+
+/// Pintasan di luar jendela (ADR-0005 §2.9): ketersediaan sistem, mode, status sesi, tombol per aksi, dan jam aktivasi
+/// terakhir per ID aksi. Tidak memuat tombol lain yang ditekan pengguna.
+fn shortcut_report(r: &mut DiagnosticsReport, ctx: &Ctx) {
+    let g = t!("window.report.shortcuts");
+    let s = ctx.settings();
+    let global = ctx.global.borrow();
+    r.value(
+        g,
+        t!("window.report.shortcut_portal"),
+        if global.version > 0 {
+            tf!("window.report.shortcut_version", version = global.version)
+        } else {
+            t!("window.report.shortcut_not_connected").to_owned()
+        },
+    );
+    r.value(g, t!("window.report.shortcut_mode"), s.global_mode.id());
+    r.value(
+        g,
+        t!("window.report.shortcut_state"),
+        match global.state() {
+            GlobalState::Off => t!("window.report.state_off").to_owned(),
+            GlobalState::Requesting => t!("window.report.state_requesting").to_owned(),
+            GlobalState::Active(_) => t!("window.report.state_active").to_owned(),
+            GlobalState::Disconnected(m) => tf!("window.report.state_disconnected", reason = m),
+            GlobalState::Failed(m) => tf!("window.report.state_failed", reason = m),
+        },
+    );
+    drop(global);
+    for (a, key) in shortcuts::effective(ctx, &s) {
+        let mut text = match key {
+            recco_core::shortcuts::EffectiveKey::System(k) => {
+                tf!("window.report.held_by_system", key = k)
+            }
+            recco_core::shortcuts::EffectiveKey::Window(k) => format!(
+                "{} ({})",
+                recco_core::shortcuts::display(&k),
+                t!("window.report.window_only")
+            ),
+            recco_core::shortcuts::EffectiveKey::None => t!("keys.row.none").to_owned(),
+        };
+        let last = ctx
+            .global
+            .borrow()
+            .last_activation
+            .iter()
+            .find(|(id, _)| id == a.id())
+            .map(|(_, ms)| *ms);
+        if let Some(ms) = last
+            && let Ok(us) = i64::try_from(ms.saturating_mul(1000))
+            && let Ok(dt) = glib::DateTime::from_unix_local(us / 1_000_000)
+            && let Ok(time) = dt.format("%H:%M:%S")
+        {
+            text = tf!(
+                "window.report.last_pressed",
+                key = text,
+                time = time.as_str()
+            );
+        }
+        r.value(g, a.label(), text);
+    }
 }
 
 #[cfg(test)]

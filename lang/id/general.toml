@@ -13,6 +13,11 @@ title = "Bahasa"
 subtitle = "Ikuti sistem memakai bahasa desktop bila tersedia."
 system = "Ikuti sistem"
 
+[notify]
+title = "Notifikasi"
+switch = "Notifikasi saat Recco di belakang"
+subtitle = "Saat rekaman dimulai, dijeda, atau dihentikan dengan pintasan dan jendela Recco tidak aktif. Notifikasi tidak memunculkan jendela Recco."
+
 [help]
 title = "Bantuan"
 diagnostics = "Informasi sistem"

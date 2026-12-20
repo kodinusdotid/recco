@@ -21,6 +21,34 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   macOS hanya layar utama yang dapat direkam. Konfigurasi, log, dan cache memakai lokasi standar tiap OS; di Linux
   lokasinya tidak berubah.
 - Resep Flatpak, PKGBUILD Arch, dan spec RPM, ketiganya belum pernah dibangun.
+- Notifikasi status rekaman saat rekaman dikendalikan pintasan dan jendela Recco tidak aktif: hitung mundur, merekam,
+  dijeda, dilanjutkan, dihentikan. Satu notifikasi diperbarui, tidak menumpuk, dan tidak memunculkan jendela Recco.
+  Sakelarnya ada di Umum.
+- Perintah `recco --toggle-record`, `recco --pause`, dan `recco --screenshot` meneruskan aksi ke Recco yang sedang
+  berjalan, untuk diikat sendiri di pengaturan keyboard desktop bila pintasan sistem tidak tersedia. Halaman Pintasan
+  menampilkan perintah yang sesuai cara Recco dipasang.
+
+### Diubah
+- Pilihan "Juga saat Recco tidak aktif" menjadi "Saat aplikasi lain aktif" dengan tiga nilai: Otomatis (bawaan),
+  Hidup, dan Mati. Pengaturan lama dimigrasi: mati menjadi Otomatis, hidup menjadi Hidup. Nilai mati hampir selalu
+  bawaan, bukan pilihan sadar (ADR-0005).
+- Dialog persetujuan sistem tidak lagi muncul tiba-tiba: Beranda menampilkan ajakan dengan **Lanjutkan** dan
+  **Nanti**, dan dialog sistem kini terikat ke jendela Recco.
+- Saat pintasan dipegang sistem, **Ubah…** membuka pengaturan pintasan sistem (atau petunjuknya), karena tombol yang
+  diubah di Recco tidak akan berlaku.
+- Informasi sistem memuat bagian Pintasan: ketersediaan pintasan sistem, mode, status, tombol per aksi, dan jam
+  terakhir tiap aksi ditekan.
+
+### Diperbaiki
+- Pintasan perekaman kini diminta agar berlaku saat aplikasi lain aktif tanpa perlu menemukan sakelarnya. Sebelumnya
+  sakelar itu mati secara bawaan, sehingga F12 hanya bekerja saat jendela Recco aktif.
+- Pintasan di luar jendela yang terputus (mis. layanan portal dimulai ulang) kini terlihat di halaman Pintasan,
+  dicoba ulang sekali otomatis, lalu dapat dipulihkan dengan **Coba lagi**. Sebelumnya status tetap "Aktif" padahal
+  pintasan sudah mati, dan kegagalan baru bisa dicoba ulang setelah Recco dibuka ulang.
+- Satu tekanan pintasan tidak lagi dapat memicu mulai dan berhenti sekaligus.
+- Tombol yang diganti di pengaturan sistem kini langsung tampil di Recco, dan setiap baris pintasan menyebut asalnya
+  (dari sistem, atau hanya dalam jendela).
+
 
 ## [0.3.4] - 2026-12-20
 

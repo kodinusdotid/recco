@@ -9,13 +9,42 @@ description = "Tombol untuk merekam tanpa mengklik bilah atas. Tombol yang dipak
 [row]
 conflict = "Tidak aktif: {problem}"
 none = "Tanpa pintasan."
-held = "Di luar jendela memakai {accel}, sesuai pilihan di dialog sistem."
+system = "Dari sistem. Berlaku juga saat aplikasi lain aktif."
+window = "Hanya saat jendela Recco aktif."
 
 [global]
-title = "Juga saat Recco tidak aktif"
-off = "GNOME akan meminta persetujuan Anda. Bila mati, pintasan hanya berlaku saat jendela Recco aktif."
-requesting = "Menunggu persetujuan di dialog sistem…"
-active = "Aktif. Tombolnya dapat diubah di Pengaturan GNOME, bagian Keyboard."
+title = "Saat aplikasi lain aktif"
+auto = "Otomatis"
+on = "Hidup"
+off = "Mati"
+status_off = "Pintasan hanya berlaku saat jendela Recco aktif."
+status_pending = "Recco perlu izin sistem agar pintasan berlaku saat aplikasi lain aktif."
+status_requesting = "Menunggu persetujuan di dialog sistem…"
+status_active = "Aktif. Pintasan berlaku walau aplikasi lain sedang dipakai."
+status_unsupported = "Sistem ini belum mendukung pintasan di luar jendela. Pakai perintah di bawah sebagai gantinya."
+allow = "Izinkan…"
+retry = "Coba lagi"
+
+[onboarding]
+title = "Recco akan meminta izin agar pintasan bekerja saat jendela lain aktif. Sistem menampilkan dialog persetujuan sekali."
+continue = "Lanjutkan"
+later = "Nanti"
+
+[configure]
+heading = "Ubah tombol di pengaturan sistem"
+gnome = "Pintasan ini dipegang sistem. Ubah tombolnya di Pengaturan, bagian Keyboard, lalu Lihat dan Ubah Pintasan."
+kde = "Pintasan ini dipegang sistem. Ubah tombolnya di Pengaturan Sistem, bagian Pintasan."
+generic = "Pintasan ini dipegang sistem. Ubah tombolnya di pengaturan keyboard desktop Anda."
+close = "Tutup"
+
+[command]
+title = "Perintah untuk pintasan buatan sendiri"
+description = "Bila pintasan sistem tidak tersedia, ikat perintah ini ke tombol di pengaturan keyboard desktop Anda. Recco yang sedang terbuka menjalankannya; bila belum terbuka, Recco dibuka lebih dulu."
+toggle = "Mulai atau hentikan rekaman"
+pause = "Jeda atau lanjutkan"
+screenshot = "Screenshot"
+copy = "Salin perintah"
+copied = "Perintah disalin."
 
 [reset]
 title = "Kembalikan pintasan bawaan"

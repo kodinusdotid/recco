@@ -1,0 +1,7 @@
+# System notifications when recording is controlled with shortcuts while the Recco window is in the background.
+
+countdown = "Recording starts in {seconds} seconds."
+recording = "Recording. Press the same shortcut to stop."
+paused = "Recording paused."
+resumed = "Recording resumed."
+stopped = "Recording stopped. Saving the file…"

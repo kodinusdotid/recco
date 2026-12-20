@@ -21,8 +21,10 @@ layar tanpa izin itu.
 - **Format:** MP4 dan MOV (H.264 + AAC), MKV, WebM (VP9 + Opus). Hanya encoder yang benar-benar berfungsi di
   komputer Anda yang ditawarkan; encoder perangkat keras dipakai bila terdeteksi.
 - **Selama merekam:** jeda dan lanjutkan, waktu rekam, meter level audio, screenshot.
-- **Pintasan:** F12 mulai/hentikan, Shift+F12 jeda, Ctrl+Shift+S screenshot. Dapat diubah, dan dapat berlaku di
-  luar jendela Recco lewat portal pintasan GNOME.
+- **Pintasan:** F12 mulai/hentikan, Shift+F12 jeda, Ctrl+Shift+S screenshot. Dapat diubah. Saat aplikasi lain
+  aktif, pintasan berlaku lewat pintasan sistem (GNOME 48 ke atas) setelah Anda mengizinkannya sekali; notifikasi
+  memberi tahu status rekaman tanpa memunculkan jendela Recco. Bila sistem tidak menyediakannya, ikat
+  `recco --toggle-record`, `recco --pause`, atau `recco --screenshot` ke tombol di pengaturan keyboard desktop.
 - **Nama berkas:** pola tanggal dan waktu atau pola sendiri; berkas lama tidak pernah ditimpa.
 - **Aman bila terputus:** rekaman ditulis ke berkas kerja MKV lebih dulu, jadi rekaman yang terhenti mendadak
   dapat dipulihkan saat Recco dibuka lagi.

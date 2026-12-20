@@ -22,7 +22,7 @@ echo "== A. peluncuran bersih (S1-AC2, AC5 sistem, AC7)"
 chk "S1-AC2 nama D-Bus id.kodinus.recco dimiliki" "wait_owner"
 sleep 1.5
 chk "S1-AC2 log 'jendela utama ditampilkan' (status Siap, tombol rekam nonaktif)" "grep -q 'jendela utama ditampilkan.*state=\"Siap\".*record_enabled=false' $LOG"
-chk "S1-AC5 config default dibuat" "test -s $CFG && grep -q 'schema_version = 3' $CFG"
+chk "S1-AC5 config default dibuat" "test -s $CFG && grep -q 'schema_version = 4' $CFG"
 chk "S1-AC7 log berkas ada dan stderr juga memuat log" "test -s $LOG && grep -q 'Recco dimulai' $T/stderr1.txt"
 WIN=$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Introspect --method org.gnome.Shell.Introspect.GetWindows 2>&1 | head -c 300)
 echo "INFO  daftar jendela compositor: ${WIN:0:160}"
@@ -66,7 +66,7 @@ printf 'ini [bukan toml' > $CFG
 "$BIN" 2> $T/stderr4.txt & P4=$!; wait_owner; sleep 1.5
 chk "S1-AC6 aplikasi tetap berjalan dan tampil" "kill -0 $P4 && grep -q 'jendela utama ditampilkan' $T/stderr4.txt"
 chk "S1-AC6 cadangan config.toml.corrupt-* berisi berkas asli" "grep -q 'ini \[bukan toml' $XDG_CONFIG_HOME/recco/config.toml.corrupt-*"
-chk "S1-AC6 config default sah ditulis" "grep -q 'schema_version = 3' $CFG"
+chk "S1-AC6 config default sah ditulis" "grep -q 'schema_version = 4' $CFG"
 chk "S1-AC6 log memuat peringatan pemulihan" "grep -q 'konfigurasi tidak valid' $LOG"
 kill -TERM $P4; wait_exit $P4 3; wait $P4 2>/dev/null
 
