@@ -9,12 +9,18 @@ fn main() {
     println!("cargo:rerun-if-changed={}", root.display());
 
     let mut files: Vec<(String, String, PathBuf)> = Vec::new();
+    let mut changelogs: Vec<(String, PathBuf)> = Vec::new();
     for lang in sorted_entries(&root) {
         if !lang.is_dir() {
             continue;
         }
         println!("cargo:rerun-if-changed={}", lang.display());
         let code = file_name(&lang);
+        let log = lang.join("changelog.md");
+        if log.is_file() {
+            println!("cargo:rerun-if-changed={}", log.display());
+            changelogs.push((code.clone(), fs::canonicalize(&log).unwrap_or(log)));
+        }
         for file in sorted_entries(&lang) {
             if file.extension().is_some_and(|e| e == "toml") {
                 println!("cargo:rerun-if-changed={}", file.display());
@@ -35,6 +41,18 @@ fn main() {
         let _ = writeln!(
             out,
             "    ({code:?}, {ns:?}, include_str!({:?})),",
+            path.display().to_string()
+        );
+    }
+    out.push_str("];\n");
+
+    out.push_str(
+        "/// (bahasa, isi `changelog.md`)\npub(crate) const CHANGELOGS: &[(&str, &str)] = &[\n",
+    );
+    for (code, path) in &changelogs {
+        let _ = writeln!(
+            out,
+            "    ({code:?}, include_str!({:?})),",
             path.display().to_string()
         );
     }

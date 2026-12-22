@@ -22,6 +22,13 @@ pub const SYSTEM: &str = "system";
 
 type Dict = HashMap<String, String>;
 
+/// Catatan perubahan terjemahan `(bahasa, Markdown)` dari `lang/{bahasa}/changelog.md`. Bahasa bawaan memakai
+/// `CHANGELOG.md` di akar repositori.
+#[must_use]
+pub fn changelogs() -> &'static [(&'static str, &'static str)] {
+    CHANGELOGS
+}
+
 fn catalog() -> &'static HashMap<&'static str, Dict> {
     static CATALOG: OnceLock<HashMap<&'static str, Dict>> = OnceLock::new();
     CATALOG.get_or_init(|| {

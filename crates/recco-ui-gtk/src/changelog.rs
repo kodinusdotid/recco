@@ -1,5 +1,5 @@
-//! Catatan perubahan untuk halaman Tentang, dibaca dari `CHANGELOG.md` saat kompilasi. Isinya selalu sama dengan
-//! berkas di repositori, jadi catatan di aplikasi tidak perlu ditulis dua kali.
+//! Catatan perubahan untuk halaman Tentang, dibaca saat kompilasi dari `CHANGELOG.md` (Bahasa Indonesia) dan
+//! `lang/{bahasa}/changelog.md` (terjemahan). Bahasa tanpa terjemahan memakai `CHANGELOG.md`.
 //!
 //! Hanya bentuk yang dipakai berkas itu yang dikenali: `## [versi] - tanggal`, `### Bagian`, `#### Subbagian`,
 //! butir `- ` dengan baris lanjutan menjorok, dan paragraf biasa. Tanda Markdown sebaris (`kode`) dibuang karena
@@ -32,7 +32,14 @@ pub(crate) struct Section {
 
 /// Semua rilis, terbaru dulu. Bagian "Belum dirilis" dilewati: isinya belum ada di versi yang sedang dipakai.
 pub(crate) fn releases() -> Vec<Release> {
-    parse(SOURCE)
+    parse(source(recco_i18n::current()))
+}
+
+fn source(lang: &str) -> &'static str {
+    recco_i18n::changelogs()
+        .iter()
+        .find(|(code, _)| *code == lang)
+        .map_or(SOURCE, |(_, text)| text)
 }
 
 fn plain(s: &str) -> String {
@@ -138,10 +145,10 @@ pub(crate) fn spoken_date(iso: &str) -> String {
 /// Judul bagian yang lebih bersahabat untuk pembaca aplikasi.
 pub(crate) fn friendly_title(title: &str) -> &str {
     match title {
-        "Ditambahkan" => t!("changelog.section.added"),
-        "Diubah" => t!("changelog.section.changed"),
-        "Diperbaiki" => t!("changelog.section.fixed"),
-        "Dihapus" => t!("changelog.section.removed"),
+        "Ditambahkan" | "Added" => t!("changelog.section.added"),
+        "Diubah" | "Changed" => t!("changelog.section.changed"),
+        "Diperbaiki" | "Fixed" => t!("changelog.section.fixed"),
+        "Dihapus" | "Removed" => t!("changelog.section.removed"),
         other => other,
     }
 }
@@ -185,6 +192,24 @@ mod tests {
             r.iter()
                 .all(|r| !r.sections.is_empty() || !r.intro.is_empty())
         );
+    }
+
+    /// Terjemahan harus lengkap: rilis, tanggal, dan jumlah butir per bagian sama dengan `CHANGELOG.md`.
+    #[test]
+    fn translations_match_the_indonesian_changelog() {
+        let shape = |text: &str| -> Vec<_> {
+            parse(text)
+                .into_iter()
+                .map(|r| {
+                    let sections: Vec<_> = r.sections.iter().map(|s| s.entries.len()).collect();
+                    (r.version, r.date, r.intro.len(), sections)
+                })
+                .collect()
+        };
+        assert!(recco_i18n::changelogs().iter().any(|(c, _)| *c == "en"));
+        for (lang, text) in recco_i18n::changelogs() {
+            assert_eq!(shape(text), shape(SOURCE), "lang/{lang}/changelog.md");
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# The changelog entries come from CHANGELOG.md (in Indonesian); this file only holds the text around them.
+# The changelog entries are in changelog.md in this folder; this file only holds the text around them.
 date = "{month} {day}, {year}"
 
 [section]

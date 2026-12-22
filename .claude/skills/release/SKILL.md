@@ -37,7 +37,7 @@ Enam berkas, dalam satu commit rilis:
 2. `Cargo.lock`: `bash -c 'source scripts/dev-env.sh && cargo update -w'`.
 3. `README.md`: baris status `dalam pengembangan (X.Y.Z)`.
 4. `packaging/arch/PKGBUILD` (`pkgver`) dan `packaging/rpm/recco.spec` (`Version`): versinya ditulis tangan.
-5. `CHANGELOG.md`:
+5. `CHANGELOG.md` dan setiap `lang/{bahasa}/changelog.md` (rilis, bagian, dan jumlah butirnya harus sama; diuji):
    - Sisipkan `## [X.Y.Z] - YYYY-MM-DD` tepat di bawah `## [Belum dirilis]` (yang kini kosong).
    - Di daftar tautan di akhir berkas: ubah `[Belum dirilis]` menjadi `compare/vX.Y.Z...HEAD` dan tambahkan
      `[X.Y.Z]: https://github.com/kodinusdotid/recco/releases/tag/vX.Y.Z` di atas tautan versi sebelumnya.
