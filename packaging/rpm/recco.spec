@@ -2,7 +2,7 @@
 # Nama paket mengikuti scripts/deps.sh (fedora). Encoder H.264 untuk MP4/MOV ada di RPM Fusion, jadi hanya disarankan.
 #   rpmbuild -bb packaging/rpm/recco.spec --define "_sourcedir $PWD"
 Name:           recco
-Version:        0.5.0
+Version:        0.5.1
 Release:        1%{?dist}
 Summary:        Perekam layar untuk desktop Linux (Wayland, PipeWire, GStreamer)
 License:        MIT

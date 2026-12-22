@@ -2,7 +2,7 @@
 # Nama paket mengikuti scripts/deps.sh (arch). Build dari salinan kerja repo ini:
 #   cd packaging/arch && makepkg -si
 pkgname=recco
-pkgver=0.5.0
+pkgver=0.5.1
 pkgrel=1
 pkgdesc="Perekam layar untuk desktop Linux (Wayland, PipeWire, GStreamer)"
 arch=('x86_64')
