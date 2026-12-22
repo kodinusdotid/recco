@@ -5,6 +5,36 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+## [0.5.0] - 2026-12-23
+
+### Ditambahkan
+
+- Overlay video di halaman Video, dengan satu pilihan "Logo dan watermark": mati, logo di salah satu dari empat pojok,
+  atau watermark bar. Logo sendiri dapat berupa PNG transparan atau JPG, dengan tinggi yang dapat diatur.
+- Watermark bar setinggi 10% di bawah video, dengan warna yang dapat diatur. Isi video diperkecil sehingga tidak
+  tertutup. Di kiri ada jam randik (lama rekaman tanpa jeda, font JetBrains Mono), di kanan logo Recco atau logo
+  sendiri.
+- Penghitung FPS di salah satu dari empat pojok, dengan panel yang sama seperti keystroke. Angkanya menunjukkan frame
+  baru dari layar per detik, jadi layar yang diam menunjukkan angka kecil.
+- Semua overlay digambar ke dalam video, tampil di pratinjau, dan tidak aktif secara bawaan. Keystroke di tepi bawah
+  bergeser ke atas bar.
+- Jumlah frame dari sumber dan yang dikodekan dicatat di log setiap rekaman selesai.
+
+### Diubah
+
+- Label tetikus pada keystroke (klik kiri, klik kanan, klik tengah, gulir) mengikuti bahasa aplikasi.
+- Teks antarmuka bahasa Indonesia dibuat lebih sederhana dan memakai istilah yang seragam.
+- Jarak baris teks penjelasan dilonggarkan agar lebih nyaman dibaca.
+- Rekaman lebih ringan: frame berlebih dibuang sebelum dikonversi, konversi memakai beberapa thread, dan preset x264
+  lebih ringan, sehingga 1080p60 lebih jarang kehilangan frame. Gambar x264 sedikit kurang tajam pada bitrate yang sama.
+- Paket `.deb` dan RPM menyarankan pemasangan (`Recommends`) plugin encoder perangkat keras dan font JetBrains Mono.
+
+### Diperbaiki
+
+- Rekaman dengan encoder perangkat keras VA-API, misalnya `vah264lpenc` pada iGPU Intel, tidak lagi gagal dimulai.
+  Di encoder yang hanya mendukung kualitas tetap, pengaturan bitrate tidak berpengaruh.
+- Frame layar di Linux disalin di sumber, agar GNOME tidak melewati frame karena buffer penangkapan masih dipakai.
+
 ## [0.4.1] - 2026-12-20
 
 ### Diperbaiki
@@ -230,7 +260,8 @@ Rilis pertama.
 - rust-analyzer di VS Code memakai folder build sendiri, sehingga tidak mengunci `target/` milik `make`.
 - Build tanpa root lewat `make sysroot`, pemeriksaan batas crate, dan skrip uji sistem serta analisis rekaman.
 
-[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.4.1...HEAD
+[Belum dirilis]: https://github.com/kodinusdotid/recco/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.5.0
 [0.4.1]: https://github.com/kodinusdotid/recco/releases/tag/v0.4.1
 [0.4.0]: https://github.com/kodinusdotid/recco/releases/tag/v0.4.0
 [0.3.4]: https://github.com/kodinusdotid/recco/releases/tag/v0.3.4

@@ -3,11 +3,11 @@
 Perekam layar untuk desktop Linux, dibuat dengan Rust, GTK 4, dan libadwaita. Target utama: Ubuntu 26.10 dengan
 GNOME di Wayland.
 
-Recco merekam lewat portal berbagi layar sistem (`xdg-desktop-portal`) dan PipeWire, lalu menyandikannya dengan
-GStreamer. Layar atau jendela yang direkam selalu Anda pilih sendiri di dialog GNOME; Recco tidak dapat melihat
+Recco merekam lewat portal berbagi layar sistem (`xdg-desktop-portal`) dan PipeWire, lalu mengodekannya dengan
+GStreamer. Anda selalu memilih sendiri layar atau jendela yang direkam di dialog GNOME. Recco tidak dapat melihat
 layar tanpa izin itu.
 
-> **Status: dalam pengembangan (0.4.1).** Semua fitur di bawah lulus uji otomatis, tetapi sebagian besar belum
+> **Status: dalam pengembangan (0.5.0).** Semua fitur di bawah lulus uji otomatis, tetapi sebagian besar belum
 > diuji manual di layar nyata. Daftar uji manual dan hasilnya ada di
 > [docs/evidence/slice-3/README.md](docs/evidence/slice-3/README.md).
 
@@ -19,15 +19,15 @@ layar tanpa izin itu.
 - **Audio:** suara sistem dan mikrofon, masing-masing dapat dinyalakan sendiri, digabung dalam satu trek atau
   dipisah menjadi dua trek. Mematikan suara sistem di Recco tidak mengganggu audio yang sedang diputar.
 - **Format:** MP4 dan MOV (H.264 + AAC), MKV, WebM (VP9 + Opus). Hanya encoder yang benar-benar berfungsi di
-  komputer Anda yang ditawarkan; encoder perangkat keras dipakai bila terdeteksi.
+  komputer Anda yang ditawarkan. Recco menggunakan encoder perangkat keras jika terdeteksi.
 - **Selama merekam:** jeda dan lanjutkan, waktu rekam, meter level audio, screenshot.
-- **Pintasan:** F12 mulai/hentikan, Shift+F12 jeda, Ctrl+Shift+S screenshot. Dapat diubah. Saat aplikasi lain
+- **Pintasan:** F12 mulai/hentikan, Shift+F12 jeda, Ctrl+Shift+S screenshot. Anda dapat mengubahnya. Saat aplikasi lain
   aktif, pintasan berlaku lewat pintasan sistem (GNOME 48 ke atas) setelah Anda mengizinkannya sekali; notifikasi
-  memberi tahu status rekaman tanpa memunculkan jendela Recco. Bila sistem tidak menyediakannya, ikat
-  `recco --toggle-record`, `recco --pause`, atau `recco --screenshot` ke tombol di pengaturan keyboard desktop.
-- **Nama berkas:** pola tanggal dan waktu atau pola sendiri; berkas lama tidak pernah ditimpa.
-- **Aman bila terputus:** rekaman ditulis ke berkas kerja MKV lebih dulu, jadi rekaman yang terhenti mendadak
-  dapat dipulihkan saat Recco dibuka lagi.
+  memberi tahu status rekaman tanpa memunculkan jendela Recco. Jika sistem tidak menyediakannya, pasang
+  `recco --toggle-record`, `recco --pause`, atau `recco --screenshot` pada tombol di pengaturan keyboard desktop.
+- **Nama berkas:** pola tanggal dan waktu atau pola sendiri. Recco tidak pernah menimpa berkas lama.
+- **Aman jika terputus:** Recco menulis rekaman ke berkas kerja MKV lebih dulu. Jika rekaman terhenti mendadak,
+  Anda dapat memulihkannya saat membuka Recco lagi.
 
 ## Memasang dari sumber
 
@@ -59,7 +59,7 @@ Paket `.deb` untuk Ubuntu 26.10 dibangun dengan `make build:release`. AppImage, 
 |---|---|---|
 | Ubuntu 26.10, GNOME Wayland (`.deb`) | **Tervalidasi** | Satu-satunya platform yang diuji di perangkat nyata |
 | Distro Linux lain (AppImage, Flatpak), desktop selain GNOME | **Dikompilasi di CI tanpa uji** | Dibangun dan diuji tanpa layar di CI; perekaman belum diuji di sesi desktop nyata |
-| Windows 10/11, macOS | **Eksperimental** | Kodenya ada, tetapi belum pernah dijalankan di perangkat. Jangan dipakai untuk rekaman penting |
+| Windows 10/11, macOS | **Eksperimental** | Kodenya ada, tetapi belum pernah dijalankan di perangkat. Jangan gunakan untuk rekaman penting |
 
 Job CI untuk AppImage, distro lain, Windows, dan macOS sudah ditulis tetapi belum pernah dijalankan di GitHub
 Actions, jadi tingkat kedua dan ketiga di tabel ini masih target, belum bukti. Keputusan dan batasannya:
@@ -68,11 +68,11 @@ Unduhan resmi saat ini hanya paket `.deb` di halaman Releases.
 
 ## Melaporkan masalah
 
-Laporkan galat di [GitHub Issues](https://github.com/kodinusdotid/recco/issues). Cari dulu laporan yang sudah ada,
-lalu buat laporan baru dengan [formulir galat](https://github.com/kodinusdotid/recco/issues/new?template=bug_report.yml).
+Laporkan kesalahan di [GitHub Issues](https://github.com/kodinusdotid/recco/issues). Cari dulu laporan yang sudah ada,
+lalu buat laporan baru dengan [formulir laporan kesalahan](https://github.com/kodinusdotid/recco/issues/new?template=bug_report.yml).
 Di Recco, halaman **Laporkan masalah** (Alt+8) menyalin informasi sistem yang perlu ditempel di formulir dan membuka
-folder log. Recco tidak mengirim apa pun sendiri. Laporan bersifat publik: jangan lampirkan rekaman yang memuat data
-pribadi.
+folder log. Recco tidak mengirim apa pun sendiri. Semua orang dapat membaca laporan, jadi jangan lampirkan rekaman yang memuat
+data pribadi.
 
 ## Pengembangan
 

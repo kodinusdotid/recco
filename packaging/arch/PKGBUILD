@@ -2,7 +2,7 @@
 # Nama paket mengikuti scripts/deps.sh (arch). Build dari salinan kerja repo ini:
 #   cd packaging/arch && makepkg -si
 pkgname=recco
-pkgver=0.4.1
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="Perekam layar untuk desktop Linux (Wayland, PipeWire, GStreamer)"
 arch=('x86_64')
@@ -13,6 +13,9 @@ depends=('gtk4' 'libadwaita' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' '
 makedepends=('cargo' 'pkgconf' 'clang')
 optdepends=('gst-plugins-ugly: encoder H.264 (x264) untuk MP4/MOV'
             'gst-libav: encoder AAC untuk MP4/MOV'
+            'gst-plugin-va: encoder perangkat keras Intel dan AMD (VA-API), disarankan agar tidak ada frame hilang'
+            'gst-plugins-bad: encoder perangkat keras NVIDIA (NVENC)'
+            'ttf-jetbrains-mono: font jam randik di watermark bar'
             'xdg-desktop-portal-gnome: pemilih layar dan pintasan di GNOME')
 
 build() {
