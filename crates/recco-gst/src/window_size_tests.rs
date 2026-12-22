@@ -155,6 +155,7 @@ fn record_with_sizes(
         separate_audio: false,
         follow_size: (1280, 720),
         keystrokes: None,
+        branding: Default::default(),
         target: None,
     };
     let (src, caps) = resizable_source(sizes[0].0, sizes[0].1);
@@ -318,6 +319,7 @@ fn crop_meta_from_source_is_honoured() {
         separate_audio: false,
         follow_size: (1280, 720),
         keystrokes: None,
+        branding: Default::default(),
         target: None,
     };
     let src = gst::ElementFactory::make("appsrc")
@@ -415,6 +417,7 @@ fn region_selection_crops_to_selected_rectangle() {
             separate_audio: false,
             follow_size: (1280, 720),
             keystrokes: None,
+            branding: Default::default(),
             target: None,
         }
     };

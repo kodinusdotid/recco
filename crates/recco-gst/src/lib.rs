@@ -5,6 +5,7 @@
 //! encoder, dan layanan OS lain. Crate ini bergantung pada GStreamer, jadi **bukan** crate netral
 //! (`scripts/check-boundaries.py`).
 
+mod branding_overlay;
 pub mod discovery;
 pub mod finalize;
 pub mod image_export;
@@ -13,6 +14,10 @@ pub mod pipeline;
 pub mod probe_ipc;
 pub mod recorder;
 pub mod thumbnail;
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod branding_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

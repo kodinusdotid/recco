@@ -11,7 +11,7 @@ png = "Tanpa kehilangan detail; teks tetap tajam. Disarankan."
 jpg = "Berkas kecil, sebagian detail hilang. Cocok untuk foto."
 jpeg = "Sama dengan JPG, dengan akhiran .jpeg."
 gif = "Gambar diam, paling banyak 256 warna. Gradasi tampak berbintik."
-webp = "Tanpa kehilangan detail, lebih kecil dari PNG. Aplikasi lama belum tentu bisa membuka."
+webp = "Tanpa kehilangan detail dan lebih kecil dari PNG. Aplikasi lama mungkin tidak dapat membukanya."
 
 [quality]
 very_high = "Sangat tinggi"
@@ -22,7 +22,7 @@ custom = "Kualitas {value}"
 
 [recordings]
 title = "Rekaman"
-subtitle = "Berkas lama tidak pernah ditimpa. Bila namanya sudah ada, Recco menambahkan _2, _3, dan seterusnya."
+subtitle = "Recco tidak pernah menimpa berkas lama. Jika nama sudah ada, Recco menambahkan _2, _3, dan seterusnya."
 
 [name]
 pattern = "Pola nama"
@@ -30,7 +30,7 @@ prefix = "Awalan nama"
 prefix_too_long = "Awalan paling panjang {max} karakter."
 template = "Format khusus"
 template_too_long = "Format paling panjang {max} karakter."
-tokens = "Kode yang dapat dipakai"
+tokens = "Kode yang dapat digunakan"
 
 [screenshots]
 title = "Screenshot"

@@ -26,7 +26,7 @@ pub fn media_probe_main() -> std::process::ExitCode {
 
 fn missing(what: &str) -> String {
     format!(
-        "{what} belum dapat dipakai karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
+        "{what} belum dapat digunakan karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
         install_sentence(Installer::Bundled, &[M::GstBase])
     )
 }
@@ -49,7 +49,7 @@ fn inventory() -> MediaInventory {
     let mut inv = recco_gst::discovery::inventory(&SPEC);
     if inv.system_sources.is_empty() {
         inv.notes.push(
-            "Audio sistem di macOS butuh perangkat virtual seperti BlackHole; tidak ada yang terdeteksi.".to_owned(),
+            "Audio sistem di macOS memerlukan perangkat virtual seperti BlackHole; tidak ada yang terdeteksi.".to_owned(),
         );
     }
     inv
@@ -117,7 +117,7 @@ fn start_shortcut_tap(
         })
         .collect();
     if parsed.is_empty() {
-        return Err("Tidak ada pintasan dengan tombol yang dapat dipakai di macOS.".to_owned());
+        return Err("Tidak ada pintasan dengan tombol yang dapat digunakan di macOS.".to_owned());
     }
     let bound = parsed
         .iter()

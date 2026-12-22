@@ -132,7 +132,10 @@ pub fn make_video_encoder(id: &str, bitrate_kbps: u32, fps: u32) -> Result<gst::
     match id {
         "x264enc" => {
             set_if(&el, "bitrate", &kbps);
-            set_if(&el, "speed-preset", "veryfast");
+            // Preset lebih berat tidak terkejar pada CPU laptop dan frame hilang. Preset ringan sedikit kalah tajam
+            // pada bitrate yang sama.
+            let preset = if fps >= 50 { "ultrafast" } else { "superfast" };
+            set_if(&el, "speed-preset", preset);
             set_if(&el, "tune", "zerolatency");
             set_if(&el, "key-int-max", &gop);
         }
@@ -203,6 +206,21 @@ pub fn make_video_encoder(id: &str, bitrate_kbps: u32, fps: u32) -> Result<gst::
     Ok(el)
 }
 
+/// Parser setelah encoder H.264/H.265. Encoder perangkat keras (mis. `vah264lpenc`) hanya mengeluarkan
+/// `byte-stream`, sedangkan muxer meminta `avc`/`hvc1`; `h264parse` mengubahnya. Tanpa plugin parser, encoder
+/// perangkat lunak tetap tersambung langsung.
+#[must_use]
+pub fn video_parser(id: &str) -> Option<gst::Element> {
+    let name = if id.contains("264") {
+        "h264parse"
+    } else if id.contains("265") {
+        "h265parse"
+    } else {
+        return None;
+    };
+    gst::ElementFactory::make(name).build().ok()
+}
+
 /// Konfigurasi encoder audio.
 pub fn make_audio_encoder(id: &str, bitrate_kbps: u32) -> Result<gst::Element, String> {
     let el = gst::ElementFactory::make(id)
@@ -263,9 +281,15 @@ pub fn probe_video(id: &str) -> Result<(), String> {
     let sink = gst::ElementFactory::make("fakesink")
         .build()
         .map_err(|e| e.to_string())?;
-    p.add_many([&src, &conv, &caps, &enc, &sink])
+    // Sampai muxer, seperti perekam: encoder yang keluarannya tidak dapat di-mux tidak boleh ditawarkan.
+    let mux = gst::ElementFactory::make("matroskamux")
+        .build()
         .map_err(|e| e.to_string())?;
-    gst::Element::link_many([&src, &conv, &caps, &enc, &sink]).map_err(|e| e.to_string())?;
+    let mut chain = vec![src, conv, caps, enc];
+    chain.extend(video_parser(id));
+    chain.extend([mux, sink]);
+    p.add_many(&chain).map_err(|e| e.to_string())?;
+    gst::Element::link_many(&chain).map_err(|e| e.to_string())?;
     run_to_eos(&p, PROBE_TIMEOUT)
 }
 

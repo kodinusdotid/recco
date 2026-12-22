@@ -4,7 +4,7 @@ enabled = "Gunakan pintasan keyboard"
 
 [group]
 title = "Pintasan keyboard"
-description = "Tombol untuk merekam tanpa mengklik bilah atas. Tombol yang dipakai saat mengetik tidak dapat dipilih."
+description = "Tombol untuk merekam tanpa mengeklik bilah atas. Anda tidak dapat memilih tombol yang digunakan untuk mengetik."
 
 [row]
 conflict = "Tidak aktif: {problem}"
@@ -18,28 +18,28 @@ auto = "Otomatis"
 on = "Hidup"
 off = "Mati"
 status_off = "Pintasan hanya berlaku saat jendela Recco aktif."
-status_pending = "Recco perlu izin sistem agar pintasan berlaku saat aplikasi lain aktif."
+status_pending = "Recco memerlukan izin sistem agar pintasan berlaku saat aplikasi lain aktif."
 status_requesting = "Menunggu persetujuan di dialog sistem…"
-status_active = "Aktif. Pintasan berlaku walau aplikasi lain sedang dipakai."
-status_unsupported = "Sistem ini belum mendukung pintasan di luar jendela. Pakai perintah di bawah sebagai gantinya."
+status_active = "Aktif. Pintasan tetap berlaku saat Anda menggunakan aplikasi lain."
+status_unsupported = "Sistem ini belum mendukung pintasan di luar jendela. Gunakan perintah di bawah sebagai gantinya."
 allow = "Izinkan…"
 retry = "Coba lagi"
 
 [onboarding]
-title = "Recco akan meminta izin agar pintasan bekerja saat jendela lain aktif. Sistem menampilkan dialog persetujuan sekali."
+title = "Recco akan meminta izin agar pintasan berlaku saat jendela lain aktif. Sistem menampilkan dialog persetujuan satu kali."
 continue = "Lanjutkan"
 later = "Nanti"
 
 [configure]
 heading = "Ubah tombol di pengaturan sistem"
-gnome = "Pintasan ini dipegang sistem. Ubah tombolnya di Pengaturan, bagian Keyboard, lalu Lihat dan Ubah Pintasan."
-kde = "Pintasan ini dipegang sistem. Ubah tombolnya di Pengaturan Sistem, bagian Pintasan."
-generic = "Pintasan ini dipegang sistem. Ubah tombolnya di pengaturan keyboard desktop Anda."
+gnome = "Sistem mengatur pintasan ini. Ubah tombolnya di Pengaturan, bagian Keyboard, lalu Lihat dan Ubah Pintasan."
+kde = "Sistem mengatur pintasan ini. Ubah tombolnya di Pengaturan Sistem, bagian Pintasan."
+generic = "Sistem mengatur pintasan ini. Ubah tombolnya di pengaturan keyboard desktop Anda."
 close = "Tutup"
 
 [command]
 title = "Perintah untuk pintasan buatan sendiri"
-description = "Bila pintasan sistem tidak tersedia, ikat perintah ini ke tombol di pengaturan keyboard desktop Anda. Recco yang sedang terbuka menjalankannya; bila belum terbuka, Recco dibuka lebih dulu."
+description = "Jika pintasan sistem tidak tersedia, pasang perintah ini pada tombol di pengaturan keyboard desktop Anda. Recco yang sedang terbuka akan menjalankan perintah itu. Jika Recco belum terbuka, perintah itu membuka Recco lebih dulu."
 toggle = "Mulai atau hentikan rekaman"
 pause = "Jeda atau lanjutkan"
 screenshot = "Screenshot"

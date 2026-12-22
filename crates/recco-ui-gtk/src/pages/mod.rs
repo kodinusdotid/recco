@@ -10,6 +10,7 @@ mod keys;
 mod keystroke;
 mod media;
 mod output;
+mod overlay;
 mod report;
 
 use std::path::PathBuf;

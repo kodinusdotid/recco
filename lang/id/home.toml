@@ -1,6 +1,6 @@
 [recovery]
 button = "Pulihkan"
-title = "Ada {n} rekaman yang belum selesai disimpan, misalnya karena Recco tertutup mendadak. Bagian yang sudah terekam dapat dipulihkan."
+title = "{n} rekaman belum selesai disimpan, misalnya karena Recco tertutup mendadak. Anda dapat memulihkan bagian yang sudah terekam."
 
 [tab]
 record = "Rekam"
@@ -18,8 +18,8 @@ cannot = "Belum dapat merekam"
 countdown = "Rekaman dimulai dalam {n} detik. Tekan STOP untuk membatalkan."
 
 [hint]
-screen = "Layarnya dipilih di dialog sistem saat rekaman dimulai."
-window = "Jendelanya dipilih di dialog sistem saat rekaman dimulai."
+screen = "Pilih layar di dialog sistem saat rekaman dimulai."
+window = "Pilih jendela di dialog sistem saat rekaman dimulai."
 region = "Pilih layar di dialog sistem, lalu tarik kotak di atas gambarnya."
 mouse = "Pilih layar di dialog sistem. Area rekaman bergerak mengikuti tetikus di layar itu."
 
@@ -68,7 +68,7 @@ unreadable_subtitle = "Periksa izin foldernya, atau pilih folder lain di halaman
 [videos]
 title = "Rekaman terbaru"
 empty = "Belum ada rekaman"
-empty_subtitle = "Rekaman yang selesai disimpan muncul di sini. Pilih mode di tab Rekam, lalu tekan Mulai merekam."
+empty_subtitle = "Rekaman yang selesai muncul di sini. Pilih mode di tab Rekam, lalu tekan Mulai merekam."
 low_space = "Ruang kosong tinggal {free}. Rekaman panjang dapat terpotong. Kosongkan ruang atau pilih folder lain di halaman Keluaran."
 
 [screenshots]

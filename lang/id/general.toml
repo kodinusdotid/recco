@@ -3,22 +3,22 @@ title = "Tampilan"
 
 [theme]
 title = "Tema"
-subtitle = "Ikuti sistem memakai pilihan terang atau gelap di Pengaturan GNOME."
+subtitle = "Pilihan Ikuti sistem menggunakan tema terang atau gelap dari Pengaturan GNOME."
 system = "Ikuti sistem"
 dark = "Gelap"
 light = "Terang"
 
 [language]
 title = "Bahasa"
-subtitle = "Ikuti sistem memakai bahasa desktop bila tersedia."
+subtitle = "Pilihan Ikuti sistem menggunakan bahasa desktop jika tersedia."
 system = "Ikuti sistem"
 
 [notify]
 title = "Notifikasi"
 switch = "Notifikasi saat Recco di belakang"
-subtitle = "Saat rekaman dimulai, dijeda, atau dihentikan dengan pintasan dan jendela Recco tidak aktif. Notifikasi tidak memunculkan jendela Recco."
+subtitle = "Recco memberi notifikasi saat pintasan memulai, menjeda, atau menghentikan rekaman dan jendela Recco tidak aktif. Notifikasi tidak memunculkan jendela Recco."
 
 [help]
 title = "Bantuan"
 diagnostics = "Informasi sistem"
-diagnostics_subtitle = "Versi sistem dan komponen perekam, untuk dilampirkan saat melaporkan masalah (Ctrl+D)."
+diagnostics_subtitle = "Versi sistem dan komponen perekam. Lampirkan saat melaporkan masalah (Ctrl+D)."

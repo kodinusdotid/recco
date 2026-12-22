@@ -31,6 +31,8 @@ pub struct Config {
     pub recording: Recording,
     /// Overlay keystroke di video.
     pub keystroke: Keystroke,
+    /// Logo, watermark bar, dan FPS di video.
+    pub overlay: Overlay,
 }
 
 /// Pengaturan video.
@@ -119,6 +121,43 @@ pub struct Keystroke {
     pub mouse_clicks: bool,
 }
 
+/// Logo, watermark bar, dan penghitung FPS. Posisi atau warna yang tidak dikenal dibaca sebagai bawaan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Overlay {
+    /// Tampilkan logo di pojok.
+    pub logo_enabled: bool,
+    /// Berkas logo; kosong = belum dipilih.
+    pub logo_path: String,
+    /// `top-left` | `top-right` | `bottom-left` | `bottom-right`.
+    pub logo_position: String,
+    /// Tinggi logo, persen tinggi video.
+    pub logo_height_pct: u32,
+    /// Tampilkan watermark bar di tepi bawah.
+    pub watermark_enabled: bool,
+    /// Warna bar `#rrggbb`.
+    pub watermark_color: String,
+    /// Tampilkan FPS.
+    pub fps_enabled: bool,
+    /// Pojok FPS.
+    pub fps_position: String,
+}
+
+impl Default for Overlay {
+    fn default() -> Self {
+        Self {
+            logo_enabled: false,
+            logo_path: String::new(),
+            logo_position: "top-right".into(),
+            logo_height_pct: 8,
+            watermark_enabled: false,
+            watermark_color: "#000000".into(),
+            fps_enabled: false,
+            fps_position: "top-left".into(),
+        }
+    }
+}
+
 /// Lokasi keluaran; kosong = default platform + "Recco".
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -203,6 +242,7 @@ impl Default for Config {
             ui: Ui::default(),
             recording: Recording::default(),
             keystroke: Keystroke::default(),
+            overlay: Overlay::default(),
         }
     }
 }
@@ -657,6 +697,10 @@ mod tests {
         c.keystroke.position = "custom".into();
         c.keystroke.offset_x = 120;
         c.keystroke.theme = "light".into();
+        c.overlay.logo_path = "/tmp/logo.png".into();
+        c.overlay.watermark_enabled = true;
+        c.overlay.watermark_color = "#102030".into();
+        c.overlay.fps_position = "bottom-right".into();
         save(&p, &c).unwrap();
         let l = load_or_default(&p).unwrap();
         assert_eq!(l.outcome, LoadOutcome::Loaded);

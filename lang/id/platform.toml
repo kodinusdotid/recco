@@ -30,7 +30,7 @@ mf_missing = "tidak ada (edisi N?): encoder H.264 dan AAC bawaan Windows tidak t
 
 [banner]
 experimental_title = "Eksperimental, belum diuji"
-experimental_body = "Recco untuk {os} dibangun dari kode yang belum pernah diuji di perangkat. Rekaman bisa gagal atau tidak lengkap, jadi jangan andalkan untuk rekaman penting."
+experimental_body = "Recco untuk {os} belum pernah diuji di perangkat. Rekaman dapat gagal atau tidak lengkap. Jangan gunakan untuk rekaman penting."
 
 # Label pemilih layar Recco (Windows dan macOS, eksperimental).
 [picker]

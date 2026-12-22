@@ -344,6 +344,7 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
             style: s.keystroke,
             enabled: s.keystrokes,
         }),
+        branding: s.branding.clone(),
         target: None,
     })
 }

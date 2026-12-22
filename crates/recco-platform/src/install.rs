@@ -180,8 +180,8 @@ pub fn install_hint(installer: Installer, missing: &[MissingComponent]) -> Strin
     let labels = join(&missing.iter().map(|c| c.label()).collect::<Vec<_>>());
     match installer {
         Installer::AppImage if missing.iter().all(|c| c.is_codec()) => format!(
-            "{labels} tidak dibawa AppImage ini dan tidak dapat ditambah terpisah; pakai paket distro atau Flatpak \
-             bila membutuhkannya"
+            "{labels} tidak dibawa AppImage ini dan tidak dapat ditambah terpisah; gunakan paket distro atau Flatpak \
+             jika Anda membutuhkannya"
         ),
         Installer::AppImage => {
             "AppImage ini tidak lengkap; unduh ulang dari halaman rilis Recco".to_owned()

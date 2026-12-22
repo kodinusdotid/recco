@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use gst::prelude::*;
 use pangocairo::{cairo, pango};
+use recco_core::branding::content_rect;
 use recco_core::keystroke::KeyState;
 use recco_core::keystroke::{KeystrokeStyle, Shown, Tracker, overlay_scale, stack_positions};
 use recco_platform::media::KeystrokeOverlay;
@@ -72,6 +73,7 @@ pub struct Keys {
     epoch: Instant,
     frame: Mutex<(u32, u32)>,
     cache: Mutex<Vec<Rendered>>,
+    above_bar: AtomicBool,
 }
 
 impl Keys {
@@ -89,6 +91,7 @@ impl Keys {
             epoch: Instant::now(),
             frame: Mutex::new((0, 0)),
             cache: Mutex::new(Vec::new()),
+            above_bar: AtomicBool::new(false),
         })
     }
 
@@ -105,6 +108,11 @@ impl Keys {
                 Input::Wheel(up) => t.wheel(up, now),
             }
         }
+    }
+
+    /// Tata letak di atas watermark bar, agar keystroke di tepi bawah tidak tertimpa.
+    pub(crate) fn keep_above_bar(&self) {
+        self.above_bar.store(true, Ordering::SeqCst);
     }
 
     /// Nyalakan atau matikan selama merekam.
@@ -219,7 +227,13 @@ impl Keys {
         // Lebih lebar dari frame (area sangat sempit): tidak digambar daripada terpotong.
         let sizes: Vec<(u32, u32)> = kept.iter().map(|r| r.size).collect();
         let gap = (8.0 * scale).round() as u32;
-        let positions = stack_positions(frame, &sizes, gap, &self.style);
+        let (left, area) = if self.above_bar.load(Ordering::Relaxed) {
+            let r = content_rect(frame);
+            (r.x, (r.w, r.h))
+        } else {
+            (0, frame)
+        };
+        let positions = stack_positions(area, &sizes, gap, &self.style);
         let mut rects = Vec::with_capacity(kept.len());
         for ((r, s), (x, y)) in kept.iter().zip(shown).zip(positions) {
             if r.size.0 > frame.0 || r.size.1 > frame.1 {
@@ -227,7 +241,7 @@ impl Keys {
             }
             let mut rect = gst_video::VideoOverlayRectangle::new_raw(
                 &r.buffer,
-                i32::try_from(x).unwrap_or(0),
+                i32::try_from(left + x).unwrap_or(0),
                 i32::try_from(y).unwrap_or(0),
                 r.size.0,
                 r.size.1,
@@ -254,16 +268,16 @@ impl Drop for Keys {
 }
 
 /// Warna (r, g, b) 0..1.
-type Rgb = (f64, f64, f64);
+pub(crate) type Rgb = (f64, f64, f64);
 
-struct Palette {
-    panel: Rgb,
-    cap: Rgb,
-    cap_edge: Rgb,
-    text: Rgb,
-    plus: Rgb,
-    main: Rgb,
-    main_text: Rgb,
+pub(crate) struct Palette {
+    pub(crate) panel: Rgb,
+    pub(crate) cap: Rgb,
+    pub(crate) cap_edge: Rgb,
+    pub(crate) text: Rgb,
+    pub(crate) plus: Rgb,
+    pub(crate) main: Rgb,
+    pub(crate) main_text: Rgb,
 }
 
 fn rgb(hex: u32) -> Rgb {
@@ -273,7 +287,7 @@ fn rgb(hex: u32) -> Rgb {
 
 /// Navy Recco untuk latar gelap, putih untuk latar terang; tombol utama (bukan pengubah) memakai oranye Recco.
 /// Kontras teks: #e9edf5 di #26324a 10:1, #1a1208 di #f28c28 7,6:1; #1b2333 di #eef1f7 14:1, putih di #b85400 4,9:1.
-fn palette(light: bool) -> Palette {
+pub(crate) fn palette(light: bool) -> Palette {
     if light {
         Palette {
             panel: rgb(0xffffff),
@@ -297,7 +311,7 @@ fn palette(light: bool) -> Palette {
     }
 }
 
-fn rounded(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+pub(crate) fn rounded(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
     use std::f64::consts::{FRAC_PI_2, PI};
     let r = r.min(w / 2.0).min(h / 2.0);
     cr.new_sub_path();
@@ -309,7 +323,7 @@ fn rounded(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
 }
 
 /// Ukuran piksel teks `s` dengan huruf `font`.
-fn text_size(layout: &pango::Layout, s: &str) -> (f64, f64) {
+pub(crate) fn text_size(layout: &pango::Layout, s: &str) -> (f64, f64) {
     layout.set_text(s);
     let (w, h) = layout.pixel_size();
     (f64::from(w), f64::from(h))
@@ -415,15 +429,15 @@ fn render(
 }
 
 /// Ukuran huruf dan jarak bersama untuk keycap dan ketikan.
-struct Metrics {
-    font: pango::FontDescription,
-    pad: f64,
-    cap_px: f64,
-    cap_py: f64,
-    radius: f64,
+pub(crate) struct Metrics {
+    pub(crate) font: pango::FontDescription,
+    pub(crate) pad: f64,
+    pub(crate) cap_px: f64,
+    pub(crate) cap_py: f64,
+    pub(crate) radius: f64,
 }
 
-fn metrics(scale: f64) -> Metrics {
+pub(crate) fn metrics(scale: f64) -> Metrics {
     let font_px = (BASE_FONT_PX * scale).max(8.0);
     let mut font = pango::FontDescription::from_string("Sans Bold");
     font.set_absolute_size(font_px * f64::from(pango::SCALE));
@@ -490,12 +504,29 @@ fn finish(
     count: u32,
     scale: f64,
 ) -> Option<Rendered> {
-    let (w, h) = (surface.width(), surface.height());
+    let size = (
+        u32::try_from(surface.width()).ok()?,
+        u32::try_from(surface.height()).ok()?,
+    );
     surface.flush();
     let stride = surface.stride();
     let data = surface.take_data().ok()?;
+    Some(Rendered {
+        keys,
+        text,
+        count,
+        scale_milli: (scale * 1000.0).round() as u32,
+        buffer: bgra_buffer(data, size, stride)?,
+        size,
+    })
+}
+
+/// Piksel premultiplied berurutan byte mesin (seperti `ARgb32` Cairo) sebagai buffer dengan `VideoMeta`.
+pub(crate) fn bgra_buffer<T>(data: T, size: (u32, u32), stride: i32) -> Option<gst::Buffer>
+where
+    T: AsRef<[u8]> + AsMut<[u8]> + Send + 'static,
+{
     let mut buffer = gst::Buffer::from_slice(data);
-    let (uw, uh) = (u32::try_from(w).ok()?, u32::try_from(h).ok()?);
     // Format ARGB32 Cairo disimpan dalam urutan byte mesin: BGRA di little-endian.
     let format = if cfg!(target_endian = "little") {
         gst_video::VideoFormat::Bgra
@@ -506,20 +537,13 @@ fn finish(
         buffer.get_mut()?,
         gst_video::VideoFrameFlags::empty(),
         format,
-        uw,
-        uh,
+        size.0,
+        size.1,
         &[0],
         &[stride],
     )
     .ok()?;
-    Some(Rendered {
-        keys,
-        text,
-        count,
-        scale_milli: (scale * 1000.0).round() as u32,
-        buffer,
-        size: (uw, uh),
-    })
+    Some(buffer)
 }
 
 /// Ukuran gambar satu kombinasi di frame `frame` (untuk uji rekaman).
@@ -537,6 +561,7 @@ pub(crate) fn rendered_size(
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+    use recco_core::branding::bar_height;
     use recco_core::keystroke::Anchor;
 
     fn keys(style: KeystrokeStyle) -> Arc<Keys> {
@@ -658,6 +683,30 @@ mod tests {
             assert_eq!(
                 y + i32::try_from(h).unwrap(),
                 i32::try_from(frame.1).unwrap() - 24,
+                "{frame:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn bottom_keystrokes_move_above_the_watermark_bar() {
+        for frame in [(1280u32, 720u32), (3840, 2160)] {
+            let k = keys(KeystrokeStyle {
+                margin: 0,
+                ..KeystrokeStyle::default()
+            });
+            k.keep_above_bar();
+            *k.frame.lock().unwrap() = frame;
+            k.feed(Input::Key(59, KeyState::Pressed));
+            let (_, y, _, h) = k
+                .composition()
+                .unwrap()
+                .rectangle(0)
+                .unwrap()
+                .render_rectangle();
+            assert_eq!(
+                y + i32::try_from(h).unwrap(),
+                i32::try_from(frame.1 - bar_height(frame.1)).unwrap(),
                 "{frame:?}"
             );
         }

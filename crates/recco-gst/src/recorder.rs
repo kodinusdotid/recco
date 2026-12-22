@@ -18,7 +18,10 @@ use gst::prelude::*;
 use recco_platform::media::{RecordingControl, RecordingEvent, RecordingRequest, SourceKind};
 use recco_platform::{CaptureError, Receiver, Sender, VideoFrame};
 
-use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format};
+use recco_core::branding::content_rect;
+
+use crate::branding_overlay;
+use crate::discovery::{make_audio_encoder, make_video_encoder, video_input_format, video_parser};
 use crate::finalize;
 use crate::keystroke_overlay::{KeyReader, Keys};
 use crate::pipeline::frame_from_sample;
@@ -430,6 +433,101 @@ pub(crate) struct Built {
     pub pipeline: gst::Pipeline,
     /// Jumlah frame video yang sudah masuk encoder.
     pub video_frames: Arc<AtomicU64>,
+    /// Jumlah frame yang diterima dari sumber, untuk mendiagnosis frame yang hilang di penangkapan layar.
+    pub source_frames: Arc<AtomicU64>,
+}
+
+/// Jumlah thread konversi: paling banyak 4, agar encoder perangkat lunak tetap punya core.
+fn convert_threads() -> u32 {
+    std::thread::available_parallelism().map_or(2, |n| u32::try_from(n.get()).unwrap_or(4).min(4))
+}
+
+/// Konverter satu ukuran caps: seluruh frame ke `content_rect`, sisanya hitam. Buffer keluaran dipakai ulang dari
+/// pool: alokasi frame baru tiap kali memakan waktu yang sama dengan konversinya.
+struct Shrink {
+    caps: gst::Caps,
+    info: gst_video::VideoInfo,
+    convert: gst_video::VideoConverter,
+    pool: gst::BufferPool,
+}
+
+impl Drop for Shrink {
+    fn drop(&mut self) {
+        let _ = self.pool.set_active(false);
+    }
+}
+
+fn shrinker(caps: &gst::Caps) -> Option<Shrink> {
+    let info = gst_video::VideoInfo::from_caps(caps).ok()?;
+    let r = content_rect((info.width(), info.height()));
+    let px = |v: u32| i32::try_from(v).unwrap_or(0);
+    let mut cfg = gst_video::VideoConverterConfig::new();
+    cfg.set_dest_x(px(r.x));
+    cfg.set_dest_y(px(r.y));
+    cfg.set_dest_width(Some(px(r.w)));
+    cfg.set_dest_height(Some(px(r.h)));
+    cfg.set_fill_border(true);
+    cfg.set_border_argb(0xff00_0000);
+    cfg.set_threads(convert_threads());
+    // Bawaannya kubik, jauh lebih berat; bilinear sama dengan `videoscale`.
+    cfg.set_resampler_method(gst_video::VideoResamplerMethod::Linear);
+    let convert = gst_video::VideoConverter::new(&info, &info, Some(cfg)).ok()?;
+    let pool = gst::BufferPool::new();
+    let mut conf = pool.config();
+    conf.set_params(Some(caps), u32::try_from(info.size()).ok()?, 0, 0);
+    pool.set_config(conf).ok()?;
+    pool.set_active(true).ok()?;
+    Some(Shrink {
+        caps: caps.clone(),
+        info,
+        convert,
+        pool,
+    })
+}
+
+fn shrink_frame(shrink: &Shrink, input: &gst::BufferRef) -> Option<gst::Buffer> {
+    let Shrink {
+        info,
+        convert,
+        pool,
+        ..
+    } = shrink;
+    let mut out = pool.acquire_buffer(None).ok()?;
+    {
+        let out = out.get_mut()?;
+        input
+            .copy_into(
+                out,
+                gst::BufferCopyFlags::FLAGS | gst::BufferCopyFlags::TIMESTAMPS,
+                ..,
+            )
+            .ok()?;
+        let src = gst_video::VideoFrameRef::from_buffer_ref_readable(input, info).ok()?;
+        let mut dst = gst_video::VideoFrameRef::from_buffer_ref_writable(out, info).ok()?;
+        convert.frame_ref(&src, &mut dst);
+    }
+    Some(out)
+}
+
+/// Ganti setiap frame pada `pad` dengan versi yang diperkecil ke atas watermark bar.
+fn shrink_above_bar(pad: &gst::Pad) {
+    let state: Mutex<Option<Shrink>> = Mutex::new(None);
+    pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
+        let Some(caps) = pad.current_caps() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
+        if state.as_ref().is_none_or(|s| s.caps != caps) {
+            *state = shrinker(&caps);
+        }
+        if let Some(shrink) = state.as_ref()
+            && let Some(gst::PadProbeData::Buffer(buf)) = &info.data
+            && let Some(out) = shrink_frame(shrink, buf)
+        {
+            info.data = Some(gst::PadProbeData::Buffer(out));
+        }
+        gst::PadProbeReturn::Ok
+    });
 }
 
 /// Rakit pipeline: `video_src` (+ sumber audio) → MKV `req.working_path`.
@@ -453,6 +551,10 @@ pub(crate) fn build(
     let vrate = el("videorate", None)?;
     let vscale = el("videoscale", None)?;
     vscale.set_property("add-borders", true);
+    // Konversi dan penskalaan bawaan hanya satu thread; di 1080p60 itu sendiri sudah mendekati 16 ms per frame.
+    let threads = convert_threads();
+    vconv.set_property("n-threads", threads);
+    vscale.set_property("n-threads", threads);
     let vcaps = el("capsfilter", Some("vcaps"))?;
     let base_caps = gst::Caps::builder("video/x-raw")
         .field("format", video_input_format(&v.id))
@@ -460,6 +562,12 @@ pub(crate) fn build(
         .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
         .build();
     vcaps.set_property("caps", &base_caps);
+    // Pemisah thread: overlay dan watermark bar berjalan sejajar dengan konversi, bukan bergantian. Pendek, hanya
+    // beberapa frame.
+    let vproc_q = el("queue", Some("vproc_q"))?;
+    vproc_q.set_property("max-size-buffers", 3u32);
+    vproc_q.set_property("max-size-bytes", 0u32);
+    vproc_q.set_property("max-size-time", 0u64);
     let vtee = el("tee", Some("vtee"))?;
     let venc_q = queue("venc_q", Duration::from_secs(2))?;
     let venc = make_video_encoder(&v.id, req.video_bitrate_kbps, req.fps)?;
@@ -471,25 +579,60 @@ pub(crate) fn build(
     sink.set_property("async", false);
 
     p.add_many([
-        video_src, &vcrop, &vq, &vconv, &vrate, &vscale, &vcaps, &vtee, &venc_q, &venc, &vmux_q,
-        &mux, &sink,
+        video_src, &vcrop, &vq, &vrate, &vconv, &vscale, &vcaps, &vproc_q, &vtee, &venc_q, &venc,
+        &vmux_q, &mux, &sink,
     ])
     .map_err(|e| e.to_string())?;
-    gst::Element::link_many([video_src, &vcrop, &vq, &vconv, &vrate, &vscale, &vcaps])
-        .map_err(|e| format!("link video: {e}"))?;
-    // Overlay keystroke setelah `vcaps`: frame sudah berukuran akhir area rekaman, jadi posisi dan skala overlay
-    // mengikuti area (bukan layar), dan pratinjau ikut menampilkannya.
-    match keys {
-        Some(k) => {
-            let overlay = k.element()?;
-            p.add(&overlay).map_err(|e| e.to_string())?;
-            gst::Element::link_many([&vcaps, &overlay, &vtee])
-                .map_err(|e| format!("link keystroke: {e}"))?;
-        }
-        None => vcaps.link(&vtee).map_err(|e| format!("link video: {e}"))?,
+    // `videorate` sebelum konversi: frame di atas FPS target dibuang tanpa sempat dikonversi.
+    gst::Element::link_many([
+        video_src, &vcrop, &vq, &vrate, &vconv, &vscale, &vcaps, &vproc_q,
+    ])
+    .map_err(|e| format!("link video: {e}"))?;
+    // Overlay setelah `vcaps`: frame sudah berukuran akhir area rekaman, jadi posisi dan skala overlay mengikuti area
+    // (bukan layar), dan pratinjau ikut menampilkannya. Keystroke digambar di atas overlay merek.
+    let branding = req.branding.any().then(|| {
+        let style = req.keystrokes.map(|k| k.style).unwrap_or_default();
+        branding_overlay::Overlay::new(&req.branding, req.fps, style)
+    });
+    let mut last = vproc_q.clone();
+    // Watermark bar: isi video diperkecil ke atas tanpa mengubah ukuran, format, atau waktu frame.
+    if req.branding.bar_enabled {
+        let pad = vproc_q.static_pad("src").ok_or("antrean tanpa src")?;
+        shrink_above_bar(&pad);
+        // Antrean kedua: pengecilan dan overlay berjalan di thread terpisah.
+        let q = el("queue", Some("vbar_q"))?;
+        q.set_property("max-size-buffers", 3u32);
+        q.set_property("max-size-bytes", 0u32);
+        q.set_property("max-size-time", 0u64);
+        p.add(&q).map_err(|e| e.to_string())?;
+        last.link(&q).map_err(|e| format!("link bar: {e}"))?;
+        last = q;
     }
-    gst::Element::link_many([&vtee, &venc_q, &venc, &vmux_q])
-        .map_err(|e| format!("link encoder video: {e}"))?;
+    if let Some(b) = &branding {
+        let overlay = b.element()?;
+        p.add(&overlay).map_err(|e| e.to_string())?;
+        last.link(&overlay)
+            .map_err(|e| format!("link overlay: {e}"))?;
+        last = overlay;
+    }
+    if let Some(k) = keys {
+        if req.branding.bar_enabled {
+            k.keep_above_bar();
+        }
+        let overlay = k.element()?;
+        p.add(&overlay).map_err(|e| e.to_string())?;
+        last.link(&overlay)
+            .map_err(|e| format!("link keystroke: {e}"))?;
+        last = overlay;
+    }
+    last.link(&vtee).map_err(|e| format!("link video: {e}"))?;
+    let mut chain = vec![vtee.clone(), venc_q.clone(), venc.clone()];
+    if let Some(parse) = video_parser(&v.id) {
+        p.add(&parse).map_err(|e| e.to_string())?;
+        chain.push(parse);
+    }
+    chain.push(vmux_q.clone());
+    gst::Element::link_many(&chain).map_err(|e| format!("link encoder video: {e}"))?;
     vmux_q
         .link(&mux)
         .map_err(|e| format!("link mux video: {e}"))?;
@@ -551,10 +694,22 @@ pub(crate) fn build(
     }
     if let Some(pad) = vq.static_pad("sink") {
         install_pause_gate(&pad, Arc::clone(gate));
+        if let Some(b) = &branding {
+            b.count_frames(&pad);
+        }
     }
     let video_frames = Arc::new(AtomicU64::new(0));
     if let Some(pad) = venc.static_pad("sink") {
         let n = Arc::clone(&video_frames);
+        pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+            n.fetch_add(1, Ordering::Relaxed);
+            gst::PadProbeReturn::Ok
+        });
+    }
+
+    let source_frames = Arc::new(AtomicU64::new(0));
+    if let Some(pad) = video_src.static_pad("src") {
+        let n = Arc::clone(&source_frames);
         pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
             n.fetch_add(1, Ordering::Relaxed);
             gst::PadProbeReturn::Ok
@@ -641,6 +796,7 @@ pub(crate) fn build(
     Ok(Built {
         pipeline: p,
         video_frames,
+        source_frames,
     })
 }
 
@@ -996,7 +1152,7 @@ enum End {
 
 /// Pesan bila komponen perekam tidak dapat dijalankan (elemen hilang, negosiasi gagal, dsb.).
 pub const START_FAILED: &str = "Rekaman tidak dapat dimulai karena komponen perekam di komputer ini tidak dapat dijalankan \
-     dengan pengaturan sekarang. Coba format video lain di halaman Video. Bila tetap gagal, lampirkan Informasi \
+     dengan pengaturan sekarang. Coba format video lain di halaman Video. Jika tetap gagal, lampirkan Informasi \
      sistem (Ctrl+D) saat melaporkan masalah.";
 const AUDIO_FAILED: &str = "Rekaman tidak dapat dimulai karena mikrofon atau audio sistem tidak dapat dibuka. Periksa \
      perangkat di halaman Audio, atau matikan audio lalu coba lagi.";
@@ -1342,12 +1498,20 @@ async fn record<V: VideoBackend>(
     // Hentikan pembaca Sekitar Tetikus (kembalikan buffer ke mutter) sebelum pipeline dihentikan.
     drop(follow);
     let _ = pipeline.set_state(gst::State::Null);
+    // Sumber jauh di bawah FPS target saat layar bergerak = frame hilang sebelum pengodean.
+    tracing::info!(
+        source_frames = built.source_frames.load(Ordering::Relaxed),
+        encoded_frames = built.video_frames.load(Ordering::Relaxed),
+        fps = req.fps,
+        seconds = started.elapsed().as_secs(),
+        "statistik frame"
+    );
     if built.video_frames.load(Ordering::Relaxed) == 0 {
         let _ = std::fs::remove_file(&req.working_path);
         return Err(match end {
             End::Error { what, detail } => failed_with(
                 format!(
-                    "Rekaman gagal karena {what}, dan belum ada yang terekam. Coba lagi. Bila terus terjadi, \
+                    "Rekaman gagal karena {what}, dan belum ada yang terekam. Coba lagi. Jika masalah terus terjadi, \
                      lampirkan Informasi sistem (Ctrl+D) saat melaporkan masalah."
                 ),
                 detail,

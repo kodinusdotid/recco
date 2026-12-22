@@ -6,7 +6,7 @@ steps = "1. Cari dulu apakah masalah yang sama sudah dilaporkan.\n2. Salin infor
 [search]
 title = "Sebelum melapor"
 row = "Cari laporan yang sudah ada"
-row_subtitle = "Bila sudah ada, tambahkan keterangan di sana daripada membuat laporan baru."
+row_subtitle = "Jika laporannya sudah ada, tambahkan keterangan di sana. Tidak perlu membuat laporan baru."
 
 [attach]
 title = "Informasi untuk dilampirkan"
@@ -26,4 +26,4 @@ row = "Buat laporan baru di GitHub"
 row_subtitle = "Butuh akun GitHub. Laporan dapat dibaca siapa saja."
 
 [privacy]
-note = "Jangan lampirkan rekaman atau screenshot yang memperlihatkan data pribadi, kata sandi, atau isi percakapan. Bila perlu, rekam ulang masalahnya dengan jendela lain."
+note = "Jangan lampirkan rekaman atau screenshot yang memperlihatkan data pribadi, kata sandi, atau isi percakapan. Jika perlu, rekam ulang masalahnya dengan jendela lain."

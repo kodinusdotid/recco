@@ -136,6 +136,9 @@ impl VideoBackend for PortalVideo {
         s.set_property("path", node.to_string());
         s.set_property("do-timestamp", true);
         s.set_property("keepalive-time", 1000i32);
+        // Salin tiap frame di sumber: antrean dan `videorate` tidak menahan buffer PipeWire. Bila habis, compositor
+        // melewati frame.
+        recco_gst::discovery::set_if(&s, "always-copy", "true");
         Ok(s)
     }
 

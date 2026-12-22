@@ -13,8 +13,8 @@ toggle_record = "Mulai atau hentikan rekaman"
 pause = "Jeda atau lanjutkan rekaman"
 screenshot = "Ambil screenshot"
 none = "Tidak ada"
-needs_modifier = "{key} dipakai saat mengetik. Tambahkan Ctrl, Shift, Alt, atau pakai tombol F1 sampai F12."
-taken = "{key} sudah dipakai untuk {what}."
+needs_modifier = "{key} digunakan untuk mengetik. Tambahkan Ctrl, Shift, atau Alt, atau gunakan tombol F1 sampai F12."
+taken = "{key} sudah digunakan untuk {what}."
 
 [anchor]
 top_left = "Kiri atas"
@@ -54,3 +54,11 @@ day = "tanggal"
 hour = "jam"
 minute = "menit"
 second = "detik"
+
+# Nama tombol tetikus yang digambar ke dalam video.
+[key]
+click_left = "Klik kiri"
+click_right = "Klik kanan"
+click_middle = "Klik tengah"
+scroll_up = "Gulir ↑"
+scroll_down = "Gulir ↓"

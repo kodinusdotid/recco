@@ -45,8 +45,9 @@ maintainer=${DEB_MAINTAINER:-$author}
 # Encoder MP4/MOV wajib sejak 0.3.3 (sebelumnya Recommends): tanpa keduanya Recco hanya menawarkan WebM/MKV, dan
 # pemasangan dengan --no-install-recommends membuat MP4 hilang tanpa penjelasan.
 runtime_depends="gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, xdg-desktop-portal, xdg-desktop-portal-gnome | xdg-desktop-portal-backend, pipewire"
-# Opsional: encoder perangkat keras (VA-API, NVENC), openh264, x265.
-suggests="gstreamer1.0-plugins-bad"
+# Encoder perangkat keras (VA-API, NVENC) ada di plugins-bad dan driver VA-API milik GPU. Recommends, bukan Suggests:
+# tanpanya rekaman jatuh ke CPU dan frame hilang di 1080p60. openh264 dan x265 ikut dari plugins-bad.
+recommends="gstreamer1.0-plugins-bad, va-driver-all | va-driver, fonts-jetbrains-mono"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -87,7 +88,7 @@ Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $installed_kb
 Depends: $lib_depends, $runtime_depends
-Suggests: $suggests
+Recommends: $recommends
 Section: video
 Priority: optional
 Homepage: $homepage
@@ -116,7 +117,7 @@ rustc: $(rustc --version 2>/dev/null || echo tidak-diketahui)
 profil cargo: release
 binary: $(file -b "$out/recco")
 Depends: $lib_depends, $runtime_depends
-Suggests: $suggests
+Recommends: $recommends
 EOF
 
 # --- Pemeriksaan ---------------------------------------------------------------------------------------------------

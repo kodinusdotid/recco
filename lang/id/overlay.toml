@@ -1,0 +1,41 @@
+title = "Overlay video"
+subtitle = "Muncul di dalam video dan di pratinjau saat merekam."
+
+[mode]
+title = "Logo dan watermark"
+subtitle = "Pilih salah satu. Watermark bar berada di bawah video, berisi jam randik dan logo. Isi video diperkecil agar tidak tertutup."
+off = "Mati"
+corner = "Logo di pojok"
+bar = "Watermark bar"
+
+[logo]
+file = "Berkas logo"
+file_none = "Belum dipilih. PNG transparan atau JPG."
+file_missing = "Berkas tidak ditemukan: {path}"
+file_none_bar = "Belum dipilih, jadi bar menggunakan logo Recco."
+choose = "Pilih"
+remove = "Hapus logo"
+dialog_title = "Pilih logo"
+filter = "Gambar PNG atau JPG"
+unreadable = "Gambar tidak dapat dibaca. Pilih berkas PNG atau JPG lain."
+saved = "Logo disimpan."
+removed = "Logo dihapus dari pengaturan."
+position = "Posisi logo"
+size = "Tinggi logo"
+size_subtitle = "Persen dari tinggi video. Rasio gambar dipertahankan."
+
+[bar]
+color = "Warna bar"
+color_subtitle = "Warna teks menjadi putih atau hitam, mana yang lebih terbaca."
+color_pick = "Pilih warna bar"
+
+[fps]
+show = "Penghitung FPS"
+show_subtitle = "Frame baru dari layar per detik. Layar yang diam menunjukkan angka kecil."
+position = "Posisi FPS"
+
+[corner]
+top_left = "Kiri atas"
+top_right = "Kanan atas"
+bottom_left = "Kiri bawah"
+bottom_right = "Kanan bawah"

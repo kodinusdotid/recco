@@ -100,6 +100,7 @@ mod tests {
             separate_audio: false,
             follow_size: (1280, 720),
             keystrokes: None,
+            branding: Default::default(),
             target: None,
         };
         super::trim();

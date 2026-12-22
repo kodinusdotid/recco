@@ -1,0 +1,41 @@
+title = "Video overlays"
+subtitle = "Drawn into the video and shown in the preview while recording."
+
+[mode]
+title = "Logo and watermark"
+subtitle = "Pick one. The watermark bar sits under the video with a stopwatch and a logo. The video shrinks so nothing is covered."
+off = "Off"
+corner = "Corner logo"
+bar = "Watermark bar"
+
+[logo]
+file = "Logo file"
+file_none = "Not chosen. Transparent PNG or JPG."
+file_missing = "File not found: {path}"
+file_none_bar = "Not chosen, so the bar uses the Recco logo."
+choose = "Choose"
+remove = "Remove logo"
+dialog_title = "Choose a logo"
+filter = "PNG or JPG images"
+unreadable = "The image cannot be read. Choose another PNG or JPG file."
+saved = "Logo saved."
+removed = "Logo removed from settings."
+position = "Logo position"
+size = "Logo height"
+size_subtitle = "Percent of video height. The image keeps its aspect ratio."
+
+[bar]
+color = "Bar color"
+color_subtitle = "Text turns white or black, whichever is easier to read."
+color_pick = "Choose bar color"
+
+[fps]
+show = "FPS counter"
+show_subtitle = "New screen frames per second. A still screen shows a low number."
+position = "FPS position"
+
+[corner]
+top_left = "Top left"
+top_right = "Top right"
+bottom_left = "Bottom left"
+bottom_right = "Bottom right"

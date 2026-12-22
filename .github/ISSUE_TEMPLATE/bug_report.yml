@@ -1,4 +1,4 @@
-name: Laporan galat / Bug report
+name: Laporan kesalahan / Bug report
 description: Recco tidak bekerja seperti seharusnya. / Recco doesn't work as expected.
 labels: ["bug"]
 body:
@@ -44,7 +44,7 @@ body:
     id: actual
     attributes:
       label: Yang terjadi / What happened
-      description: Termasuk pesan galat bila ada. / Include any error message.
+      description: Sertakan pesan kesalahan jika ada. / Include any error message.
     validations:
       required: true
   - type: input

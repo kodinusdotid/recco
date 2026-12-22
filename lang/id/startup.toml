@@ -1,2 +1,2 @@
-config_newer = "Pengaturan dibuat oleh versi Recco yang lebih baru, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan."
-config_unreadable = "Pengaturan Recco tidak dapat dibaca, jadi pengaturan bawaan dipakai. Berkas pengaturan lama disimpan sebagai cadangan."
+config_newer = "Versi Recco yang lebih baru membuat pengaturan ini, jadi Recco menggunakan pengaturan bawaan. Berkas pengaturan lama disimpan sebagai cadangan."
+config_unreadable = "Recco tidak dapat membaca pengaturan, jadi Recco menggunakan pengaturan bawaan. Berkas pengaturan lama disimpan sebagai cadangan."

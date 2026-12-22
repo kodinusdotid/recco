@@ -25,6 +25,8 @@ volume
 vorbis
 # good
 audioparsers
+# h264parse/h265parse untuk keluaran encoder perangkat keras.
+videoparsersbad?
 debug
 flac?
 isomp4

@@ -2,7 +2,7 @@
 
 [toast]
 saving_before_quit = "Menyimpan rekaman sebelum keluar…"
-keystrokes_locked = "Keystroke tidak dapat diubah selama rekaman ini. Berlaku untuk rekaman berikutnya."
+keystrokes_locked = "Anda tidak dapat mengubah keystroke pada rekaman ini. Perubahan berlaku pada rekaman berikutnya."
 no_space = "Rekaman tidak dimulai: ruang kosong tinggal {size}. Kosongkan ruang atau pilih folder lain di halaman Keluaran."
 low_space = "Ruang kosong tinggal {size}. Rekaman panjang dapat terpotong."
 stopped_unexpectedly = "Rekaman berhenti tiba-tiba. Periksa Beranda untuk rekaman yang dapat dipulihkan."
@@ -22,9 +22,9 @@ audio_missing = "Perangkat audio \"{device}\" tidak tersambung. Sambungkan lagi,
 
 [failure]
 start_heading = "Rekaman tidak dapat dimulai"
-start_body = "Komponen perekam di komputer ini tidak dapat dijalankan. Bila terus terjadi, lampirkan Informasi sistem (Ctrl+D) saat melaporkan masalah."
+start_body = "Komputer ini tidak dapat menjalankan komponen perekam. Jika masalah terus terjadi, lampirkan Informasi sistem (Ctrl+D) saat melaporkannya."
 heading = "Rekaman gagal"
-partial = "{message}\n\nBagian yang sudah terekam tidak hilang dan dapat dipulihkan dari Beranda."
+partial = "{message}\n\nBagian yang sudah terekam tidak hilang. Anda dapat memulihkannya dari Beranda."
 working_file = "Berkas kerja: {path}"
 close = "Tutup"
 report = "Laporkan masalah"

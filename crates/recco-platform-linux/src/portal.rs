@@ -43,7 +43,7 @@ pub(crate) async fn cursor_metadata_supported() -> Result<(), String> {
         Ok(())
     } else {
         Err("Layanan berbagi layar di sistem ini tidak mengirim posisi tetikus, jadi area tidak dapat \
-             mengikutinya. Pakai Wilayah atau Layar."
+             mengikutinya. Gunakan Wilayah atau Layar."
             .to_owned())
     }
 }

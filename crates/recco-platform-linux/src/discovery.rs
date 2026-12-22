@@ -45,7 +45,7 @@ const AUDIO_ELEMENTS: [&str; 5] = [
 fn missing(what: &str) -> String {
     use recco_platform::install::{Installer, MissingComponent as M, install_sentence};
     format!(
-        "{what} belum dapat dipakai karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
+        "{what} belum dapat digunakan karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
         install_sentence(Installer::from_system(), &[M::PipewirePlugin, M::GstBase])
     )
 }

@@ -271,6 +271,8 @@ pub struct Settings {
     pub keystrokes: bool,
     /// Tampilan dan posisi overlay keystroke.
     pub keystroke: recco_core::keystroke::KeystrokeStyle,
+    /// Logo, watermark bar, dan FPS di video.
+    pub branding: recco_core::branding::Branding,
 }
 
 impl Settings {
@@ -1610,6 +1612,58 @@ pub fn keystroke_area(s: &Settings, displays: &[(u32, u32)]) -> (u32, u32) {
     }
 }
 
+/// Tempat logo: `off`, `corner`, atau `bar`. Watermark bar menang atas logo pojok.
+#[must_use]
+pub fn logo_mode(s: &Settings) -> &'static str {
+    if s.branding.bar_enabled {
+        "bar"
+    } else if s.branding.logo_enabled {
+        "corner"
+    } else {
+        "off"
+    }
+}
+
+/// Pilihan untuk [`logo_mode`].
+#[must_use]
+pub fn logo_mode_choices() -> Vec<Choice> {
+    vec![
+        Choice::new("off", t!("overlay.mode.off")),
+        Choice::new("corner", t!("overlay.mode.corner")),
+        Choice::new("bar", t!("overlay.mode.bar")),
+    ]
+}
+
+/// Empat pojok untuk logo dan FPS.
+#[must_use]
+pub fn corner_choices() -> Vec<Choice> {
+    use recco_core::branding::Corner;
+    Corner::ALL
+        .into_iter()
+        .map(|c| {
+            let label = match c {
+                Corner::TopLeft => t!("overlay.corner.top_left"),
+                Corner::TopRight => t!("overlay.corner.top_right"),
+                Corner::BottomLeft => t!("overlay.corner.bottom_left"),
+                Corner::BottomRight => t!("overlay.corner.bottom_right"),
+            };
+            Choice::new(c.id(), label)
+        })
+        .collect()
+}
+
+/// Tinggi logo (persen tinggi video); nilai dari berkas konfigurasi di luar daftar tetap ditampilkan.
+#[must_use]
+pub fn logo_height_choices(s: &Settings) -> Vec<Choice> {
+    let v = [5, 8, 12, 16, 20]
+        .into_iter()
+        .map(|p| Choice::new(p.to_string(), format!("{p}%")))
+        .collect();
+    keep_current(v, &s.branding.logo_height_pct.to_string(), |p| {
+        format!("{p}%")
+    })
+}
+
 /// Posisi overlay keystroke.
 #[must_use]
 pub fn keystroke_position_choices() -> Vec<Choice> {
@@ -2153,7 +2207,7 @@ mod tests {
         let c = follow_size_choices(&s, Some((1366, 768)));
         let last = c.last().unwrap();
         assert_eq!(last.id, "1920x1080");
-        assert_eq!(last.label, "1920 × 1080 (dipakai 1364 × 768)");
+        assert_eq!(last.label, "1920 × 1080 (digunakan 1364 × 768)");
         assert_eq!(s.follow_area(Some((1366, 768))), (1364, 768));
         assert_eq!(s.follow_area(None), (1920, 1080));
 
@@ -2666,6 +2720,7 @@ pub(crate) mod tests_support {
             shortcut_screenshot: "<Control><Shift>s".into(),
             keystrokes: false,
             keystroke: recco_core::keystroke::KeystrokeStyle::default(),
+            branding: recco_core::branding::Branding::default(),
         }
     }
 }

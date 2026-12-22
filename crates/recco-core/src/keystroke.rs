@@ -2,6 +2,7 @@
 //! memudar, dan posisi overlay di dalam area rekaman. Tanpa I/O: masukan berupa kode tombol Linux (evdev, `linux/input-event-codes.h`) dan waktu dalam
 //! milidetik dari jam monoton. Tidak ada yang disimpan di luar memori.
 
+use recco_i18n::t;
 use std::collections::VecDeque;
 
 /// Tombol kiri tetikus.
@@ -168,9 +169,9 @@ pub fn key_label(code: u16) -> Option<&'static str> {
         83 => "Num .",
         98 => "Num /",
         55 => "Num *",
-        BTN_LEFT => "Klik kiri",
-        BTN_RIGHT => "Klik kanan",
-        BTN_MIDDLE => "Klik tengah",
+        BTN_LEFT => t!("core.key.click_left"),
+        BTN_RIGHT => t!("core.key.click_right"),
+        BTN_MIDDLE => t!("core.key.click_middle"),
         _ => return None,
     })
 }
@@ -709,7 +710,11 @@ impl Tracker {
             return;
         }
         let mut keys = self.modifiers();
-        keys.push(if up { "Gulir ↑" } else { "Gulir ↓" });
+        keys.push(if up {
+            t!("core.key.scroll_up")
+        } else {
+            t!("core.key.scroll_down")
+        });
         self.combo(keys, false, now);
     }
 

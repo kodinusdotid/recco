@@ -12,7 +12,7 @@ use recco_platform::media::{RecordingEvent, RecordingRequest, SourceKind};
 use crate::cg;
 
 /// Pesan untuk pengguna bila izin Perekaman Layar belum diberikan.
-pub(crate) const NEED_SCREEN_ACCESS: &str = "Recco butuh izin Perekaman Layar. Buka Pengaturan Sistem, Privasi & Keamanan, Perekaman Layar, nyalakan Recco, lalu buka ulang Recco.";
+pub(crate) const NEED_SCREEN_ACCESS: &str = "Recco memerlukan izin Perekaman Layar. Buka Pengaturan Sistem, Privasi & Keamanan, Perekaman Layar, nyalakan Recco, lalu buka ulang Recco.";
 
 /// Pesan untuk mode Jendela.
 pub(crate) const NO_WINDOW_CAPTURE: &str =

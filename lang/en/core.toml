@@ -54,3 +54,11 @@ day = "day"
 hour = "hour"
 minute = "minute"
 second = "second"
+
+# Nama tombol tetikus yang digambar ke dalam video.
+[key]
+click_left = "Left click"
+click_right = "Right click"
+click_middle = "Middle click"
+scroll_up = "Scroll ↑"
+scroll_down = "Scroll ↓"

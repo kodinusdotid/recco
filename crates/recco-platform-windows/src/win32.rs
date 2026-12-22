@@ -288,7 +288,7 @@ pub fn start_key_hook(mouse: bool, sink: KeySink) -> Result<KeyHook, String> {
     {
         let mut g = HOOK.lock().map_err(|_| "hook tombol terkunci".to_owned())?;
         if g.is_some() {
-            return Err("Pembaca tombol sedang dipakai.".to_owned());
+            return Err("Pembaca tombol sedang digunakan.".to_owned());
         }
         *g = Some(HookState {
             sink,

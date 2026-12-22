@@ -1,6 +1,6 @@
 title = "Keystroke"
-subtitle = "Tombol yang ditekan digambar ke dalam video, di dalam area rekaman."
-see_below = "Tidak tersedia di komputer ini. Lihat penjelasan di bawah."
+subtitle = "Tombol yang Anda tekan muncul di dalam video, di area rekaman."
+see_below = "Tidak tersedia di komputer ini. Baca penjelasan di bawah."
 
 [position]
 title = "Posisi"
@@ -8,23 +8,23 @@ subtitle = "Atau klik dan geser di pratinjau."
 
 [mouse]
 title = "Klik dan gulir tetikus"
-subtitle = "Klik kiri, kanan, tengah, dan gulir ikut tampil."
+subtitle = "Video juga menampilkan klik kiri, kanan, tengah, dan gulir."
 
 [enable]
 title = "Tampilkan tombol yang ditekan"
-subtitle = "Kata yang Anda ketik tampil sebagai teks, kombinasi seperti Ctrl+Shift+S tampil sebagai tombol, lalu keduanya memudar. Dapat diubah selama merekam."
+subtitle = "Kata yang Anda ketik tampil sebagai teks. Kombinasi seperti Ctrl+Shift+S tampil sebagai tombol. Keduanya lalu memudar. Anda dapat mengubah pilihan ini saat merekam."
 locked = "Tidak dapat diubah selama rekaman ini."
 
 [appearance]
 title = "Tampilan"
 subtitle = "Ukuran, warna, lama tampil, dan jumlah riwayat."
 size = "Ukuran"
-size_subtitle = "Mengikuti ukuran area rekaman: area kecil, tombol lebih kecil."
+size_subtitle = "Mengikuti ukuran area rekaman. Area yang kecil menghasilkan tombol yang kecil."
 color = "Warna"
 opacity = "Opasitas latar"
-opacity_subtitle = "Makin rendah, isi video di belakangnya makin terlihat."
+opacity_subtitle = "Makin rendah nilainya, makin jelas video di belakangnya."
 duration = "Lama tampil"
-duration_subtitle = "Sejak tombol dilepas, sebelum memudar."
+duration_subtitle = "Dihitung sejak tombol dilepas sampai mulai memudar."
 history = "Riwayat"
 history_subtitle = "Jumlah kombinasi yang tampil bertumpuk."
 margin = "Jarak dari tepi"

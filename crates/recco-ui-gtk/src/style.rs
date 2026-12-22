@@ -181,6 +181,19 @@ overlay-split-view > widget.sidebar-pane {
   border-top: 1px solid var(--sidebar-shade-color);
 }
 
+/* Teks penjelasan yang dapat lebih dari satu baris. `line-height` GTK mengalikan tinggi baris bawaan font, jadi 1.15
+   kira-kira 1,55 kali ukuran huruf. Judul, tombol, dan nilai tidak diubah. */
+row .subtitle,
+preferencesgroup .description,
+.recco-page-desc,
+.recco-notice label,
+.recco-panel-hint,
+.recco-changelog label,
+.recco-text-block,
+dialog .body {
+  line-height: 1.15;
+}
+
 /* Halaman */
 .recco-page { padding: 16px 12px 24px 12px; }
 .recco-page-title { font-size: 1.45em; font-weight: 700; }
@@ -259,7 +272,6 @@ button.recco-mode-tile:checked label { font-weight: 700; }
 button.recco-mode-tile:disabled { opacity: 0.55; }
 .recco-panel-icon { color: var(--accent-color); margin-top: 2px; }
 .recco-onboarding { padding: 12px 12px 12px 16px; }
-.recco-panel-hint { line-height: 1.2; }
 
 /* Grup tombol di tab Rekam: Mulai merekam (oranye, tindakan utama) dan Ambil screenshot (netral) menempel menjadi
    satu pil. Hanya ujung luar yang membulat; garis 1 px di antara keduanya memisahkan dua tindakan. Tinggi 44 px. */
@@ -307,7 +319,7 @@ button.recco-copy { padding: 6px 16px; min-height: 36px; border-radius: 8px; fon
   font-weight: 600;
   background-color: alpha(currentColor, 0.08);
 }
-.recco-text-block { padding: 12px 16px; line-height: 1.4; }
+.recco-text-block { padding: 12px 16px; }
 .recco-diag-row { padding: 10px 16px; }
 .recco-diag-key { font-size: 0.9em; }
 .recco-diag-value.warn { color: var(--recco-warn); }

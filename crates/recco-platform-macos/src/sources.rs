@@ -60,7 +60,7 @@ fn element_for(name: Option<&str>, role: Role) -> Result<gst::Element, String> {
             .map_err(|e| format!("perangkat audio tidak dapat dibuka: {e}"))?,
         None if name.is_none() => {
             return Err(
-                "Audio sistem di macOS butuh perangkat virtual seperti BlackHole.".to_owned(),
+                "Audio sistem di macOS memerlukan perangkat virtual seperti BlackHole.".to_owned(),
             );
         }
         None => return Err(format!("perangkat audio {name:?} tidak ditemukan")),
@@ -96,7 +96,7 @@ impl Sources for MacSources {
 struct Keys;
 
 /// Pesan untuk pengguna bila izin Input Monitoring belum diberikan.
-pub(crate) const NEED_INPUT_ACCESS: &str = "Recco butuh izin Pemantauan Input untuk membaca tombol. Buka Pengaturan Sistem, Privasi & Keamanan, Pemantauan Input, nyalakan Recco, lalu buka ulang Recco.";
+pub(crate) const NEED_INPUT_ACCESS: &str = "Recco memerlukan izin Pemantauan Input untuk membaca tombol. Buka Pengaturan Sistem, Privasi & Keamanan, Pemantauan Input, nyalakan Recco, lalu buka ulang Recco.";
 
 impl KeyReader for Keys {
     fn start(&self, mouse: bool, sink: KeySink) -> Result<Box<dyn Send>, String> {

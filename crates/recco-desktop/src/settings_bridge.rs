@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use recco_core::branding::{Branding, Corner, LOGO_HEIGHT_RANGE};
 use recco_core::image::{DEFAULT_JPEG_QUALITY, ImageFormat};
 use recco_core::keystroke::{Anchor, KeystrokeStyle};
 use recco_core::shortcuts::{GlobalMode, Onboarding};
@@ -62,6 +63,29 @@ pub fn to_settings(c: &Config) -> Settings {
             mouse: c.keystroke.mouse_clicks,
         }
         .clamped(),
+        branding: branding(&c.overlay),
+    }
+}
+
+/// Nilai yang tidak dikenal jatuh ke bawaan, bukan memulihkan seluruh konfigurasi.
+fn branding(o: &recco_store::Overlay) -> Branding {
+    let d = Branding::default();
+    Branding {
+        logo_enabled: o.logo_enabled,
+        logo_path: o.logo_path.clone(),
+        logo_corner: Corner::from_id(&o.logo_position).unwrap_or(d.logo_corner),
+        logo_height_pct: o
+            .logo_height_pct
+            .clamp(*LOGO_HEIGHT_RANGE.start(), *LOGO_HEIGHT_RANGE.end()),
+        bar_enabled: o.watermark_enabled,
+        bar_color: o
+            .watermark_color
+            .strip_prefix('#')
+            .filter(|h| h.len() == 6)
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+            .unwrap_or(d.bar_color),
+        fps_enabled: o.fps_enabled,
+        fps_corner: Corner::from_id(&o.fps_position).unwrap_or(d.fps_corner),
     }
 }
 
@@ -123,6 +147,15 @@ pub fn apply(c: &mut Config, s: &Settings) {
     c.keystroke.duration_ms = k.duration_ms;
     c.keystroke.max_items = k.max_items;
     c.keystroke.mouse_clicks = k.mouse;
+    let b = &s.branding;
+    c.overlay.logo_enabled = b.logo_enabled;
+    c.overlay.logo_path.clone_from(&b.logo_path);
+    c.overlay.logo_position = b.logo_corner.id().to_owned();
+    c.overlay.logo_height_pct = b.logo_height_pct;
+    c.overlay.watermark_enabled = b.bar_enabled;
+    c.overlay.watermark_color = format!("#{:06x}", b.bar_color);
+    c.overlay.fps_enabled = b.fps_enabled;
+    c.overlay.fps_position = b.fps_corner.id().to_owned();
 }
 
 /// Penyimpan untuk UI: validasi, tulis atomik, dan baru memperbarui salinan di memori bila berhasil.
@@ -174,6 +207,14 @@ mod tests {
         c.keystroke.theme = "light".into();
         c.keystroke.max_items = 5;
         c.keystroke.mouse_clicks = true;
+        c.overlay.logo_enabled = true;
+        c.overlay.logo_path = "/tmp/logo.png".into();
+        c.overlay.logo_position = "bottom-left".into();
+        c.overlay.logo_height_pct = 12;
+        c.overlay.watermark_enabled = true;
+        c.overlay.watermark_color = "#102030".into();
+        c.overlay.fps_enabled = true;
+        c.overlay.fps_position = "bottom-right".into();
         let mut back = Config::default();
         back.screenshot.delay_s = 7;
         apply(&mut back, &to_settings(&c));

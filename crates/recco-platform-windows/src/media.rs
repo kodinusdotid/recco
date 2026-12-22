@@ -27,7 +27,7 @@ pub fn media_probe_main() -> std::process::ExitCode {
 
 fn missing(what: &str) -> String {
     format!(
-        "{what} belum dapat dipakai karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
+        "{what} belum dapat digunakan karena komponen perekam belum lengkap. {}, lalu buka ulang Recco.",
         install_sentence(Installer::Bundled, &[M::GstBase])
     )
 }
@@ -172,7 +172,7 @@ fn register_hotkeys(
     let _ = events.try_send(GlobalShortcutEvent::Bound(bound));
     if !failed.is_empty() {
         let _ = events.try_send(GlobalShortcutEvent::Failed(
-            "Sebagian pintasan sedang dipakai aplikasi lain. Ganti tombolnya di halaman Pintasan."
+            "Aplikasi lain sedang menggunakan sebagian pintasan. Ganti tombolnya di halaman Pintasan."
                 .to_owned(),
         ));
     }

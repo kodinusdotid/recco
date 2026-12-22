@@ -398,7 +398,7 @@ pub fn resolve(inv: &MediaInventory, p: &Preferences<'_>) -> Result<Selection, S
         return Err(mp4_unavailable(inv, p, c));
     }
     Err(first_err.unwrap_or_else(|| {
-        "Encoder dan format video yang dipilih tidak dapat dipakai bersama. Pilih Otomatis di halaman Video."
+        "Encoder dan format video yang dipilih tidak dapat digunakan bersama. Pilih Otomatis di halaman Video."
             .into()
     }))
 }
@@ -417,16 +417,16 @@ fn mp4_unavailable(inv: &MediaInventory, p: &Preferences<'_>, c: Container) -> S
     let hint = |m: &[M]| install_hint(inv.installer, m);
     match (h264, aac || !p.audio) {
         (false, false) => format!(
-            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264 dan audio AAC. Pilih \
+            "{f} belum dapat digunakan karena komputer ini belum punya encoder video H.264 dan audio AAC. Pilih \
              WebM, atau {}.",
             hint(&[M::GstUgly, M::GstLibav])
         ),
         (false, true) => format!(
-            "{f} belum bisa dipakai karena komputer ini belum punya encoder video H.264. Pilih WebM, atau {}.",
+            "{f} belum dapat digunakan karena komputer ini belum punya encoder video H.264. Pilih WebM, atau {}.",
             hint(&[M::GstUgly])
         ),
         (true, false) => format!(
-            "{f} dengan suara belum bisa dipakai karena komputer ini belum punya encoder audio AAC. Pilih \
+            "{f} dengan suara belum dapat digunakan karena komputer ini belum punya encoder audio AAC. Pilih \
              WebM, matikan audio, atau {}.",
             hint(&[M::GstLibav])
         ),
@@ -505,6 +505,8 @@ pub struct RecordingRequest {
     /// Overlay keystroke yang digambar ke dalam video. `None` = tidak dipasang (pembaca tombol tidak tersedia);
     /// `Some` dengan `enabled: false` = dipasang tetapi kosong, sehingga dapat dinyalakan selama merekam.
     pub keystrokes: Option<KeystrokeOverlay>,
+    /// Logo, watermark bar, dan FPS yang digambar ke dalam video.
+    pub branding: recco_core::branding::Branding,
     /// Layar atau jendela yang dipilih di pemilih Recco ([`CaptureTarget::id`]). `None` di Linux: portal yang
     /// menampilkan pilihannya.
     pub target: Option<String>,
