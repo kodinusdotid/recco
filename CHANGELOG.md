@@ -15,6 +15,10 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 - Catatan perubahan semua versi ditata ulang menjadi butir yang pendek dan seragam.
 
+### Diperbaiki
+
+- AppImage tidak lagi gagal dibuka pada sistem yang tidak menetapkan `XDG_DATA_DIRS`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Ditambahkan

@@ -13,6 +13,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - The changelog of every version is rewritten as short, consistent items.
 
+### Fixed
+
+- The AppImage no longer fails to start on systems that do not set `XDG_DATA_DIRS`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

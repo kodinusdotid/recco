@@ -33,6 +33,8 @@ fi
 # Nilai milik pengguna disimpan dulu karena hook GTK menimpanya.
 user_gdk_backend=${GDK_BACKEND-}
 user_gtk_theme=${GTK_THEME-}
+# Hook GTK membaca variabel ini tanpa nilai cadangan; dengan `set -u` AppRun berhenti bila sistem tidak menetapkannya.
+export XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 for hook in "$APPDIR"/apprun-hooks/*.sh; do
   [ -f "$hook" ] || continue
   # shellcheck disable=SC1090
