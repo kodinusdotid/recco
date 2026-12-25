@@ -120,7 +120,10 @@ pub(crate) fn install(ctx: &Rc<Ctx>) {
     {
         let c = Rc::clone(ctx);
         open_file.connect_activate(move |_, v| {
-            if let Some(p) = v.and_then(glib::Variant::str) {
+            // Aksi ini juga terlihat di D-Bus: hanya berkas media yang boleh dibuka.
+            if let Some(p) = v.and_then(glib::Variant::str)
+                && is_media_file(Path::new(p))
+            {
                 launch(&c, PathBuf::from(p), false);
             }
         });
@@ -295,8 +298,12 @@ fn build_request(ctx: &Ctx) -> Result<RecordingRequest, String> {
     let inv = ctx.inventory();
     let dir = ctx.output_dir();
     let stem = s.file_stem(&now_stamp());
-    let final_path =
-        naming::unique_final_path(&dir, &stem, selection.container.extension(), Path::exists);
+    let final_path = naming::unique_final_path(
+        &dir,
+        &stem,
+        selection.container.extension(),
+        naming::occupied,
+    );
     let system_audio =
         (s.system_audio && caps.system_audio.is_available() && selection.audio.is_some())
             .then(|| s.system_device.clone());
@@ -525,6 +532,17 @@ fn start(ctx: &Rc<Ctx>, req: RecordingRequest) {
     });
 }
 
+fn is_media_file(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    let known = Container::from_id(&ext.to_ascii_lowercase()).is_some()
+        || recco_core::image::ImageFormat::ALL
+            .iter()
+            .any(|f| f.id().eq_ignore_ascii_case(ext));
+    known && path.is_file()
+}
+
 fn finish_session(ctx: &Rc<Ctx>) {
     ctx.preview.emit(&None);
     ctx.levels.emit(&Levels::default());
@@ -696,7 +714,7 @@ fn screenshot(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
     let stem = settings.file_stem(&now_stamp());
     // Akhiran mengikuti format pilihan; isi berkas dienkode dalam format yang sama oleh backend.
     let export = settings.screenshot_export();
-    let dest = naming::unique_final_path(&dir, &stem, export.format.extension(), Path::exists);
+    let dest = naming::unique_final_path(&dir, &stem, export.format.extension(), naming::occupied);
     let media = Arc::clone(&ctx.init.media);
     // Saat merekam Sekitar Tetikus, screenshot = area yang sedang direkam (ukuran sama dengan video).
     let area = ctx
@@ -882,6 +900,13 @@ fn image_thumbnail(item: &LibraryItem, thumbs: &Path) -> Option<PathBuf> {
     if dest.is_file() {
         return Some(dest);
     }
+    // Ukuran dari header: gambar raksasa tidak didekode hanya untuk gambar mini.
+    if item
+        .dimensions
+        .is_some_and(|(w, h)| u64::from(w) * u64::from(h) > 100_000_000)
+    {
+        return None;
+    }
     let pix = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(&item.path, 192, 192, true)
         .map_err(|e| tracing::debug!(error = %e, path = %item.path.display(), "gambar mini screenshot gagal dibuat"))
         .ok()?;
@@ -948,7 +973,8 @@ fn recover_unfinished(ctx: &Rc<Ctx>, action: &gio::SimpleAction) {
                         .file_stem()
                         .map(|s| s.to_string_lossy().into_owned())
                         .unwrap_or_else(|| "Recco".into());
-                    let dest = naming::unique_final_path(&dir, &stem, c.extension(), Path::exists);
+                    let dest =
+                        naming::unique_final_path(&dir, &stem, c.extension(), naming::occupied);
                     let r = media.finalize(&working, c, &dest);
                     tracing::info!(working = %working.display(), result = ?r, "pemulihan rekaman");
                     r

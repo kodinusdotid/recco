@@ -59,7 +59,7 @@ fi
 # Mount AppImage hanya-baca: registri di cache pengguna, satu berkas per build agar registri build lain tidak dipakai.
 cache_home=${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}
 registry_dir="$cache_home/recco/gstreamer-1.0"
-mkdir -p "$registry_dir" 2>/dev/null || registry_dir=${TMPDIR:-/tmp}
+mkdir -p "$registry_dir" 2>/dev/null || registry_dir=${XDG_RUNTIME_DIR:-$(mktemp -d)}
 export GST_REGISTRY_1_0="$registry_dir/registry-appimage-$(read_build id)-x86_64.bin"
 export GST_REGISTRY_REUSE_PLUGIN_SCANNER=no
 

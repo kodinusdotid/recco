@@ -584,3 +584,126 @@ fn print_inventory() {
         );
     }
 }
+
+type SinkSlot = std::sync::Arc<std::sync::Mutex<Option<crate::keystroke_overlay::KeySink>>>;
+
+/// Pembaca tombol buatan: seperti evdev, tidak meneruskan apa pun setelah nilai `start` di-drop.
+struct FakeKeys(SinkSlot);
+
+struct FakeReader(SinkSlot);
+
+impl Drop for FakeReader {
+    fn drop(&mut self) {
+        *self.0.lock().unwrap() = None;
+    }
+}
+
+impl crate::keystroke_overlay::KeyReader for FakeKeys {
+    fn start(
+        &self,
+        _mouse: bool,
+        sink: crate::keystroke_overlay::KeySink,
+    ) -> Result<Box<dyn Send>, String> {
+        *self.0.lock().unwrap() = Some(sink);
+        Ok(Box::new(FakeReader(self.0.clone())))
+    }
+}
+
+impl recorder::Sources for FakeKeys {
+    fn audio(&self, _role: Role, _input: &AudioInput) -> Result<gst::Element, String> {
+        Err("tidak dipakai".to_owned())
+    }
+    fn keys(&self) -> std::sync::Arc<dyn crate::keystroke_overlay::KeyReader> {
+        std::sync::Arc::new(FakeKeys(self.0.clone()))
+    }
+}
+
+fn press(slot: &SinkSlot, code: u16) {
+    use crate::keystroke_overlay::Input;
+    use recco_core::keystroke::KeyState;
+    let sink = slot.lock().unwrap().clone();
+    if let Some(sink) = sink {
+        sink(Input::Key(code, KeyState::Pressed));
+        sink(Input::Key(code, KeyState::Released));
+    }
+}
+
+/// Per frame video: apakah keycap oranye (tombol utama overlay) terlihat.
+fn frames_with_keycap(path: &Path) -> Vec<bool> {
+    use gst::prelude::*;
+    let p = gst::parse::launch(
+        "filesrc name=src ! decodebin ! videoconvert ! video/x-raw,format=RGB ! appsink name=out sync=false",
+    )
+    .unwrap()
+    .downcast::<gst::Pipeline>()
+    .unwrap();
+    p.by_name("src")
+        .unwrap()
+        .set_property("location", path.to_str().unwrap());
+    let sink = p
+        .by_name("out")
+        .unwrap()
+        .downcast::<gst_app::AppSink>()
+        .unwrap();
+    p.set_state(gst::State::Playing).unwrap();
+    let mut out = Vec::new();
+    while let Ok(sample) = sink.pull_sample() {
+        let map = sample.buffer().unwrap().map_readable().unwrap();
+        let orange = map
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|c| c[0] > 200 && (110..180).contains(&c[1]) && c[2] < 90)
+            .count();
+        out.push(orange > 50);
+    }
+    p.set_state(gst::State::Null).unwrap();
+    out
+}
+
+#[test]
+fn keys_typed_while_paused_never_reach_the_video() {
+    let dir = tmpdir("pause-keys");
+    let Some(mut req) = request(&dir, "auto", false, false) else {
+        return;
+    };
+    req.keystrokes = Some(recco_platform::media::KeystrokeOverlay {
+        style: recco_core::keystroke::KeystrokeStyle::default(),
+        enabled: true,
+    });
+    let slot = SinkSlot::default();
+    let (tx, rx) = recco_platform::bounded(8);
+    let s = recorder::start(
+        req,
+        SyntheticVideo,
+        vec![],
+        std::sync::Arc::new(FakeKeys(slot.clone())),
+        tx,
+    )
+    .unwrap();
+    wait_for(
+        &rx,
+        |e| *e == RecordingEvent::Recording,
+        Duration::from_secs(10),
+    );
+    pump(&rx, Duration::from_millis(500));
+    press(&slot, 59); // sebelum jeda: kontrol positif, harus terlihat
+    pump(&rx, Duration::from_millis(600));
+    s.pause();
+    pump(&rx, Duration::from_millis(300));
+    press(&slot, 60); // selama jeda: tidak boleh pernah terlihat
+    s.resume();
+    pump(&rx, Duration::from_millis(900));
+    s.stop();
+    let ev = wait_for(&rx, is_terminal, Duration::from_secs(20));
+    let frames = frames_with_keycap(&finished(&ev).path);
+    let shown = frames.iter().filter(|f| **f).count();
+    eprintln!("{} frame, {shown} berisi keycap", frames.len());
+    assert!(shown > 5, "tombol sebelum jeda harus terlihat");
+    let tail = &frames[frames.len().saturating_sub(18)..];
+    assert!(
+        tail.iter().all(|f| !f),
+        "keycap masih ada setelah dilanjutkan"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

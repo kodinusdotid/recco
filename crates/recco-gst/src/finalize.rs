@@ -116,10 +116,12 @@ fn validated(path: &Path) -> Result<MediaInfo, String> {
 
 fn remux_validated(working: &Path, c: Container, final_path: &Path) -> Result<MediaInfo, String> {
     let tmp = tmp_for(final_path);
+    // Sisa lama atau symlink yang ditanam: yang dihapus tautannya, bukan tujuannya.
+    let _ = std::fs::remove_file(&tmp);
     let r = remux(working, c, &tmp).and_then(|()| validated(&tmp));
     match r {
         Ok(info) => {
-            std::fs::rename(&tmp, final_path).map_err(|e| {
+            publish(&tmp, final_path).map_err(|e| {
                 let _ = std::fs::remove_file(&tmp);
                 format!("tidak dapat menamai berkas akhir: {e}")
             })?;
@@ -132,6 +134,17 @@ fn remux_validated(working: &Path, c: Container, final_path: &Path) -> Result<Me
     }
 }
 
+/// Pindahkan `tmp` menjadi `final_path` tanpa menimpa berkas yang muncul sementara remux berjalan. Sistem berkas
+/// tanpa hard link (mis. FAT) memakai `rename` setelah diperiksa.
+fn publish(tmp: &Path, final_path: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(tmp, final_path) {
+        Ok(()) => std::fs::remove_file(tmp),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        Err(_) if !naming::occupied(final_path) => std::fs::rename(tmp, final_path),
+        Err(e) => Err(e),
+    }
+}
+
 /// Susun berkas akhir dari berkas kerja. Tidak pernah menghapus berkas kerja sebelum berkas akhir tervalidasi.
 pub fn finalize(
     working: &Path,
@@ -141,7 +154,7 @@ pub fn finalize(
     if !working.exists() {
         return Err(format!("berkas kerja tidak ada: {}", working.display()));
     }
-    if final_path.exists() {
+    if naming::occupied(final_path) {
         return Err(format!("berkas akhir sudah ada: {}", final_path.display()));
     }
     match remux_validated(working, c, final_path) {
@@ -162,7 +175,7 @@ pub fn finalize(
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "Recco".into());
-            let mkv = naming::unique_final_path(dir, &stem, "mkv", Path::exists);
+            let mkv = naming::unique_final_path(dir, &stem, "mkv", naming::occupied);
             let info = remux_validated(working, Container::Mkv, &mkv).map_err(|e2| {
                 format!(
                     "remux ke {} gagal ({e}); fallback MKV juga gagal ({e2})",

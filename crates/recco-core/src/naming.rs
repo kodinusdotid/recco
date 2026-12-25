@@ -183,6 +183,13 @@ pub fn stem_for(preset: FilenamePreset, prefix: &str, custom: &str, t: &LocalSta
     sanitize_stem(&render_template(template, prefix.trim(), t))
 }
 
+/// Apakah jalur sudah terpakai, termasuk oleh symlink yang tujuannya tidak ada (`Path::exists` menganggapnya bebas,
+/// lalu penulisan akan mengikuti symlink itu).
+#[must_use]
+pub fn occupied(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
 /// Path akhir unik di `dir`: berkas akhir maupun berkas kerjanya belum ada.
 pub fn unique_final_path(
     dir: &Path,
@@ -234,6 +241,8 @@ pub fn find_unfinished(dir: &Path) -> Vec<(PathBuf, PathBuf)> {
     };
     let mut v: Vec<_> = rd
         .filter_map(Result::ok)
+        // Symlink dilewati: pemulihan tidak boleh me-remux berkas di luar folder ini.
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .map(|e| e.path())
         .filter_map(|w| final_path_for_working(&w).map(|f| (w, f)))
         .collect();
@@ -370,5 +379,23 @@ mod tests {
             unique_final_path(dir, &stem, "mov", |p| taken.contains(p)),
             PathBuf::from("/r/Recco_2026-01-09_2.mov")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn planted_symlinks_are_occupied_and_never_recovered() {
+        let d = std::env::temp_dir().join(format!("recco-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let dangling = d.join("Recco_x.mkv");
+        std::os::unix::fs::symlink(d.join("tidak-ada"), &dangling).unwrap();
+        assert!(occupied(&dangling), "Path::exists akan menganggapnya bebas");
+
+        let target = d.join("milik-orang.mkv");
+        std::fs::write(&target, "x").unwrap();
+        let planted = working_path_for(&d.join("Recco_y.mp4"));
+        std::os::unix::fs::symlink(&target, planted).unwrap();
+        assert!(find_unfinished(&d).is_empty());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

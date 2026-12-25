@@ -12,7 +12,7 @@ subtitle = "Left, right, and middle clicks and scrolling are shown too."
 
 [enable]
 title = "Show pressed keys"
-subtitle = "Words you type appear as text, combinations like Ctrl+Shift+S appear as keys, then both fade out. Can be changed while recording."
+subtitle = "Words you type appear as text and combinations like Ctrl+Shift+S as keys, then fade out. Passwords show up in the video too, so pause the recording before typing one. Can be changed while recording."
 locked = "Can't be changed during this recording."
 
 [appearance]

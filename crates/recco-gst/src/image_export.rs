@@ -2,7 +2,7 @@
 //! Tetikus); format lain dienkode ulang di memori dulu, lalu ditulis, sehingga encoder yang gagal tidak meninggalkan
 //! berkas setengah jadi.
 
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 use std::path::Path;
 
 use image::codecs::gif::GifEncoder;
@@ -38,7 +38,7 @@ pub fn save(png: &[u8], dest: &Path, export: ImageExport) -> Result<(u32, u32), 
             )
         })?;
     }
-    std::fs::write(dest, &bytes).map_err(|e| {
+    write_new(dest, &bytes).map_err(|e| {
         failed(
             "Screenshot tidak dapat disimpan ke folder screenshot. Periksa ruang kosong dan izin foldernya."
                 .into(),
@@ -55,6 +55,14 @@ pub fn save(png: &[u8], dest: &Path, export: ImageExport) -> Result<(u32, u32), 
         "screenshot disimpan"
     );
     Ok(size)
+}
+
+/// Tulis berkas baru; menolak berkas atau symlink yang sudah ada.
+fn write_new(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut f = std::fs::File::create_new(dest)?;
+    f.write_all(bytes).inspect_err(|_| {
+        let _ = std::fs::remove_file(dest);
+    })
 }
 
 /// Isi berkas dalam format `export` dan dimensinya.

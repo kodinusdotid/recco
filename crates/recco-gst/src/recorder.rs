@@ -1378,7 +1378,7 @@ async fn record<V: VideoBackend>(
     };
     tracing::info!(path = %req.working_path.display(), encoder = %req.selection.video.id, "rekaman dimulai");
     // Pembaca tombol hanya selama pipeline berjalan; guard menutupnya di setiap jalan keluar.
-    let _keys_active = keys.map(KeysActive::new);
+    let keys_active = keys.map(KeysActive::new);
     send(tx, RecordingEvent::Recording).await;
 
     let mut bus_stream = bus.stream();
@@ -1420,6 +1420,10 @@ async fn record<V: VideoBackend>(
                     paused = true;
                 }
                 if paused {
+                    // Yang diketik selama jeda (mis. kata sandi) tidak boleh muncul setelah dilanjutkan.
+                    if let Some(k) = &keys_active {
+                        k.0.set_active(false);
+                    }
                     tracing::info!("rekaman dijeda");
                     send(tx, RecordingEvent::Paused).await;
                 }
@@ -1430,6 +1434,9 @@ async fn record<V: VideoBackend>(
                     paused = false;
                 }
                 if !paused {
+                    if let Some(k) = &keys_active {
+                        k.0.set_active(true);
+                    }
                     tracing::info!("rekaman dilanjutkan");
                     send(tx, RecordingEvent::Resumed).await;
                 }

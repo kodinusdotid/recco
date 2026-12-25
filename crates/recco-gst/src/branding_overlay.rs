@@ -294,13 +294,34 @@ fn load_logo(path: &str) -> Option<RgbaImage> {
     if path.is_empty() {
         return None;
     }
-    match image::open(path) {
-        Ok(i) => Some(premultiplied(i.to_rgba8())),
+    match decode_limited(path) {
+        Ok(i) => Some(premultiplied(
+            if i.width().max(i.height()) > LOGO_MAX_SIDE {
+                i.thumbnail(LOGO_MAX_SIDE, LOGO_MAX_SIDE)
+            } else {
+                i
+            }
+            .to_rgba8(),
+        )),
         Err(e) => {
             tracing::warn!(error = %e, "berkas logo tidak dapat dibaca; overlay logo dilewati");
             None
         }
     }
+}
+
+/// Sisi terpanjang logo yang disimpan; di video 4K logo jauh lebih kecil dari ini.
+const LOGO_MAX_SIDE: u32 = 2048;
+
+/// Dekode dengan batas dimensi dan memori, agar berkas yang dibuat jahat tidak menghabiskan RAM.
+fn decode_limited(path: &str) -> image::ImageResult<image::DynamicImage> {
+    let mut reader = image::ImageReader::open(path)?.with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16_384);
+    limits.max_image_height = Some(16_384);
+    limits.max_alloc = Some(256 * 1024 * 1024);
+    reader.limits(limits);
+    reader.decode()
 }
 
 /// Premultiply sebelum penskalaan, agar tepi transparan tidak berpinggiran gelap atau terang.
