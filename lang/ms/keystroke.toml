@@ -1,0 +1,41 @@
+title = "Ketukan kekunci"
+subtitle = "Kekunci yang anda tekan dipaparkan dalam video, di dalam kawasan rakaman."
+see_below = "Tidak tersedia pada komputer ini. Baca penjelasan di bawah."
+
+[position]
+title = "Kedudukan"
+subtitle = "Atau klik dan seret dalam pratonton."
+
+[mouse]
+title = "Klik dan tatal tetikus"
+subtitle = "Video turut memaparkan klik kiri, kanan, tengah dan tatalan."
+
+[enable]
+title = "Tunjukkan kekunci yang ditekan"
+subtitle = "Perkataan yang anda taip dipaparkan sebagai teks, gabungan seperti Ctrl+Shift+S sebagai kekunci, kemudian pudar. Kata laluan juga kelihatan dalam video, jadi jeda rakaman sebelum menaipnya. Pilihan ini boleh ditukar semasa merakam."
+locked = "Tidak boleh ditukar semasa rakaman ini."
+
+[appearance]
+title = "Penampilan"
+subtitle = "Saiz, warna, tempoh paparan dan bilangan sejarah."
+size = "Saiz"
+size_subtitle = "Mengikut saiz kawasan rakaman. Kawasan yang kecil menghasilkan kekunci yang kecil."
+color = "Warna"
+opacity = "Kelegapan latar"
+opacity_subtitle = "Semakin rendah nilainya, semakin jelas video di belakangnya."
+duration = "Tempoh paparan"
+duration_subtitle = "Dikira dari saat kekunci dilepaskan sehingga mula pudar."
+history = "Sejarah"
+history_subtitle = "Bilangan gabungan yang dipaparkan secara bertindan."
+margin = "Jarak dari tepi"
+margin_subtitle = "Untuk kedudukan selain Tersuai."
+
+[offset]
+left = "Jarak dari kiri"
+top = "Jarak dari atas"
+subtitle = "Piksel dari tepi kawasan rakaman."
+
+[preview]
+title = "Pratonton kedudukan"
+tooltip = "Klik untuk memilih kedudukan, atau seret untuk kedudukan tersuai."
+label = "Pratonton kedudukan ketukan kekunci dalam kawasan rakaman"

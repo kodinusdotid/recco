@@ -1,0 +1,40 @@
+example = "示例"
+
+[preset]
+datetime = "日期和时间"
+date = "仅日期"
+time = "仅时间"
+custom = "自定义格式"
+
+[format]
+png = "不损失细节，文字保持清晰。推荐使用。"
+jpg = "文件小，会损失部分细节。适合照片。"
+jpeg = "与 JPG 相同，扩展名为 .jpeg。"
+gif = "静态图像，最多 256 色。渐变处会出现颗粒感。"
+webp = "不损失细节，比 PNG 小。旧版应用可能无法打开。"
+
+[quality]
+very_high = "很高"
+high = "高（默认）"
+balanced = "均衡"
+small = "小文件"
+custom = "质量 {value}"
+
+[recordings]
+title = "录制"
+subtitle = "绝不覆盖现有文件。如果名称已被占用，Recco 会添加 _2、_3，依此类推。"
+
+[name]
+pattern = "命名规则"
+prefix = "名称前缀"
+prefix_too_long = "前缀最多 {max} 个字符。"
+template = "自定义格式"
+template_too_long = "格式最多 {max} 个字符。"
+tokens = "可用代码"
+
+[screenshots]
+title = "截图"
+subtitle = "点击顶部栏的相机按钮，然后在系统对话框中选择区域。文件名遵循上面的命名规则。"
+format = "图像格式"
+quality = "图像质量"
+quality_subtitle = "数值越低，文件越小，损失的细节越多。"

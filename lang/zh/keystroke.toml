@@ -1,0 +1,41 @@
+title = "按键显示"
+subtitle = "按下的按键会绘制到视频中，位于录制区域内。"
+see_below = "此计算机上不可用。请查看下方说明。"
+
+[position]
+title = "位置"
+subtitle = "也可以在预览中点击并拖动。"
+
+[mouse]
+title = "鼠标点击和滚动"
+subtitle = "同时显示左键、右键、中键单击和滚动。"
+
+[enable]
+title = "显示按下的按键"
+subtitle = "输入的单词显示为文字，Ctrl+Shift+S 等组合键显示为按键，随后淡出。密码同样会出现在视频中，输入密码前请先暂停录制。录制过程中可以更改。"
+locked = "本次录制中无法更改。"
+
+[appearance]
+title = "外观"
+subtitle = "大小、颜色、显示时间和历史条数。"
+size = "大小"
+size_subtitle = "随录制区域大小变化：区域越小，按键越小。"
+color = "颜色"
+opacity = "背景不透明度"
+opacity_subtitle = "数值越低，越能看清后面的画面。"
+duration = "显示时间"
+duration_subtitle = "从松开按键到淡出的时间。"
+history = "历史"
+history_subtitle = "最多堆叠显示多少个组合键。"
+margin = "与边缘的距离"
+margin_subtitle = "用于“自定义”以外的位置。"
+
+[offset]
+left = "与左侧的距离"
+top = "与顶部的距离"
+subtitle = "与录制区域边缘相距的像素数。"
+
+[preview]
+title = "位置预览"
+tooltip = "点击选择位置，或拖动设置自定义位置。"
+label = "按键显示在录制区域中的位置预览"

@@ -1,0 +1,3 @@
+# Why the record button is disabled.
+no_capture = "Эта версия Recco пока не умеет записывать экран."
+busy = "Идёт запись или подготовка к ней."

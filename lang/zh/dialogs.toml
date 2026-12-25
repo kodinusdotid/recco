@@ -1,0 +1,42 @@
+# “致谢和许可证”对话框与“系统信息”对话框。
+
+open_in_browser = "在浏览器中打开"
+
+[legal]
+comments = "Ubuntu 上 GNOME 桌面的屏幕录制工具。"
+fa_name = "界面图标：Font Awesome Free 7.3.1"
+fa_license = "图标采用知识共享署名 4.0 国际许可协议（CC BY 4.0）：https://creativecommons.org/licenses/by/4.0/。"
+fa_changes = "仅提取了 viewBox 和路径数据，将 viewBox 改为正方形（内容居中），并删除了 fill 属性，使 GTK 能按主题为图标着色。每个图标文件都保留了 Font Awesome 的署名注释。"
+app_icon = "Recco 应用图标并非来自 Font Awesome，不适用上述 CC BY 4.0 许可证。"
+
+[third_party]
+gtk = "界面工具包"
+libadwaita = "GNOME 界面组件"
+gstreamer = "视频和音频管道。各编码器插件的许可证各不相同。"
+pipewire = "屏幕流和光标位置"
+gtk_rs = "GTK、libadwaita 和 GStreamer 的 Rust 绑定"
+
+[credits]
+title = "致谢和许可证"
+version = "版本 {version}"
+owner = "版权和所有权"
+owner_subtitle = "Recco 的开发者和版权持有人。"
+license = "Recco 许可证"
+license_description = "可以使用、修改和分享 Recco（包括用于商业目的），但须附上下方的版权声明和许可声明。"
+mit_show = "显示完整的许可证文本"
+mit_link = "opensource.org 上的 MIT 许可证"
+icons = "第三方图标署名"
+icon_changes = "对图标所做的修改"
+app_icon = "应用图标"
+fa_site = "Font Awesome 网站"
+fa_license = "Font Awesome 许可证"
+third_party = "第三方组件"
+third_party_description = "Recco 运行时使用的库。其版权和许可证归各项目所有。"
+
+[diagnostics]
+title = "系统信息"
+hint = "报告问题时请附上此信息。其中不包含用户名、计算机名称和个人文件夹。"
+copy = "复制信息"
+copy_tooltip = "将整份报告复制到剪贴板"
+copied = "已复制"
+copied_toast = "系统信息已复制到剪贴板（{n} 行）。"

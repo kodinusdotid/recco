@@ -1,0 +1,23 @@
+tagline = "Ubuntu 上 GNOME 桌面的屏幕录制工具。"
+
+[version]
+title = "版本"
+recco = "Recco 版本"
+diagnostics = "系统信息"
+diagnostics_subtitle = "系统和录制组件的版本，报告问题时请一并附上（Ctrl+D）。"
+report = "报告问题"
+report_subtitle = "如何在 GitHub 上报告错误，以及需要附上哪些内容（Alt+8）。"
+
+[license]
+title = "许可证"
+icons = "界面图标"
+credits = "致谢和许可证文本"
+credits_subtitle = "开发者、版权和完整的许可证文本。"
+
+[changes]
+title = "更新日志"
+description = "Recco 各版本的新增内容和改动。"
+unavailable = "此构建版本未包含更新日志"
+running = "{date}，当前使用的版本"
+version = "版本 {version}"
+head = "{title}：{subtitle}"

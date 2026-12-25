@@ -1,0 +1,64 @@
+# Label daripada recco-core yang dipaparkan dalam UI.
+
+[state]
+idle = "Sedia"
+preparing = "Menyediakan"
+recording = "Merakam"
+paused = "Dijeda"
+finalizing = "Menyimpan"
+error = "Gagal"
+
+[shortcut]
+toggle_record = "Mula atau henti rakaman"
+pause = "Jeda atau sambung rakaman"
+screenshot = "Ambil tangkapan skrin"
+none = "Tiada"
+needs_modifier = "{key} digunakan untuk menaip. Tambah Ctrl, Shift atau Alt, atau gunakan kekunci F1 hingga F12."
+taken = "{key} sudah digunakan untuk {what}."
+
+[anchor]
+top_left = "Kiri atas"
+top_center = "Tengah atas"
+top_right = "Kanan atas"
+middle_left = "Kiri tengah"
+center = "Tengah"
+middle_right = "Kanan tengah"
+bottom_left = "Kiri bawah"
+bottom_center = "Tengah bawah"
+bottom_right = "Kanan bawah"
+custom = "Tersuai"
+
+[reserved]
+quit = "Keluar"
+diagnostics = "Maklumat sistem"
+home = "Buka Utama"
+general = "Buka Umum"
+video = "Buka Video"
+audio = "Buka Audio"
+recording = "Buka Rakaman"
+output = "Buka Output"
+about = "Buka Perihal"
+report = "Buka Laporkan masalah"
+
+[naming]
+empty = "Corak nama tidak boleh kosong."
+unmatched_close = "Ada tanda } tanpa pasangan {."
+unmatched_open = "Ada tanda { tanpa pasangan }."
+unknown_token = "{token} bukan token yang dikenali."
+
+[naming.token]
+prefix = "awalan nama"
+year = "tahun"
+month = "bulan"
+day = "hari"
+hour = "jam"
+minute = "minit"
+second = "saat"
+
+# Nama butang tetikus yang dilukis ke dalam video.
+[key]
+click_left = "Klik kiri"
+click_right = "Klik kanan"
+click_middle = "Klik tengah"
+scroll_up = "Tatal ↑"
+scroll_down = "Tatal ↓"

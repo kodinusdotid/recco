@@ -1,0 +1,23 @@
+tagline = "Perakam skrin untuk desktop GNOME di Ubuntu."
+
+[version]
+title = "Versi"
+recco = "Versi Recco"
+diagnostics = "Maklumat sistem"
+diagnostics_subtitle = "Versi sistem dan komponen perakam, untuk dilampirkan semasa melaporkan masalah (Ctrl+D)."
+report = "Laporkan masalah"
+report_subtitle = "Cara melaporkan ralat di GitHub dan maklumat yang perlu dilampirkan (Alt+8)."
+
+[license]
+title = "Lesen"
+icons = "Ikon antara muka"
+credits = "Penghargaan dan teks lesen"
+credits_subtitle = "Pembangun, hak cipta dan teks lesen penuh."
+
+[changes]
+title = "Log perubahan"
+description = "Perkara baharu dan perubahan dalam setiap versi Recco."
+unavailable = "Log perubahan tidak tersedia dalam binaan ini"
+running = "{date}, versi yang sedang anda gunakan"
+version = "Versi {version}"
+head = "{title}: {subtitle}"

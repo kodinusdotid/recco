@@ -1,0 +1,2 @@
+config_newer = "这些设置由更高版本的 Recco 创建，因此改用默认设置。旧设置文件已保留为备份。"
+config_unreadable = "Recco 无法读取设置，因此改用默认设置。旧设置文件已保留为备份。"

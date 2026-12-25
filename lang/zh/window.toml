@@ -1,0 +1,50 @@
+# 主窗口：标题栏、导航、保存消息和系统信息报告。
+
+[toast]
+probe_failed = "无法检查格式和设备。请尝试“音频”页面的“重新扫描设备”。"
+still_saving = "之前的设置仍在保存。请稍后再试。"
+save_failed = "无法保存设置。请重试。"
+
+[header]
+show_navigation = "显示导航"
+main_menu = "主菜单"
+navigation = "导航"
+
+[menu]
+diagnostics = "系统信息"
+about = "关于 Recco"
+report = "报告问题"
+quit = "退出"
+
+[report]
+shortcuts = "快捷键"
+shortcut_portal = "系统快捷键"
+shortcut_version = "可用，接口版本 {version}"
+shortcut_not_connected = "尚未连接"
+shortcut_mode = "其他应用处于活动状态时"
+shortcut_state = "状态"
+state_off = "关"
+state_requesting = "正在等待授权"
+state_active = "已生效"
+state_disconnected = "已断开：{reason}"
+state_failed = "失败：{reason}"
+held_by_system = "由系统设定：{key}"
+window_only = "仅限窗口内"
+last_pressed = "{key}，上次按下时间 {time}"
+capture = "屏幕和音频采集"
+encoders_and_devices = "编码器和设备"
+not_finished = "检查尚未完成"
+encoders = "编码器和格式"
+devices = "音频设备"
+available = "可用"
+unavailable = "不可用：{reason}"
+screen_capture = "屏幕采集（门户 + PipeWire）"
+follow_mouse = "鼠标周围（光标位置）"
+audio_capture = "音频采集（PulseAudio/PipeWire）"
+none = "无"
+video_encoders = "视频编码器（已通过编码测试）"
+audio_encoders = "音频编码器"
+containers = "容器格式"
+microphones = "麦克风"
+audio_outputs = "音频输出"
+notes = "备注"

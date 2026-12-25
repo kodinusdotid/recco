@@ -1,0 +1,24 @@
+[look]
+title = "Penampilan"
+
+[theme]
+title = "Tema"
+subtitle = "Ikut sistem menggunakan tema cerah atau gelap daripada Tetapan GNOME."
+system = "Ikut sistem"
+dark = "Gelap"
+light = "Cerah"
+
+[language]
+title = "Bahasa"
+subtitle = "Ikut sistem menggunakan bahasa desktop jika tersedia."
+system = "Ikut sistem"
+
+[notify]
+title = "Pemberitahuan"
+switch = "Maklumkan semasa Recco di latar belakang"
+subtitle = "Recco menghantar pemberitahuan apabila pintasan memulakan, menjeda atau menghentikan rakaman semasa tetingkap Recco tidak aktif. Pemberitahuan tidak membawa tetingkap Recco ke hadapan."
+
+[help]
+title = "Bantuan"
+diagnostics = "Maklumat sistem"
+diagnostics_subtitle = "Versi sistem dan komponen perakam. Lampirkan semasa melaporkan masalah (Ctrl+D)."

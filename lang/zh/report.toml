@@ -1,0 +1,28 @@
+# “报告问题”页面。Recco 本身从不发送任何内容：链接在浏览器中打开，系统信息由用户复制后自行粘贴。
+
+steps = "1. 先搜索，看看是否已有人报告过同样的问题。\n2. 复制系统信息并查看日志。\n3. 在 GitHub 上新建报告，将系统信息粘贴到对应字段。"
+
+[search]
+title = "报告之前"
+row = "搜索现有报告"
+row_subtitle = "如果已有相同报告，请在其中补充信息，无需新建。"
+
+[attach]
+title = "需要附上的信息"
+copy = "复制系统信息"
+copy_subtitle = "Recco、系统和录制组件的版本。不含录制名称、个人文件夹或屏幕内容。"
+copy_button = "复制"
+copied = "系统信息已复制。请粘贴到报告的“System information”字段。"
+view = "查看系统信息"
+view_subtitle = "与复制的内容相同（Ctrl+D）。"
+logs = "打开日志文件夹"
+logs_subtitle = "日志可能包含文件和文件夹名称。上传前请先检查。"
+logs_failed = "无法打开日志文件夹：{path}"
+
+[new]
+title = "报告"
+row = "在 GitHub 上新建报告"
+row_subtitle = "需要 GitHub 账户。报告内容公开可见。"
+
+[privacy]
+note = "请勿附上包含个人数据、密码或聊天内容的录制或截图。如有需要，请换一个窗口重新录制问题。"

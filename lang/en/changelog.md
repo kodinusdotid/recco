@@ -3,49 +3,65 @@
 All notable changes to Recco are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Malay, Russian, and Simplified Chinese.
+
+### Changed
+
+- The recording preview is lighter on the processor.
+- Memory used by the video queues is now limited, so it no longer keeps growing when the encoder falls behind.
+- Terms in the Indonesian and English text are more consistent.
+
+### Fixed
+
+- The quality setting now works on VA-API encoders that only support constant quality.
+- Keys typed while a recording is paused no longer show up in the video.
+- Recco does not overwrite files or follow symlinks when it saves output.
+- An oversized logo or image no longer uses up memory.
+- The open file button only opens video or image files.
+
 ## [0.5.1] - 2026-12-23
 
 ### Added
 
-- The changelog on the About page follows the app language, in Indonesian and English.
+- The changelog on the About page now follows the app language: Indonesian or English.
 
 ### Changed
 
-- The changelog of every version is rewritten as short, consistent items.
+- Changelogs for all versions are rewritten as short, consistent items.
 
 ### Fixed
 
-- The AppImage no longer fails to start on systems that do not set `XDG_DATA_DIRS`.
+- The AppImage now starts on systems that do not set `XDG_DATA_DIRS`.
 
 ## [0.5.0] - 2026-12-23
 
 ### Added
 
-- Video overlays on the Video page, with one "Logo and watermark" choice: off, corner logo, or watermark bar.
-- Your own logo (transparent PNG or JPG) in any of the four corners, with an adjustable height.
-- A watermark bar, 10% of the video height, under the video, with an adjustable color. The video shrinks so nothing is
-  covered.
-- The bar shows a stopwatch (recording time without pauses, JetBrains Mono) on the left and the Recco logo or your own
-  on the right.
-- An FPS counter in any of the four corners. It shows new screen frames per second, so a still screen shows a low
-  number.
-- All overlays appear in the video and the preview, and are off by default. Keystrokes at the bottom edge move above
-  the bar.
-- The log records the number of source and encoded frames after each recording.
+- A "Logo and watermark" choice on the Video page: off, corner logo, or watermark bar.
+- You can place your own logo (transparent PNG or JPG) in any corner and set its height.
+- A watermark bar under the video, 10% tall, in a color you choose. The video shrinks so nothing is covered.
+- The bar shows the recording time (pauses not counted, JetBrains Mono) on the left, and the Recco logo or yours on the right.
+- An FPS counter in any corner. It counts new screen frames per second, so a still screen gives a low number.
+- All of these appear in the video and the preview, and are off by default. Keystrokes at the bottom edge move above the bar.
+- After each recording, the log notes the number of screen frames and video frames.
 
 ### Changed
 
 - Mouse labels in keystrokes (clicks and scrolling) follow the app language.
 - Indonesian interface text is simpler and uses consistent terms.
 - Explanatory text has more comfortable line spacing.
-- Recording is lighter, so 1080p60 drops frames less often. x264 output is slightly softer at the same bitrate.
+- Recording is lighter, so fewer frames are lost at 1080p60. x264 output is slightly softer at the same bitrate.
 - The `.deb` and RPM packages recommend the hardware encoder plugins and the JetBrains Mono font.
 
 ### Fixed
 
 - Recording with a VA-API encoder (such as `vah264lpenc` on Intel iGPUs) no longer fails to start. On encoders that
   only support constant quality, the bitrate has no effect.
-- On Linux, screen frames are copied at the source so GNOME does not skip frames.
+- On Linux, Recco copies each screen frame right away so GNOME does not skip it.
 
 ## [0.4.1] - 2026-12-20
 

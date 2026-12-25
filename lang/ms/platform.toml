@@ -1,0 +1,38 @@
+# Jenis pakej, tahap sokongan dan persekitaran dalam dialog Diagnostik; sepanduk platform percubaan.
+
+[package]
+label = "Jenis pakej"
+appimage = "AppImage"
+flatpak = "Flatpak"
+system = "Sistem atau daripada sumber"
+windows = "Windows, zip mudah alih (percubaan)"
+macos = "macOS, himpunan .app (percubaan)"
+
+[support]
+label = "Tahap sokongan"
+validated = "Disahkan (Ubuntu 26.10, GNOME, Wayland)"
+not_validated = "Belum disahkan dalam persekitaran ini"
+experimental = "Percubaan, belum diuji"
+
+[env]
+distro = "Distro"
+portal_backend = "Bahagian belakang portal"
+portal_version = "xdg-desktop-portal"
+pipewire = "PipeWire"
+portal_backend_unknown = "konfigurasi portal tidak ditemui"
+not_found = "tidak ditemui"
+
+# Diagnostik Windows dan macOS (percubaan).
+[windows]
+media_foundation = "Media Foundation"
+mf_present = "ada"
+mf_missing = "tiada (edisi N?): pengekod H.264 dan AAC terbina dalam Windows tidak tersedia"
+
+[banner]
+experimental_title = "Percubaan, belum diuji"
+experimental_body = "Recco untuk {os} belum pernah diuji pada peranti sebenar. Rakaman mungkin gagal atau tidak lengkap. Jangan gunakannya untuk rakaman penting."
+
+# Label pemilih skrin Recco (Windows dan macOS, percubaan).
+[picker]
+monitor = "Skrin {n} ({width} × {height})"
+monitor_primary = "Skrin {n} ({width} × {height}), utama"

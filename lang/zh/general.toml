@@ -1,0 +1,24 @@
+[look]
+title = "外观"
+
+[theme]
+title = "主题"
+subtitle = "“跟随系统”使用 GNOME 设置中选择的浅色或深色外观。"
+system = "跟随系统"
+dark = "深色"
+light = "浅色"
+
+[language]
+title = "语言"
+subtitle = "“跟随系统”在支持时使用桌面语言。"
+system = "跟随系统"
+
+[notify]
+title = "通知"
+switch = "Recco 在后台时发送通知"
+subtitle = "当 Recco 窗口未处于活动状态，而快捷键开始、暂停或停止录制时发出通知。通知不会把 Recco 窗口调到前台。"
+
+[help]
+title = "帮助"
+diagnostics = "系统信息"
+diagnostics_subtitle = "系统和录制组件的版本，报告问题时请一并附上（Ctrl+D）。"

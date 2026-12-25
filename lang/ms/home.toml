@@ -1,0 +1,77 @@
+[recovery]
+button = "Pulihkan"
+title = "{n} rakaman belum siap disimpan, contohnya kerana Recco tertutup secara mengejut. Anda boleh memulihkan bahagian yang sudah dirakam."
+
+[tab]
+record = "Rakam"
+videos = "Video"
+screenshots = "Tangkapan skrin"
+
+[record]
+heading = "Pilih bahagian skrin yang hendak dirakam"
+preview = "Pratonton rakaman"
+start = "Mula merakam"
+screenshot = "Ambil tangkapan skrin"
+screenshot_tooltip = "Simpan gambar skrin ke folder tangkapan skrin"
+mode_hint = "{mode}. {hint}"
+cannot = "Belum boleh merakam"
+countdown = "Rakaman bermula dalam {n} saat. Tekan STOP untuk membatalkan."
+
+[hint]
+screen = "Pilih skrin dalam dialog sistem apabila rakaman bermula."
+window = "Pilih tetingkap dalam dialog sistem apabila rakaman bermula."
+region = "Pilih skrin dalam dialog sistem, kemudian seret kotak di atas gambarnya."
+mouse = "Pilih skrin dalam dialog sistem. Kawasan rakaman bergerak mengikut tetikus di skrin itu."
+
+[duration]
+hours = "{n} jam"
+minutes = "{n} minit"
+seconds = "{n} saat"
+pair = "{first} {second}"
+
+[time]
+clock = "pukul {hour}.{minute}"
+today = "hari ini {clock}"
+yesterday = "semalam {clock}"
+date = "{day} {month} {year} {clock}"
+
+[month]
+jan = "Jan"
+feb = "Feb"
+mar = "Mac"
+apr = "Apr"
+may = "Mei"
+jun = "Jun"
+jul = "Jul"
+aug = "Ogo"
+sep = "Sep"
+oct = "Okt"
+nov = "Nov"
+dec = "Dis"
+
+[item]
+thumbnail = "Imej kecil {name}"
+recorded = "Dirakam {when}."
+taken = "Diambil {when}."
+open_video = "Mainkan dengan pemain video lalai"
+open_image = "Buka dengan pemapar imej lalai"
+show_tooltip = "Tunjukkan dalam folder"
+show_label = "Tunjukkan {name} dalam folder"
+
+[list]
+open = "Buka folder"
+open_tooltip = "Buka folder dalam aplikasi Fail"
+loading = "Memuatkan senarai fail…"
+unreadable = "Folder ini tidak boleh dibaca"
+unreadable_subtitle = "Semak kebenaran folder itu, atau pilih folder lain di halaman Output."
+
+[videos]
+title = "Rakaman terkini"
+empty = "Belum ada rakaman"
+empty_subtitle = "Rakaman yang siap dipaparkan di sini. Pilih mod di tab Rakam, kemudian tekan Mula merakam."
+low_space = "Ruang kosong tinggal {free}. Rakaman yang panjang mungkin terpotong. Kosongkan ruang atau pilih folder lain di halaman Output."
+
+[screenshots]
+title = "Tangkapan skrin terkini"
+empty = "Belum ada tangkapan skrin"
+empty_subtitle = "Tekan Ambil tangkapan skrin di tab Rakam atau butang kamera di bar atas. Hasilnya dipaparkan di sini."

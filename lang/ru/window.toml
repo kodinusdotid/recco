@@ -1,0 +1,50 @@
+# Main window: header bar, navigation, save messages, and the System information report.
+
+[toast]
+probe_failed = "Не удалось проверить форматы и устройства. Нажмите «Найти устройства заново» на странице «Звук»."
+still_saving = "Предыдущие настройки ещё сохраняются. Повторите чуть позже."
+save_failed = "Не удалось сохранить настройки. Повторите попытку."
+
+[header]
+show_navigation = "Показать навигацию"
+main_menu = "Главное меню"
+navigation = "Навигация"
+
+[menu]
+diagnostics = "Сведения о системе"
+about = "О приложении Recco"
+report = "Сообщить об ошибке"
+quit = "Выйти"
+
+[report]
+shortcuts = "Комбинации клавиш"
+shortcut_portal = "Системные комбинации"
+shortcut_version = "доступны, версия интерфейса {version}"
+shortcut_not_connected = "ещё не подключено"
+shortcut_mode = "При активных других приложениях"
+shortcut_state = "Состояние"
+state_off = "выключено"
+state_requesting = "ожидает подтверждения"
+state_active = "активно"
+state_disconnected = "отключено: {reason}"
+state_failed = "ошибка: {reason}"
+held_by_system = "задано системой: {key}"
+window_only = "только в окне"
+last_pressed = "{key}, последнее нажатие: {time}"
+capture = "Захват экрана и звука"
+encoders_and_devices = "Кодировщики и устройства"
+not_finished = "проверка ещё не завершена"
+encoders = "Кодировщики и форматы"
+devices = "Звуковые устройства"
+available = "доступно"
+unavailable = "недоступно: {reason}"
+screen_capture = "Захват экрана (portal + PipeWire)"
+follow_mouse = "Вокруг курсора (положение курсора)"
+audio_capture = "Захват звука (PulseAudio/PipeWire)"
+none = "нет"
+video_encoders = "Кодировщики видео (прошли проверку)"
+audio_encoders = "Кодировщики звука"
+containers = "Контейнеры"
+microphones = "Микрофоны"
+audio_outputs = "Выходы звука"
+notes = "Примечания"

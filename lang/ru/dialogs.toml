@@ -1,0 +1,42 @@
+# The Credits and licenses dialog, and the System information dialog.
+
+open_in_browser = "Открыть в браузере"
+
+[legal]
+comments = "Запись экрана для рабочего стола GNOME в Ubuntu."
+fa_name = "Значки интерфейса: Font Awesome Free 7.3.1"
+fa_license = "Значки распространяются по лицензии Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/."
+fa_changes = "Взяты только viewBox и данные контуров, viewBox сделан квадратным (содержимое по центру), а атрибут fill удалён, чтобы GTK окрашивал значки под тему. Комментарий Font Awesome с указанием авторства сохранён в каждом файле значка."
+app_icon = "Значок приложения Recco взят не из Font Awesome, и лицензия CC BY 4.0, указанная выше, на него не распространяется."
+
+[third_party]
+gtk = "Библиотека интерфейса"
+libadwaita = "Компоненты интерфейса GNOME"
+gstreamer = "Обработка видео и звука. Лицензии плагинов кодировщиков различаются."
+pipewire = "Поток экрана и положение курсора"
+gtk_rs = "Привязки Rust для GTK, libadwaita и GStreamer"
+
+[credits]
+title = "Авторы и лицензии"
+version = "Версия {version}"
+owner = "Авторские права и владелец"
+owner_subtitle = "Разработчик и правообладатель Recco."
+license = "Лицензия Recco"
+license_description = "Recco можно использовать, изменять и распространять, в том числе в коммерческих целях, при условии сохранения приведённого ниже уведомления об авторских правах и разрешении."
+mit_show = "Показать полный текст лицензии"
+mit_link = "Лицензия MIT на opensource.org"
+icons = "Авторство сторонних значков"
+icon_changes = "Изменения в значках"
+app_icon = "Значок приложения"
+fa_site = "Сайт Font Awesome"
+fa_license = "Лицензия Font Awesome"
+third_party = "Сторонние компоненты"
+third_party_description = "Библиотеки, которые Recco использует при работе. Авторские права и лицензии принадлежат соответствующим проектам."
+
+[diagnostics]
+title = "Сведения о системе"
+hint = "Приложите их к сообщению о проблеме. Здесь нет имени пользователя, имени компьютера и личных папок."
+copy = "Копировать сведения"
+copy_tooltip = "Копировать весь отчёт в буфер обмена"
+copied = "Скопировано"
+copied_toast = "Сведения о системе скопированы в буфер обмена (строк: {n})."

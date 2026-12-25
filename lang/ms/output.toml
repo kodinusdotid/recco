@@ -1,0 +1,40 @@
+example = "Contoh"
+
+[preset]
+datetime = "Tarikh dan masa"
+date = "Tarikh sahaja"
+time = "Masa sahaja"
+custom = "Format tersuai"
+
+[format]
+png = "Tiada butiran hilang; teks kekal tajam. Disyorkan."
+jpg = "Fail kecil, sebahagian butiran hilang. Sesuai untuk foto."
+jpeg = "Sama seperti JPG, dengan sambungan .jpeg."
+gif = "Imej pegun, paling banyak 256 warna. Kecerunan kelihatan berbintik."
+webp = "Tiada butiran hilang dan lebih kecil daripada PNG. Aplikasi lama mungkin tidak dapat membukanya."
+
+[quality]
+very_high = "Sangat tinggi"
+high = "Tinggi (lalai)"
+balanced = "Seimbang"
+small = "Fail kecil"
+custom = "Kualiti {value}"
+
+[recordings]
+title = "Rakaman"
+subtitle = "Fail sedia ada tidak pernah ditulis ganti. Jika nama sudah wujud, Recco menambah _2, _3 dan seterusnya."
+
+[name]
+pattern = "Corak nama"
+prefix = "Awalan nama"
+prefix_too_long = "Awalan paling panjang {max} aksara."
+template = "Format tersuai"
+template_too_long = "Format paling panjang {max} aksara."
+tokens = "Kod yang boleh digunakan"
+
+[screenshots]
+title = "Tangkapan skrin"
+subtitle = "Tekan butang kamera di bar atas, kemudian pilih kawasan dalam dialog sistem. Nama fail mengikut corak di atas."
+format = "Format imej"
+quality = "Kualiti imej"
+quality_subtitle = "Semakin rendah, semakin kecil failnya dan semakin banyak butiran hilang."

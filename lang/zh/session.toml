@@ -1,0 +1,42 @@
+# 录制和截图会话：浮动通知和失败对话框。
+
+[toast]
+saving_before_quit = "正在保存录制，然后退出…"
+keystrokes_locked = "本次录制中无法更改按键显示。更改将在下次录制时生效。"
+no_space = "录制未开始：可用空间仅剩 {size}。请清理空间，或在“输出”页面选择其他文件夹。"
+low_space = "可用空间仅剩 {size}。长时间录制可能会中断。"
+stopped_unexpectedly = "录制意外停止。请到“主页”查看可恢复的录制。"
+saved = "录制已保存：{name}"
+saved_with_note = "录制已保存：{name}。{note}"
+screenshot_saved = "截图已保存：{name}（{width} × {height}）"
+screenshot_failed = "无法截图。请重试。"
+open = "打开"
+open_failed = "无法打开文件。请确认它仍在保存文件夹中。"
+recovered = "已恢复 {n} 个录制。"
+recovered_partly = "已恢复 {n} 个录制，{failed} 个无法恢复。"
+recover_failed = "无法恢复录制。请重试。"
+
+[device]
+mic_missing = "麦克风“{device}”未连接。请重新连接，或在“音频”页面选择其他麦克风。"
+audio_missing = "音频设备“{device}”未连接。请重新连接，或在“音频”页面选择其他设备。"
+
+[failure]
+start_heading = "无法开始录制"
+start_body = "此计算机上的录制组件无法运行。如果问题持续出现，请在报告问题时附上系统信息（Ctrl+D）。"
+heading = "录制失败"
+partial = "{message}\n\n已录下的部分没有丢失，可以在“主页”恢复。"
+working_file = "工作文件：{path}"
+close = "关闭"
+report = "报告问题"
+details = "技术详情"
+
+# Recco 自带的屏幕/窗口选择器（Windows 和 macOS；Linux 使用门户对话框）。
+[picker]
+monitor_heading = "选择屏幕"
+window_heading = "选择窗口"
+body = "选择要录制的内容。"
+record = "录制"
+cancel = "取消"
+empty_monitor = "没有可录制的屏幕。"
+empty_window = "没有可录制的窗口。请打开要录制的窗口，然后重试。"
+failed = "无法读取屏幕和窗口列表：{reason}"

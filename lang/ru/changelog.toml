@@ -1,0 +1,22 @@
+# The changelog entries are in changelog.md in this folder; this file only holds the text around them.
+date = "{day} {month} {year} г."
+
+[section]
+added = "Что нового"
+changed = "Что изменено"
+fixed = "Что исправлено"
+removed = "Что удалено"
+
+[month]
+jan = "января"
+feb = "февраля"
+mar = "марта"
+apr = "апреля"
+may = "мая"
+jun = "июня"
+jul = "июля"
+aug = "августа"
+sep = "сентября"
+oct = "октября"
+nov = "ноября"
+dec = "декабря"

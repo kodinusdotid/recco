@@ -1,0 +1,42 @@
+# Sesi rakaman dan tangkapan skrin: mesej toast dan dialog kegagalan.
+
+[toast]
+saving_before_quit = "Menyimpan rakaman sebelum keluar…"
+keystrokes_locked = "Ketukan kekunci tidak boleh ditukar semasa rakaman ini. Perubahan digunakan pada rakaman seterusnya."
+no_space = "Rakaman tidak dimulakan: ruang kosong tinggal {size}. Kosongkan ruang atau pilih folder lain di halaman Output."
+low_space = "Ruang kosong tinggal {size}. Rakaman yang panjang mungkin terpotong."
+stopped_unexpectedly = "Rakaman berhenti secara mengejut. Semak Utama untuk rakaman yang boleh dipulihkan."
+saved = "Rakaman disimpan: {name}"
+saved_with_note = "Rakaman disimpan: {name}. {note}"
+screenshot_saved = "Tangkapan skrin disimpan: {name} ({width} × {height})"
+screenshot_failed = "Tangkapan skrin tidak dapat diambil. Cuba lagi."
+open = "Buka"
+open_failed = "Fail tidak dapat dibuka. Pastikan ia masih ada dalam folder simpanan."
+recovered = "{n} rakaman dipulihkan."
+recovered_partly = "{n} rakaman dipulihkan, {failed} tidak dapat dipulihkan."
+recover_failed = "Rakaman tidak dapat dipulihkan. Cuba lagi."
+
+[device]
+mic_missing = "Mikrofon \"{device}\" tidak disambungkan. Sambungkan semula, atau pilih mikrofon lain di halaman Audio."
+audio_missing = "Peranti audio \"{device}\" tidak disambungkan. Sambungkan semula, atau pilih peranti lain di halaman Audio."
+
+[failure]
+start_heading = "Rakaman tidak dapat dimulakan"
+start_body = "Komponen perakam tidak dapat dijalankan pada komputer ini. Jika masalah berterusan, lampirkan Maklumat sistem (Ctrl+D) semasa melaporkannya."
+heading = "Rakaman gagal"
+partial = "{message}\n\nBahagian yang sudah dirakam tidak hilang. Anda boleh memulihkannya dari Utama."
+working_file = "Fail kerja: {path}"
+close = "Tutup"
+report = "Laporkan masalah"
+details = "Butiran teknikal"
+
+# Pemilih skrin/tetingkap milik Recco (Windows dan macOS; di Linux dialog portal digunakan).
+[picker]
+monitor_heading = "Pilih skrin"
+window_heading = "Pilih tetingkap"
+body = "Pilih perkara yang hendak dirakam."
+record = "Rakam"
+cancel = "Batal"
+empty_monitor = "Tiada skrin yang boleh dirakam."
+empty_window = "Tiada tetingkap yang boleh dirakam. Buka tetingkap yang hendak dirakam, kemudian cuba lagi."
+failed = "Senarai skrin dan tetingkap tidak dapat dibaca: {reason}"

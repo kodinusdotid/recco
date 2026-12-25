@@ -1,0 +1,29 @@
+# Komponen kongsi halaman tetapan (pages/mod.rs).
+locked = "Tidak boleh ditukar semasa rakaman sedang berjalan."
+
+[capability]
+available = "Tersedia"
+unavailable = "Tidak tersedia"
+
+[folder]
+videos = "Folder rakaman"
+screenshots = "Folder tangkapan skrin"
+default_path = "{path} (lalai)"
+change = "Tukar…"
+change_tooltip = "Pilih lokasi lain untuk {folder}"
+open_tooltip = "Buka folder dalam Fail"
+open_label = "Buka {folder}"
+reset_tooltip = "Kembalikan kepada folder lalai"
+reset_label = "Kembalikan {folder} kepada folder lalai"
+reset_done = "Folder dikembalikan kepada lalai."
+dialog_title = "Pilih {folder}"
+dialog_accept = "Pilih"
+dialog_failed = "Pemilih folder tidak dapat dibuka. Cuba lagi."
+not_local = "Pilih folder pada komputer ini, bukan lokasi rangkaian."
+bad_name = "Nama folder mengandungi aksara yang tidak disokong. Pilih folder lain."
+not_writable = "Recco tidak dibenarkan menyimpan dalam folder itu. Pilih folder lain."
+unchecked = "Folder itu tidak dapat diperiksa. Pilih folder lain."
+saved = "Folder disimpan."
+not_a_folder = "Lokasi simpanan bukan folder. Pilih folder lain di halaman Output."
+missing = "Folder ini belum wujud. Recco menciptanya apabila fail pertama disimpan."
+open_failed = "Folder tidak dapat dibuka dalam aplikasi Fail."

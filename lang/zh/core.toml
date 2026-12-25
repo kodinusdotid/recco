@@ -1,0 +1,64 @@
+# recco-core 中显示在界面上的标签。
+
+[state]
+idle = "就绪"
+preparing = "正在准备"
+recording = "正在录制"
+paused = "已暂停"
+finalizing = "正在保存"
+error = "失败"
+
+[shortcut]
+toggle_record = "开始或停止录制"
+pause = "暂停或继续录制"
+screenshot = "截图"
+none = "无"
+needs_modifier = "{key} 在打字时会用到。请加上 Ctrl、Shift 或 Alt，或使用 F1 至 F12 中的按键。"
+taken = "{key} 已用于{what}。"
+
+[anchor]
+top_left = "左上"
+top_center = "顶部居中"
+top_right = "右上"
+middle_left = "左侧居中"
+center = "居中"
+middle_right = "右侧居中"
+bottom_left = "左下"
+bottom_center = "底部居中"
+bottom_right = "右下"
+custom = "自定义"
+
+[reserved]
+quit = "退出"
+diagnostics = "系统信息"
+home = "打开“主页”"
+general = "打开“常规”"
+video = "打开“视频”"
+audio = "打开“音频”"
+recording = "打开“录制”"
+output = "打开“输出”"
+about = "打开“关于”"
+report = "打开“报告问题”"
+
+[naming]
+empty = "命名规则不能为空。"
+unmatched_close = "有一个 } 缺少配对的 {。"
+unmatched_open = "有一个 { 缺少配对的 }。"
+unknown_token = "无法识别占位符 {token}。"
+
+[naming.token]
+prefix = "名称前缀"
+year = "年"
+month = "月"
+day = "日"
+hour = "时"
+minute = "分"
+second = "秒"
+
+# 绘制到视频中的鼠标按键名称。
+[key]
+click_left = "左键单击"
+click_right = "右键单击"
+click_middle = "中键单击"
+scroll_up = "滚动 ↑"
+scroll_down = "滚动 ↓"

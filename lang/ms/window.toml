@@ -1,0 +1,50 @@
+# Tetingkap utama: bar pengepala, navigasi, mesej simpanan dan laporan Maklumat sistem.
+
+[toast]
+probe_failed = "Format dan peranti tidak dapat diperiksa. Cuba Imbas semula peranti di halaman Audio."
+still_saving = "Tetapan sebelumnya masih disimpan. Cuba lagi sebentar lagi."
+save_failed = "Tetapan tidak dapat disimpan. Cuba lagi."
+
+[header]
+show_navigation = "Tunjukkan navigasi"
+main_menu = "Menu utama"
+navigation = "Navigasi"
+
+[menu]
+diagnostics = "Maklumat sistem"
+about = "Perihal Recco"
+report = "Laporkan masalah"
+quit = "Keluar"
+
+[report]
+shortcuts = "Pintasan"
+shortcut_portal = "Pintasan sistem"
+shortcut_version = "tersedia, antara muka versi {version}"
+shortcut_not_connected = "belum disambungkan"
+shortcut_mode = "Semasa aplikasi lain aktif"
+shortcut_state = "Status"
+state_off = "mati"
+state_requesting = "menunggu kelulusan"
+state_active = "aktif"
+state_disconnected = "terputus: {reason}"
+state_failed = "gagal: {reason}"
+held_by_system = "ditetapkan sistem: {key}"
+window_only = "dalam tetingkap sahaja"
+last_pressed = "{key}, kali terakhir ditekan {time}"
+capture = "Rakaman skrin dan audio"
+encoders_and_devices = "Pengekod dan peranti"
+not_finished = "pemeriksaan belum selesai"
+encoders = "Pengekod dan format"
+devices = "Peranti audio"
+available = "tersedia"
+unavailable = "tidak tersedia: {reason}"
+screen_capture = "Rakaman skrin (portal + PipeWire)"
+follow_mouse = "Sekitar Tetikus (kedudukan kursor)"
+audio_capture = "Rakaman audio (PulseAudio/PipeWire)"
+none = "tiada"
+video_encoders = "Pengekod video (lulus ujian pengekodan)"
+audio_encoders = "Pengekod audio"
+containers = "Bekas"
+microphones = "Mikrofon"
+audio_outputs = "Output audio"
+notes = "Catatan"

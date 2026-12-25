@@ -1,0 +1,38 @@
+# “系统信息”对话框中的软件包类型、支持级别和环境；实验平台横幅。
+
+[package]
+label = "软件包类型"
+appimage = "AppImage"
+flatpak = "Flatpak"
+system = "系统软件包或源码构建"
+windows = "Windows，便携版 zip（实验性）"
+macos = "macOS，.app 应用包（实验性）"
+
+[support]
+label = "支持级别"
+validated = "已验证（Ubuntu 26.10、GNOME、Wayland）"
+not_validated = "未在此环境中验证"
+experimental = "实验性，未经测试"
+
+[env]
+distro = "发行版"
+portal_backend = "门户后端"
+portal_version = "xdg-desktop-portal"
+pipewire = "PipeWire"
+portal_backend_unknown = "未找到门户配置"
+not_found = "未找到"
+
+# Windows 和 macOS 诊断信息（实验性）。
+[windows]
+media_foundation = "Media Foundation"
+mf_present = "存在"
+mf_missing = "缺失（N 版？）：Windows 内置的 H.264 和 AAC 编码器不可用"
+
+[banner]
+experimental_title = "实验性，未经测试"
+experimental_body = "{os} 版 Recco 的代码从未在真实设备上测试过。录制可能失败或不完整，重要内容请勿依赖它录制。"
+
+# Recco 屏幕选择器的标签（Windows 和 macOS，实验性）。
+[picker]
+monitor = "屏幕 {n}（{width} × {height}）"
+monitor_primary = "屏幕 {n}（{width} × {height}），主屏幕"

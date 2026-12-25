@@ -1,0 +1,22 @@
+# Isi log perubahan ada dalam changelog.md di folder ini; fail ini hanya teks di sekelilingnya.
+date = "{day} {month} {year}"
+
+[section]
+added = "Yang baharu"
+changed = "Yang berubah"
+fixed = "Yang dibaiki"
+removed = "Yang dibuang"
+
+[month]
+jan = "Januari"
+feb = "Februari"
+mar = "Mac"
+apr = "April"
+may = "Mei"
+jun = "Jun"
+jul = "Julai"
+aug = "Ogos"
+sep = "September"
+oct = "Oktober"
+nov = "November"
+dec = "Disember"

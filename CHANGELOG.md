@@ -5,71 +5,83 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Bahasa Melayu, Rusia, dan Tionghoa Sederhana.
+
+### Diubah
+
+- Pratinjau rekaman lebih ringan untuk prosesor.
+- Memori antrean video sekarang dibatasi, supaya tidak terus membesar saat encoder tertinggal.
+- Istilah di teks Bahasa Indonesia dan English lebih seragam.
+
+### Diperbaiki
+
+- Pilihan kualitas sekarang berpengaruh pada encoder VA-API yang hanya mendukung kualitas tetap.
+- Tombol yang diketik saat rekaman dijeda tidak lagi muncul di video.
+- Recco tidak menimpa berkas atau mengikuti symlink saat menyimpan hasil.
+- Logo atau gambar yang terlalu besar tidak lagi menghabiskan memori.
+- Tombol buka berkas hanya membuka berkas video atau gambar.
+
 ## [0.5.1] - 2026-12-23
 
 ### Ditambahkan
 
-- Catatan perubahan di halaman Tentang mengikuti bahasa aplikasi, dalam Bahasa Indonesia dan English.
+- Catatan perubahan di halaman Tentang sekarang mengikuti bahasa aplikasi: Bahasa Indonesia atau English.
 
 ### Diubah
 
-- Catatan perubahan semua versi ditata ulang menjadi butir yang pendek dan seragam.
+- Catatan perubahan semua versi ditulis ulang dalam butir yang pendek dan seragam.
 
 ### Diperbaiki
 
-- AppImage tidak lagi gagal dibuka pada sistem yang tidak menetapkan `XDG_DATA_DIRS`.
+- AppImage sekarang bisa dibuka di sistem yang tidak mengisi `XDG_DATA_DIRS`.
 
 ## [0.5.0] - 2026-12-23
 
 ### Ditambahkan
 
-- Overlay video di halaman Video, dengan satu pilihan "Logo dan watermark": mati, logo di pojok, atau watermark bar.
-- Logo sendiri (PNG transparan atau JPG) di salah satu dari empat pojok, dengan tinggi yang dapat diatur.
-- Watermark bar setinggi 10% di bawah video, dengan warna yang dapat diatur. Isi video diperkecil agar tidak tertutup.
-- Bar berisi jam randik (lama rekaman tanpa jeda, font JetBrains Mono) di kiri dan logo Recco atau logo sendiri di
-  kanan.
-- Penghitung FPS di salah satu dari empat pojok. Angkanya menunjukkan frame baru dari layar per detik, jadi layar yang
-  diam menunjukkan angka kecil.
-- Semua overlay masuk ke video dan pratinjau, dan mati secara bawaan. Keystroke di tepi bawah bergeser ke atas bar.
-- Log mencatat jumlah frame dari sumber dan yang dikodekan setiap rekaman selesai.
+- Pilihan "Logo dan watermark" di halaman Video: mati, logo di pojok, atau watermark bar.
+- Anda bisa memasang logo sendiri (PNG transparan atau JPG) di salah satu pojok dan mengatur tingginya.
+- Watermark bar di bawah video, setinggi 10%, dengan warna pilihan Anda. Isi video diperkecil supaya tidak tertutup.
+- Di bar itu, lama rekaman (tanpa hitungan jeda, font JetBrains Mono) ada di kiri. Logo Recco atau logo Anda ada di kanan.
+- Penghitung FPS di salah satu pojok. Angkanya adalah jumlah frame baru dari layar per detik, jadi layar yang diam menghasilkan angka kecil.
+- Semua tambahan ini tampil di video dan pratinjau, dan mati secara bawaan. Keystroke di tepi bawah pindah ke atas bar.
+- Setiap rekaman selesai, log mencatat jumlah frame dari layar dan jumlah frame di video.
 
 ### Diubah
 
-- Label tetikus pada keystroke (klik dan gulir) mengikuti bahasa aplikasi.
-- Teks antarmuka bahasa Indonesia lebih sederhana dan memakai istilah yang seragam.
-- Jarak baris teks penjelasan lebih longgar.
-- Rekaman lebih ringan, sehingga 1080p60 lebih jarang kehilangan frame. Gambar x264 sedikit kurang tajam pada bitrate
-  yang sama.
-- Paket `.deb` dan RPM menyarankan pemasangan plugin encoder perangkat keras dan font JetBrains Mono.
+- Tulisan klik dan gulir pada keystroke mengikuti bahasa aplikasi.
+- Teks bahasa Indonesia di aplikasi lebih sederhana, dengan istilah yang seragam.
+- Jarak antarbaris pada teks penjelasan lebih lega.
+- Proses rekam lebih ringan, jadi frame lebih jarang hilang pada 1080p60. Gambar x264 sedikit kurang tajam pada bitrate yang sama.
+- Paket `.deb` dan RPM menyarankan plugin encoder perangkat keras dan font JetBrains Mono.
 
 ### Diperbaiki
 
-- Rekaman dengan encoder VA-API (misalnya `vah264lpenc` pada iGPU Intel) tidak lagi gagal dimulai. Pada encoder yang
-  hanya mendukung kualitas tetap, bitrate tidak berpengaruh.
-- Di Linux, frame layar disalin di sumber agar GNOME tidak melewati frame.
+- Rekaman dengan encoder VA-API, misalnya `vah264lpenc` di GPU Intel, sekarang bisa dimulai. Pada encoder yang hanya mendukung kualitas tetap, bitrate tidak berpengaruh.
+- Di Linux, Recco menyalin setiap frame layar sejak awal supaya GNOME tidak melewatkannya.
 
 ## [0.4.1] - 2026-12-20
 
 ### Diperbaiki
 
-- Recco tidak lagi tertutup paksa saat dibuka atau saat pintasan disimpan, ketika pintasan di luar jendela memerlukan
-  izin sistem. Di 0.4.0, ini terjadi setiap kali Recco dibuka setelah izin pernah disetujui.
+- Recco tidak lagi tertutup sendiri saat dibuka atau saat menyimpan pintasan yang memerlukan izin sistem. Di 0.4.0, ini terjadi setiap kali Recco dibuka setelah izin disetujui.
 
 ## [0.4.0] - 2026-12-20
 
 ### Ditambahkan
 
-- Halaman Laporkan masalah (Alt+8): cara melapor di GitHub, menyalin informasi sistem, dan membuka folder log. Recco
-  tidak mengirim apa pun sendiri.
-- Formulir laporan di GitHub meminta versi, jenis paket, distro, dan informasi sistem.
+- Halaman Laporkan masalah (Alt+8) berisi cara melapor di GitHub, tombol salin informasi sistem, dan tombol buka folder log. Recco tidak mengirim apa pun sendiri.
+- Formulir laporan di GitHub menanyakan versi, jenis paket, distro, dan informasi sistem.
 - AppImage x86_64 (`make build:appimage`) untuk distro selain Ubuntu, tanpa x264, FFmpeg, atau fdk-aac. MP4/MOV
   tersedia jika sistem punya encoder-nya. Belum dilampirkan ke Releases.
 - Informasi sistem (Ctrl+D) menampilkan jenis paket, versi GStreamer dan PipeWire, distro, sesi, desktop, dan portal.
-- Pesan komponen yang kurang menyebut nama paket sesuai distro (apt, dnf, pacman, zypper).
+- Jika ada komponen yang kurang, pesannya menyebut nama paket sesuai distro (apt, dnf, pacman, zypper).
 - Kode eksperimental untuk Windows dan macOS dengan UI yang sama. Belum pernah dijalankan di perangkat.
 - Resep Flatpak, PKGBUILD Arch, dan spec RPM, ketiganya belum pernah dibangun.
-- Notifikasi status rekaman saat rekaman dikendalikan pintasan dan jendela Recco tidak aktif. Sakelarnya ada di Umum.
-- Perintah `recco --toggle-record`, `--pause`, dan `--screenshot` untuk dipasang pada tombol desktop.
+- Notifikasi status saat Anda mengendalikan rekaman lewat pintasan dan jendela Recco tidak aktif. Sakelarnya ada di Umum.
+- Perintah `recco --toggle-record`, `--pause`, dan `--screenshot`, untuk dipasang pada tombol di pengaturan desktop.
 
 ### Diubah
 
@@ -81,8 +93,7 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 ### Diperbaiki
 
 - Pintasan perekaman berlaku saat aplikasi lain aktif tanpa perlu menyalakan sakelar.
-- Pintasan yang terputus terlihat di halaman Pintasan, dicoba ulang sekali, lalu dapat dipulihkan dengan **Coba
-  lagi**.
+- Jika pintasan terputus, halaman Pintasan menampilkannya. Recco mencoba sekali lagi, lalu Anda bisa menekan **Coba lagi**.
 - Satu tekanan pintasan tidak lagi memulai dan menghentikan rekaman sekaligus.
 - Tombol yang diganti di pengaturan sistem langsung tampil di Recco.
 
@@ -120,8 +131,7 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
-- Keystroke menampilkan ketikan sebagai kata dalam satu panel. Kombinasi dan tombol khusus tetap tampil sebagai
-  tombol.
+- Keystroke menampilkan ketikan Anda sebagai kata dalam satu panel. Kombinasi dan tombol khusus tetap tampil sebagai tombol.
 - Huruf mengikuti tata letak US, dan Caps Lock belum diperhitungkan.
 - Kartu mode di Beranda lebih ringkas.
 
@@ -135,7 +145,7 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 - Keterangan di Beranda dan daftar rekaman ditulis sebagai kalimat.
 - Nama encoder dibaca seperti kalimat, misalnya "VP9 lewat perangkat lunak (vp9enc)".
-- Recco mengembalikan memori yang tidak terpakai setelah rekaman, pemulihan, dan screenshot.
+- Recco melepas memori yang tidak terpakai setelah rekaman, pemulihan, dan screenshot.
 
 ### Diperbaiki
 
@@ -159,8 +169,7 @@ dan nomor versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 ### Ditambahkan
 
 - Format screenshot dapat dipilih: PNG, JPG, JPEG, GIF, atau WebP.
-- Keystroke: tombol yang ditekan digambar ke dalam video, dengan posisi, ukuran, warna, dan lama tampil yang dapat
-  diatur.
+- Keystroke: tombol yang Anda tekan tampil di video. Posisi, ukuran, warna, dan lama tampilnya bisa diatur.
 - Di Wayland, keystroke memerlukan grup `input`. Tombol yang ditekan tidak disimpan ke berkas atau log.
 
 ### Diubah

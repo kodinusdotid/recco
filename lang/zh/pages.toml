@@ -1,0 +1,29 @@
+# 设置页面的公共部分（pages/mod.rs）。
+locked = "录制进行中无法更改。"
+
+[capability]
+available = "可用"
+unavailable = "不可用"
+
+[folder]
+videos = "录制文件夹"
+screenshots = "截图文件夹"
+default_path = "{path}（默认）"
+change = "更改…"
+change_tooltip = "为{folder}选择其他位置"
+open_tooltip = "在“文件”中打开文件夹"
+open_label = "打开{folder}"
+reset_tooltip = "重置为默认文件夹"
+reset_label = "将{folder}重置为默认文件夹"
+reset_done = "文件夹已重置为默认值。"
+dialog_title = "选择{folder}"
+dialog_accept = "选择"
+dialog_failed = "无法打开文件夹选择器。请重试。"
+not_local = "请选择本机上的文件夹，不能是网络位置。"
+bad_name = "文件夹名称包含不支持的字符。请选择其他文件夹。"
+not_writable = "Recco 无权在该文件夹中保存。请选择其他文件夹。"
+unchecked = "无法检查该文件夹。请选择其他文件夹。"
+saved = "文件夹已保存。"
+not_a_folder = "保存位置不是文件夹。请在“输出”页面选择其他文件夹。"
+missing = "此文件夹尚不存在。保存第一个文件时 Recco 会创建它。"
+open_failed = "无法在“文件”中打开该文件夹。"

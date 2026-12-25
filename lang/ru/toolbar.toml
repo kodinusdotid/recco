@@ -1,0 +1,49 @@
+# Recording bar at the top of the window.
+
+[mode.screen]
+title = "Экран"
+subtitle = "Выбранный экран целиком"
+
+[mode.region]
+title = "Область"
+subtitle = "Отмеченный вами прямоугольник"
+
+[mode.window]
+title = "Окно"
+subtitle = "Одно окно приложения"
+
+[mode.mouse]
+title = "Вокруг курсора"
+subtitle = "Постоянная область, следующая за мышью"
+
+[mode]
+area_tooltip = "Область записи: {mode}. Щёлкните, чтобы изменить"
+area_label = "Область записи: {mode}"
+
+[audio]
+chip_label = "{source}: {state}. Открыть настройки звука"
+
+[size]
+heading = "Размер области"
+list_label = "Размер области «Вокруг курсора»"
+custom = "Свой размер…"
+all_settings = "Все параметры размера"
+item_selected = "Размер области {size}, выбран"
+item_unselected = "Размер области {size}, не выбран"
+
+[timer]
+label = "Время записи {time}"
+countdown = "Старт через {n}"
+
+[status]
+label = "Состояние записи: {state}"
+
+[controls]
+label = "Управление записью"
+screenshot = "Сделать снимок экрана"
+pause = "Приостановить запись"
+resume = "Продолжить запись"
+record_short = "REC"
+stop_short = "STOP"
+record = "Начать запись"
+stop = "Остановить запись"

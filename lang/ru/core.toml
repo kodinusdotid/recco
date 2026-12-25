@@ -1,0 +1,64 @@
+# Labels from recco-core that appear in the UI.
+
+[state]
+idle = "Готово"
+preparing = "Подготовка"
+recording = "Идёт запись"
+paused = "Пауза"
+finalizing = "Сохранение"
+error = "Ошибка"
+
+[shortcut]
+toggle_record = "Начать или остановить запись"
+pause = "Приостановить или продолжить запись"
+screenshot = "Сделать снимок экрана"
+none = "Нет"
+needs_modifier = "{key} используется при наборе текста. Добавьте Ctrl, Shift или Alt либо выберите клавишу от F1 до F12."
+taken = "{key} уже используется: {what}."
+
+[anchor]
+top_left = "Сверху слева"
+top_center = "Сверху по центру"
+top_right = "Сверху справа"
+middle_left = "Посередине слева"
+center = "По центру"
+middle_right = "Посередине справа"
+bottom_left = "Снизу слева"
+bottom_center = "Снизу по центру"
+bottom_right = "Снизу справа"
+custom = "Своё"
+
+[reserved]
+quit = "Выйти"
+diagnostics = "Сведения о системе"
+home = "Открыть «Главная»"
+general = "Открыть «Основные»"
+video = "Открыть «Видео»"
+audio = "Открыть «Звук»"
+recording = "Открыть «Запись»"
+output = "Открыть «Сохранение»"
+about = "Открыть «О приложении»"
+report = "Открыть «Сообщить об ошибке»"
+
+[naming]
+empty = "Шаблон имени не может быть пустым."
+unmatched_close = "Есть знак } без парного {."
+unmatched_open = "Есть знак { без парного }."
+unknown_token = "{token}: неизвестный код."
+
+[naming.token]
+prefix = "префикс имени"
+year = "год"
+month = "месяц"
+day = "день"
+hour = "часы"
+minute = "минуты"
+second = "секунды"
+
+# Mouse button names drawn into the video.
+[key]
+click_left = "Левый щелчок"
+click_right = "Правый щелчок"
+click_middle = "Средний щелчок"
+scroll_up = "Прокрутка ↑"
+scroll_down = "Прокрутка ↓"

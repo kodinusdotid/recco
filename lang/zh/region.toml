@@ -1,0 +1,8 @@
+# 全屏区域选择器。
+title = "选择录制区域"
+area_label = "拖动选择屏幕区域"
+empty = "尚未选择区域"
+size = "{width} × {height} 像素"
+hint = "拖动以选择区域。在区域内拖动可移动，拖动边或角可调整大小。"
+cancel = "取消（Esc）"
+confirm = "录制区域（Enter）"

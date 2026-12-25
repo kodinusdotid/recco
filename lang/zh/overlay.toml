@@ -1,0 +1,41 @@
+title = "视频叠加层"
+subtitle = "绘制到视频中，录制时也显示在预览里。"
+
+[mode]
+title = "徽标和水印"
+subtitle = "任选一项。水印栏位于视频下方，带有计时器和徽标。视频会相应缩小，画面不会被遮挡。"
+off = "关"
+corner = "角标徽标"
+bar = "水印栏"
+
+[logo]
+file = "徽标文件"
+file_none = "未选择。透明 PNG 或 JPG。"
+file_missing = "找不到文件：{path}"
+file_none_bar = "未选择，水印栏使用 Recco 徽标。"
+choose = "选择"
+remove = "移除徽标"
+dialog_title = "选择徽标"
+filter = "PNG 或 JPG 图像"
+unreadable = "无法读取该图像。请选择其他 PNG 或 JPG 文件。"
+saved = "徽标已保存。"
+removed = "已从设置中移除徽标。"
+position = "徽标位置"
+size = "徽标高度"
+size_subtitle = "占视频高度的百分比。图像保持原宽高比。"
+
+[bar]
+color = "栏颜色"
+color_subtitle = "文字会自动使用白色或黑色中更易辨认的一种。"
+color_pick = "选择栏颜色"
+
+[fps]
+show = "FPS 计数器"
+show_subtitle = "每秒来自屏幕的新帧数。画面静止时数值较低。"
+position = "FPS 位置"
+
+[corner]
+top_left = "左上"
+top_right = "右上"
+bottom_left = "左下"
+bottom_right = "右下"

@@ -25,6 +25,7 @@ layar tanpa izin itu.
   aktif, pintasan berlaku lewat pintasan sistem (GNOME 48 ke atas) setelah Anda mengizinkannya sekali; notifikasi
   memberi tahu status rekaman tanpa memunculkan jendela Recco. Jika sistem tidak menyediakannya, pasang
   `recco --toggle-record`, `recco --pause`, atau `recco --screenshot` pada tombol di pengaturan keyboard desktop.
+- **Bahasa:** Indonesia, English, Melayu, Rusia, dan Tionghoa Sederhana.
 - **Nama berkas:** pola tanggal dan waktu atau pola sendiri. Recco tidak pernah menimpa berkas lama.
 - **Aman jika terputus:** Recco menulis rekaman ke berkas kerja MKV lebih dulu. Jika rekaman terhenti mendadak,
   Anda dapat memulihkannya saat membuka Recco lagi.
@@ -65,6 +66,12 @@ Job CI untuk AppImage, distro lain, Windows, dan macOS sudah ditulis tetapi belu
 Actions, jadi tingkat kedua dan ketiga di tabel ini masih target, belum bukti. Keputusan dan batasannya:
 [ADR-0004](docs/adr/ADR-0004-multi-platform-and-packaging.md), cara membangun: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 Unduhan resmi saat ini hanya paket `.deb` di halaman Releases.
+
+### Keterbatasan yang diketahui
+
+Di GNOME dengan Mutter 51.0, rekaman layar 60 fps hanya mendapat sekitar 40 frame baru per detik, sehingga gerakan
+tampak tersendat. Ini [bug Mutter](https://bugs.launchpad.net/ubuntu/+source/mutter/+bug/2174434), bukan bug Recco.
+Perbaikannya ada di Mutter 51.2.
 
 ## Melaporkan masalah
 

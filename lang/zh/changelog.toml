@@ -1,0 +1,22 @@
+# 更新日志的条目在本目录的 changelog.md 中；此文件只包含条目周围的文字。
+date = "{year}年{month}{day}日"
+
+[section]
+added = "新增内容"
+changed = "改动内容"
+fixed = "修复内容"
+removed = "移除内容"
+
+[month]
+jan = "1月"
+feb = "2月"
+mar = "3月"
+apr = "4月"
+may = "5月"
+jun = "6月"
+jul = "7月"
+aug = "8月"
+sep = "9月"
+oct = "10月"
+nov = "11月"
+dec = "12月"

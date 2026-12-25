@@ -1,0 +1,49 @@
+# Bar rakaman di bahagian atas tetingkap.
+
+[mode.screen]
+title = "Skrin"
+subtitle = "Seluruh skrin yang dipilih"
+
+[mode.region]
+title = "Kawasan"
+subtitle = "Segi empat yang anda tandakan"
+
+[mode.window]
+title = "Tetingkap"
+subtitle = "Satu tetingkap aplikasi"
+
+[mode.mouse]
+title = "Sekitar Tetikus"
+subtitle = "Kawasan tetap yang mengikut tetikus"
+
+[mode]
+area_tooltip = "Kawasan rakaman: {mode}. Klik untuk menukar"
+area_label = "Kawasan rakaman: {mode}"
+
+[audio]
+chip_label = "{source}: {state}. Buka tetapan audio"
+
+[size]
+heading = "Saiz kawasan"
+list_label = "Saiz kawasan Sekitar Tetikus"
+custom = "Saiz tersuai…"
+all_settings = "Semua tetapan saiz"
+item_selected = "Saiz kawasan {size}, dipilih"
+item_unselected = "Saiz kawasan {size}, tidak dipilih"
+
+[timer]
+label = "Masa rakaman {time}"
+countdown = "Mula {n}"
+
+[status]
+label = "Status rakaman: {state}"
+
+[controls]
+label = "Kawalan rakaman"
+screenshot = "Ambil tangkapan skrin"
+pause = "Jeda rakaman"
+resume = "Sambung rakaman"
+record_short = "REC"
+stop_short = "STOP"
+record = "Mula merakam"
+stop = "Henti rakaman"

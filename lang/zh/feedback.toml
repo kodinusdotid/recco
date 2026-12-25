@@ -1,0 +1,7 @@
+# 在 Recco 窗口处于后台时用快捷键控制录制所发出的系统通知。
+
+countdown = "{seconds} 秒后开始录制。"
+recording = "正在录制。再按一次同一快捷键即可停止。"
+paused = "录制已暂停。"
+resumed = "录制已继续。"
+stopped = "录制已停止。正在保存文件…"

@@ -1,0 +1,42 @@
+# Dialog Penghargaan dan lesen, serta dialog Maklumat sistem.
+
+open_in_browser = "Buka dalam pelayar"
+
+[legal]
+comments = "Perakam skrin untuk desktop GNOME di Ubuntu."
+fa_name = "Ikon antara muka: Font Awesome Free 7.3.1"
+fa_license = "Lesen ikon: Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/."
+fa_changes = "Recco hanya mengambil viewBox dan data path. ViewBox dijadikan segi empat sama dengan kandungan di tengah. Atribut fill dibuang supaya GTK mewarnakan ikon mengikut tema. Setiap fail ikon mengekalkan komen atribusi Font Awesome."
+app_icon = "Ikon aplikasi Recco bukan daripada Font Awesome. Lesen CC BY 4.0 di atas tidak terpakai pada ikon itu."
+
+[third_party]
+gtk = "Kit alat antara muka"
+libadwaita = "Komponen antara muka GNOME"
+gstreamer = "Saluran paip video dan audio. Setiap pemalam pengekod mempunyai lesen sendiri."
+pipewire = "Strim skrin dan kedudukan kursor"
+gtk_rs = "Pengikatan Rust untuk GTK, libadwaita dan GStreamer"
+
+[credits]
+title = "Penghargaan dan lesen"
+version = "Versi {version}"
+owner = "Hak cipta dan pemilikan"
+owner_subtitle = "Pembangun dan pemegang hak cipta Recco."
+license = "Lesen Recco"
+license_description = "Anda boleh menggunakan, mengubah suai dan berkongsi Recco, termasuk untuk tujuan komersial, dengan syarat notis hak cipta dan kebenaran di bawah disertakan."
+mit_show = "Tunjukkan teks lesen penuh"
+mit_link = "Lesen MIT di opensource.org"
+icons = "Atribusi ikon pihak ketiga"
+icon_changes = "Perubahan pada ikon"
+app_icon = "Ikon aplikasi"
+fa_site = "Laman web Font Awesome"
+fa_license = "Lesen Font Awesome"
+third_party = "Komponen pihak ketiga"
+third_party_description = "Recco menggunakan pustaka ini semasa dijalankan. Hak cipta dan lesennya milik projek masing-masing."
+
+[diagnostics]
+title = "Maklumat sistem"
+hint = "Lampirkan semasa melaporkan masalah. Laporan ini tidak mengandungi nama pengguna, nama komputer atau folder peribadi anda."
+copy = "Salin maklumat"
+copy_tooltip = "Salin seluruh laporan ke papan keratan"
+copied = "Disalin"
+copied_toast = "Maklumat sistem disalin ke papan keratan ({n} baris)."

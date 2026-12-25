@@ -1,0 +1,63 @@
+change = "Tukar…"
+change_tooltip = "Pilih kekunci untuk {action}"
+enabled = "Guna pintasan papan kekunci"
+
+[group]
+title = "Pintasan papan kekunci"
+description = "Kekunci untuk merakam tanpa mengeklik bar atas. Kekunci yang digunakan untuk menaip tidak boleh dipilih."
+
+[row]
+conflict = "Tidak aktif: {problem}"
+none = "Tiada pintasan."
+system = "Daripada sistem. Berfungsi juga semasa aplikasi lain aktif."
+window = "Hanya semasa tetingkap Recco aktif."
+
+[global]
+title = "Semasa aplikasi lain aktif"
+auto = "Automatik"
+on = "Hidup"
+off = "Mati"
+status_off = "Pintasan hanya berfungsi semasa tetingkap Recco aktif."
+status_pending = "Recco memerlukan kebenaran sistem supaya pintasan berfungsi semasa aplikasi lain aktif."
+status_requesting = "Menunggu kelulusan dalam dialog sistem…"
+status_active = "Aktif. Pintasan tetap berfungsi semasa anda menggunakan aplikasi lain."
+status_unsupported = "Sistem ini belum menyokong pintasan di luar tetingkap. Gunakan perintah di bawah sebagai ganti."
+allow = "Benarkan…"
+retry = "Cuba lagi"
+
+[onboarding]
+title = "Recco akan meminta kebenaran supaya pintasan berfungsi semasa tetingkap lain aktif. Sistem memaparkan dialog kelulusan sekali sahaja."
+continue = "Teruskan"
+later = "Nanti"
+
+[configure]
+heading = "Tukar kekunci dalam tetapan sistem"
+gnome = "Sistem mengurus pintasan ini. Tukar kekuncinya dalam Tetapan, bahagian Papan Kekunci, kemudian Lihat dan Suaikan Pintasan."
+kde = "Sistem mengurus pintasan ini. Tukar kekuncinya dalam Tetapan Sistem, bahagian Pintasan."
+generic = "Sistem mengurus pintasan ini. Tukar kekuncinya dalam tetapan papan kekunci desktop anda."
+close = "Tutup"
+
+[command]
+title = "Perintah untuk pintasan sendiri"
+description = "Jika pintasan sistem tidak tersedia, tetapkan perintah ini pada kekunci dalam tetapan papan kekunci desktop anda. Recco yang sedang dibuka akan melaksanakannya. Jika Recco belum dibuka, perintah itu membuka Recco dahulu."
+toggle = "Mula atau henti rakaman"
+pause = "Jeda atau sambung"
+screenshot = "Tangkapan skrin"
+copy = "Salin perintah"
+copied = "Perintah disalin."
+
+[reset]
+title = "Pulihkan pintasan lalai"
+done = "Pintasan dipulihkan kepada lalai."
+
+[fixed]
+title = "Pintasan lain"
+navigate = "Tukar halaman"
+navigate_accel = "Alt+1 hingga Alt+8"
+diagnostics = "Maklumat sistem"
+quit = "Keluar"
+
+[capture]
+body = "Tekan kekunci baharu, contohnya F9 atau Ctrl+Shift+R.\nBackspace membuang pintasan, Esc membatalkan."
+cancel = "Batal"
+conflict = "{reason}\nTekan kekunci lain, atau Esc untuk membatalkan."

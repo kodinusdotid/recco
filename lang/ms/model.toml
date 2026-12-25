@@ -1,0 +1,149 @@
+# Teks daripada crates/recco-ui-gtk/src/model.rs: sebab kawalan dinyahaktifkan, label pilihan dan penjelasan saiz.
+
+[format]
+# Pemisah perpuluhan untuk nombor yang diformat secara manual (nisbah, tempoh paparan ketukan kekunci).
+decimal = "."
+
+[cap]
+recording_missing = "Versi Recco ini belum boleh merakam skrin."
+region_missing = "Rakaman kawasan belum disokong."
+follow_missing = "Sekitar Tetikus belum disokong."
+pause_missing = "Jeda rakaman belum disokong."
+system_audio_missing = "Versi Recco ini belum boleh merakam audio sistem."
+microphone_missing = "Versi Recco ini belum boleh merakam mikrofon."
+screenshot_missing = "Tangkapan skrin belum tersedia dalam versi ini."
+probing = "Memeriksa format dan peranti…"
+keys_checking = "Memeriksa akses papan kekunci…"
+region_needs_screen = "Rakaman kawasan memerlukan rakaman skrin."
+follow_needs_screen = "Sekitar Tetikus memerlukan rakaman skrin."
+no_microphone = "Tiada mikrofon dikesan."
+pause_after_record = "Tersedia selepas rakaman boleh dimulakan."
+
+[mode]
+screen = "Skrin penuh"
+window = "Tetingkap"
+region = "Kawasan skrin"
+mouse = "Sekitar Tetikus"
+
+[output]
+cap_note = "Video yang lebih tinggi daripada {height} piksel dikecilkan mengikut had resolusi."
+follow_same = "Sama dengan saiz kawasan Sekitar Tetikus. Had resolusi tidak terpakai."
+follow_shrunk = "Kawasan {size} dikecilkan supaya muat pada skrin. Had resolusi tidak terpakai."
+window_value = "Mengikut tetingkap"
+window_detail = "Sama dengan saiz tetingkap apabila rakaman bermula."
+window_resize = "Jika anda mengubah saiz, memaksimumkan atau memulihkan tetingkap, Recco memuatkan kandungannya dengan jalur hitam. Kandungan tidak diregangkan atau dipotong."
+region_value = "Mengikut kawasan"
+region_detail = "Sama dengan kotak yang diseret apabila rakaman bermula."
+screen_value = "Mengikut skrin"
+screen_same = "Sama dengan saiz skrin."
+screen_shrunk = "Skrin {size} dikecilkan mengikut had resolusi."
+screen_detail = "Sama dengan skrin yang dipilih apabila rakaman bermula."
+screen_many = "Sama dengan skrin yang dipilih apabila rakaman bermula: {sizes}."
+size_becomes = "{from} menjadi {to}"
+
+[toolbar]
+error_close = "Tutup mesej ralat rakaman terakhir untuk merakam semula."
+preparing = "Menyediakan rakaman…"
+saving = "Menyimpan rakaman…"
+interrupted = "Rakaman terganggu seketika. Tunggu sehingga bersambung semula."
+sources_locked = "Kawasan rakaman tidak boleh ditukar semasa merakam."
+not_ready = "Belum sedia"
+
+[audio]
+system = "Audio sistem"
+microphone = "Mikrofon"
+unavailable = "Belum tersedia"
+on = "Hidup"
+on_detail = "Turut dirakam."
+off = "Mati"
+off_detail = "Tidak dirakam."
+
+[section.home]
+title = "Utama"
+description = "Pilih cara merakam, kemudian buka hasilnya di tab Video atau Tangkapan skrin."
+
+[section.general]
+title = "Umum"
+description = "Penampilan aplikasi, bahasa dan bantuan."
+
+[section.video]
+title = "Video"
+description = "Format, kualiti dan kawasan rakaman."
+
+[section.audio]
+title = "Audio"
+description = "Bunyi yang turut dirakam."
+
+[section.recording]
+title = "Rakaman"
+description = "Jeda, kira detik dan pintasan papan kekunci."
+
+[section.output]
+title = "Output"
+description = "Lokasi simpanan dan nama fail rakaman serta tangkapan skrin."
+
+[section.about]
+title = "Perihal"
+description = "Versi dan lesen Recco."
+
+[section.report]
+title = "Laporkan masalah"
+description = "Cara melaporkan ralat dalam Recco supaya boleh dibaiki."
+
+[choice]
+auto = "Automatik"
+auto_with = "Automatik ({value})"
+encoder_gpu = "{codec}, kad grafik ({vendor})"
+encoder_gpu_plain = "{codec}, kad grafik"
+encoder_cpu = "{codec}, pemproses ({vendor})"
+encoder_cpu_plain = "{codec}, pemproses"
+encoder_missing = "Tidak tersedia pada komputer ini ({id})"
+scale_native = "Tiada had"
+scale_up_to = "Sehingga {height}p"
+container_missing = "{name} (tidak tersedia)"
+quality_small = "Jimat ruang"
+quality_balanced = "Seimbang"
+quality_high = "Tinggi"
+custom_kbps = "Tersuai ({kbps} kbps)"
+device_disconnected = "{id} (tidak disambungkan)"
+
+[follow]
+custom = "Tersuai"
+custom_size = "Tersuai, {size}"
+preset_default = "{size} (lalai)"
+full_screen = "{size} (skrin penuh)"
+used = "{size} (digunakan {fit})"
+width = "Lebar"
+height = "Tinggi"
+not_number = "Masukkan nombor bulat dalam piksel, contohnya 1280."
+too_small = "{side} terlalu kecil. Sekurang-kurangnya {min} piksel."
+too_big_screen = "{side} terlalu besar. Skrin terbesar hanya {max} piksel."
+too_big = "{side} terlalu besar. Paling banyak {max} piksel."
+# {side} ditulis dengan huruf kecil, cth. "tinggi".
+locked = "Dengan nisbah dikunci, {side} menjadi {value} piksel. {why} Buka kunci nisbah atau pilih saiz lain."
+out_of_range = "Saiz ini di luar had yang boleh dirakam."
+rounded = "Dibundarkan daripada {size} kepada nombor genap kerana pengekod video memerlukan sisi genap."
+shrunk = "Dikecilkan daripada {size} supaya muat pada skrin {screen}. Nisbah dikekalkan."
+other_screen = "pada skrin {screen} menjadi {size}"
+others = "Jika skrin lain dipilih semasa rakaman bermula, Recco mengecilkan kawasan dengan nisbah yang sama: {list}."
+unknown_screen = "Saiz skrin belum diketahui. Jika kawasan lebih besar daripada skrin yang dipilih, Recco mengecilkannya dengan nisbah yang sama."
+plain_note = "Juga saiz video dan tangkapan skrin semasa merakam. Kawasan tidak pernah melepasi skrin."
+same_size = "Video dan tangkapan skrin menggunakan saiz yang sama."
+
+[keystroke]
+privacy = "Video memaparkan semua kekunci yang anda tekan, termasuk kata laluan. Matikan ketukan kekunci sebelum menaip kata laluan. Recco tidak menyimpan kekunci yang ditekan ke dalam fail atau log."
+locked = "Tidak boleh ditukar semasa rakaman ini kerana papan kekunci tidak dapat dibaca apabila rakaman bermula. Perubahan digunakan pada rakaman seterusnya."
+on_label = "Ketukan kekunci: hidup"
+off_label = "Ketukan kekunci: mati"
+on_tooltip = "Ketukan kekunci: hidup\nKlik untuk menyembunyikan kekunci yang ditekan dalam video."
+off_tooltip = "Ketukan kekunci: mati\nKlik untuk menunjukkan kekunci yang ditekan dalam video."
+unavailable_label = "Ketukan kekunci: tidak tersedia"
+unavailable_tooltip = "Ketukan kekunci: tidak tersedia\n{why}"
+size_small = "Kecil"
+size_medium = "Sederhana"
+size_large = "Besar"
+size_huge = "Sangat besar"
+color_dark = "Gelap, teks cerah"
+color_light = "Cerah, teks gelap"
+seconds = "{value} saat"
+history_last = "1 (terakhir sahaja)"

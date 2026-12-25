@@ -1,0 +1,63 @@
+change = "更改…"
+change_tooltip = "为“{action}”选择按键"
+enabled = "使用键盘快捷键"
+
+[group]
+title = "键盘快捷键"
+description = "无需点击顶部栏即可录制的按键。打字用的按键不能选用。"
+
+[row]
+conflict = "未生效：{problem}"
+none = "无快捷键。"
+system = "来自系统。其他应用处于活动状态时也有效。"
+window = "仅在 Recco 窗口处于活动状态时有效。"
+
+[global]
+title = "其他应用处于活动状态时"
+auto = "自动"
+on = "开"
+off = "关"
+status_off = "快捷键仅在 Recco 窗口处于活动状态时有效。"
+status_pending = "需要系统授权，快捷键才能在其他应用处于活动状态时生效。"
+status_requesting = "正在等待系统对话框中的授权…"
+status_active = "已生效。使用其他应用时快捷键同样有效。"
+status_unsupported = "此系统尚不支持窗口外的快捷键。请改用下面的命令。"
+allow = "允许…"
+retry = "重试"
+
+[onboarding]
+title = "为了让快捷键在其他窗口处于活动状态时生效，Recco 将请求授权。系统会显示一次授权对话框。"
+continue = "继续"
+later = "以后再说"
+
+[configure]
+heading = "在系统设置中更改按键"
+gnome = "此快捷键由系统管理。请在“设置”→“键盘”→“查看及自定义快捷键”中更改按键。"
+kde = "此快捷键由系统管理。请在“系统设置”→“快捷键”中更改按键。"
+generic = "此快捷键由系统管理。请在桌面环境的键盘设置中更改按键。"
+close = "关闭"
+
+[command]
+title = "用于自定义快捷键的命令"
+description = "如果系统快捷键不可用，请在桌面环境的键盘设置中将这些命令绑定到按键。正在运行的 Recco 会执行命令；如果 Recco 未打开，则会先打开它。"
+toggle = "开始或停止录制"
+pause = "暂停或继续"
+screenshot = "截图"
+copy = "复制命令"
+copied = "命令已复制。"
+
+[reset]
+title = "恢复默认快捷键"
+done = "快捷键已恢复默认。"
+
+[fixed]
+title = "其他快捷键"
+navigate = "切换页面"
+navigate_accel = "Alt+1 至 Alt+8"
+diagnostics = "系统信息"
+quit = "退出"
+
+[capture]
+body = "按下新按键，例如 F9 或 Ctrl+Shift+R。\n按 Backspace 删除快捷键，按 Esc 取消。"
+cancel = "取消"
+conflict = "{reason}\n请按其他按键，或按 Esc 取消。"

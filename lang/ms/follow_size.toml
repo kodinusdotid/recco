@@ -1,0 +1,11 @@
+# Dialog Saiz tersuai untuk kawasan Sekitar Tetikus.
+heading = "Saiz tersuai"
+body = "Masukkan lebar dan tinggi kawasan Sekitar Tetikus dalam piksel, sehingga saiz skrin."
+width = "Lebar (px)"
+height = "Tinggi (px)"
+lock = "Kunci nisbah"
+ratio = "Nisbah {ratio}"
+result = "Saiz yang dirakam"
+invalid = "Saiz ini tidak boleh digunakan"
+cancel = "Batal"
+apply = "Guna"

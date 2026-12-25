@@ -1,0 +1,7 @@
+# Pemberitahuan sistem apabila rakaman dikawal dengan pintasan semasa tetingkap Recco di latar belakang.
+
+countdown = "Rakaman bermula dalam {seconds} saat."
+recording = "Sedang merakam. Tekan pintasan yang sama untuk berhenti."
+paused = "Rakaman dijeda."
+resumed = "Rakaman disambung semula."
+stopped = "Rakaman dihentikan. Menyimpan fail…"

@@ -1,0 +1,49 @@
+# 窗口顶部的录制栏。
+
+[mode.screen]
+title = "屏幕"
+subtitle = "所选的整个屏幕"
+
+[mode.region]
+title = "区域"
+subtitle = "框选的矩形范围"
+
+[mode.window]
+title = "窗口"
+subtitle = "单个应用窗口"
+
+[mode.mouse]
+title = "鼠标周围"
+subtitle = "跟随鼠标的固定区域"
+
+[mode]
+area_tooltip = "录制区域：{mode}。点击更改"
+area_label = "录制区域：{mode}"
+
+[audio]
+chip_label = "{source}：{state}。打开音频设置"
+
+[size]
+heading = "区域尺寸"
+list_label = "“鼠标周围”区域尺寸"
+custom = "自定义尺寸…"
+all_settings = "所有尺寸设置"
+item_selected = "区域尺寸 {size}，已选中"
+item_unselected = "区域尺寸 {size}，未选中"
+
+[timer]
+label = "录制时间 {time}"
+countdown = "{n} 秒后开始"
+
+[status]
+label = "录制状态：{state}"
+
+[controls]
+label = "录制控制"
+screenshot = "截图"
+pause = "暂停录制"
+resume = "继续录制"
+record_short = "REC"
+stop_short = "STOP"
+record = "开始录制"
+stop = "停止录制"

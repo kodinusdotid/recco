@@ -1,0 +1,149 @@
+# 来自 crates/recco-ui-gtk/src/model.rs 的文字：控件不可用的原因、选项标签和尺寸说明。
+
+[format]
+# 手动格式化数字（比例、按键显示时间）时使用的小数点。
+decimal = "."
+
+[cap]
+recording_missing = "此版本尚不支持录制屏幕。"
+region_missing = "尚不支持区域录制。"
+follow_missing = "尚不支持“鼠标周围”。"
+pause_missing = "尚不支持暂停录制。"
+system_audio_missing = "此版本尚不支持录制系统音频。"
+microphone_missing = "此版本尚不支持录制麦克风。"
+screenshot_missing = "此版本尚不支持截图。"
+probing = "正在检查格式和设备…"
+keys_checking = "正在检查键盘访问权限…"
+region_needs_screen = "屏幕录制可用后，才能使用区域录制。"
+follow_needs_screen = "屏幕录制可用后，才能使用“鼠标周围”。"
+no_microphone = "未检测到麦克风。"
+pause_after_record = "可以开始录制后才可用。"
+
+[mode]
+screen = "全屏"
+window = "窗口"
+region = "屏幕区域"
+mouse = "鼠标周围"
+
+[output]
+cap_note = "高度超过 {height} 像素的画面会按分辨率上限缩小。"
+follow_same = "与“鼠标周围”区域相同。分辨率上限不适用。"
+follow_shrunk = "{size} 区域会缩小以适应屏幕。分辨率上限不适用。"
+window_value = "随窗口而定"
+window_detail = "与开始录制时的窗口尺寸相同。"
+window_resize = "如果窗口被调整大小、最大化或还原，其内容会适配到该尺寸并以黑边填充，不会拉伸或裁剪。"
+region_value = "随区域而定"
+region_detail = "与开始录制时拖出的方框相同。"
+screen_value = "随屏幕而定"
+screen_same = "与屏幕尺寸相同。"
+screen_shrunk = "{size} 屏幕按分辨率上限缩小。"
+screen_detail = "与开始录制时选择的屏幕相同。"
+screen_many = "与开始录制时选择的屏幕相同：{sizes}。"
+size_becomes = "{from} 变为 {to}"
+
+[toolbar]
+error_close = "请先关闭上次录制的错误消息，才能再次录制。"
+preparing = "正在准备录制…"
+saving = "正在保存录制…"
+interrupted = "录制短暂中断。请等待重新连接。"
+sources_locked = "录制过程中无法更改录制区域。"
+not_ready = "尚未就绪"
+
+[audio]
+system = "系统音频"
+microphone = "麦克风"
+unavailable = "尚未提供"
+on = "开"
+on_detail = "会录入。"
+off = "关"
+off_detail = "不会录入。"
+
+[section.home]
+title = "主页"
+description = "选择录制方式，然后在“视频”或“截图”标签页中打开结果。"
+
+[section.general]
+title = "常规"
+description = "应用外观、语言和帮助。"
+
+[section.video]
+title = "视频"
+description = "格式、质量和录制区域。"
+
+[section.audio]
+title = "音频"
+description = "录入的声音。"
+
+[section.recording]
+title = "录制"
+description = "暂停、倒计时和键盘快捷键。"
+
+[section.output]
+title = "输出"
+description = "录制和截图的保存位置及文件名。"
+
+[section.about]
+title = "关于"
+description = "Recco 版本和许可证。"
+
+[section.report]
+title = "报告问题"
+description = "如何报告 Recco 的错误，以便修复。"
+
+[choice]
+auto = "自动"
+auto_with = "自动（{value}）"
+encoder_gpu = "{codec}，显卡（{vendor}）"
+encoder_gpu_plain = "{codec}，显卡"
+encoder_cpu = "{codec}，处理器（{vendor}）"
+encoder_cpu_plain = "{codec}，处理器"
+encoder_missing = "此计算机上不可用（{id}）"
+scale_native = "不限制"
+scale_up_to = "最高 {height}p"
+container_missing = "{name}（不可用）"
+quality_small = "节省空间"
+quality_balanced = "均衡"
+quality_high = "高"
+custom_kbps = "自定义（{kbps} kbps）"
+device_disconnected = "{id}（未连接）"
+
+[follow]
+custom = "自定义"
+custom_size = "自定义，{size}"
+preset_default = "{size}（默认）"
+full_screen = "{size}（全屏）"
+used = "{size}（实际使用 {fit}）"
+width = "宽度"
+height = "高度"
+not_number = "请输入整数像素值，例如 1280。"
+too_small = "{side}太小，至少为 {min} 像素。"
+too_big_screen = "{side}太大，最大的屏幕也只有 {max} 像素。"
+too_big = "{side}太大，最多为 {max} 像素。"
+# {side} 为“宽度”或“高度”。
+locked = "比例锁定时，{side}将变为 {value} 像素。{why}请解锁比例或选择其他尺寸。"
+out_of_range = "此尺寸超出可录制范围。"
+rounded = "视频编码器要求边长为偶数，因此已将 {size} 取整为偶数。"
+shrunk = "已从 {size} 缩小，以适应 {screen} 屏幕。比例保持不变。"
+other_screen = "在 {screen} 屏幕上变为 {size}"
+others = "如果开始录制时选择了其他屏幕，区域会按相同比例缩小：{list}。"
+unknown_screen = "尚不知道屏幕尺寸。录制时，如果区域大于所选屏幕，会按相同比例缩小。"
+plain_note = "也是录制时视频和截图的尺寸。区域不会超出屏幕。"
+same_size = "视频和截图使用相同尺寸。"
+
+[keystroke]
+privacy = "按下的每个按键都会显示在视频中，包括密码。输入密码前请关闭按键显示。Recco 不会把按键保存到文件或日志。"
+locked = "开始录制时无法读取键盘，因此本次录制中无法更改。下次录制时生效。"
+on_label = "按键显示：开"
+off_label = "按键显示：关"
+on_tooltip = "按键显示：开\n点击以在视频中隐藏按下的按键。"
+off_tooltip = "按键显示：关\n点击以在视频中显示按下的按键。"
+unavailable_label = "按键显示：不可用"
+unavailable_tooltip = "按键显示：不可用\n{why}"
+size_small = "小"
+size_medium = "中"
+size_large = "大"
+size_huge = "特大"
+color_dark = "深色底，浅色字"
+color_light = "浅色底，深色字"
+seconds = "{value} 秒"
+history_last = "1（仅最新一个）"

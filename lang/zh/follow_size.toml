@@ -1,0 +1,11 @@
+# “鼠标周围”区域的自定义尺寸对话框。
+heading = "自定义尺寸"
+body = "“鼠标周围”区域的宽度和高度（像素），最大不超过屏幕尺寸。"
+width = "宽度（px）"
+height = "高度（px）"
+lock = "锁定比例"
+ratio = "比例 {ratio}"
+result = "录制尺寸"
+invalid = "无法使用此尺寸"
+cancel = "取消"
+apply = "应用"

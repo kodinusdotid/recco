@@ -1,0 +1,41 @@
+title = "Tindihan video"
+subtitle = "Dipaparkan dalam video dan pratonton semasa merakam."
+
+[mode]
+title = "Logo dan tera air"
+subtitle = "Pilih satu. Bar tera air berada di bawah video, mengandungi tempoh rakaman dan logo. Video dikecilkan supaya tiada yang terlindung."
+off = "Mati"
+corner = "Logo di penjuru"
+bar = "Bar tera air"
+
+[logo]
+file = "Fail logo"
+file_none = "Belum dipilih. PNG lut sinar atau JPG."
+file_missing = "Fail tidak ditemui: {path}"
+file_none_bar = "Belum dipilih, jadi bar menggunakan logo Recco."
+choose = "Pilih"
+remove = "Buang logo"
+dialog_title = "Pilih logo"
+filter = "Imej PNG atau JPG"
+unreadable = "Imej tidak dapat dibaca. Pilih fail PNG atau JPG lain."
+saved = "Logo disimpan."
+removed = "Logo dibuang daripada tetapan."
+position = "Kedudukan logo"
+size = "Tinggi logo"
+size_subtitle = "Peratus daripada tinggi video. Nisbah imej dikekalkan."
+
+[bar]
+color = "Warna bar"
+color_subtitle = "Warna teks menjadi putih atau hitam, mengikut yang lebih mudah dibaca."
+color_pick = "Pilih warna bar"
+
+[fps]
+show = "Pembilang FPS"
+show_subtitle = "Bingkai baharu daripada skrin setiap saat. Skrin yang tidak bergerak menunjukkan angka kecil."
+position = "Kedudukan FPS"
+
+[corner]
+top_left = "Kiri atas"
+top_right = "Kanan atas"
+bottom_left = "Kiri bawah"
+bottom_right = "Kanan bawah"

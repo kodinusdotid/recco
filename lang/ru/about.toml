@@ -1,0 +1,23 @@
+tagline = "Запись экрана для рабочего стола GNOME в Ubuntu."
+
+[version]
+title = "Версия"
+recco = "Версия Recco"
+diagnostics = "Сведения о системе"
+diagnostics_subtitle = "Версии системы и компонентов записи, чтобы приложить к сообщению о проблеме (Ctrl+D)."
+report = "Сообщить об ошибке"
+report_subtitle = "Как сообщить об ошибке на GitHub и что приложить (Alt+8)."
+
+[license]
+title = "Лицензия"
+icons = "Значки интерфейса"
+credits = "Авторы и текст лицензии"
+credits_subtitle = "Разработчики, авторские права и полный текст лицензии."
+
+[changes]
+title = "История изменений"
+description = "Что нового и что изменилось в каждой версии Recco."
+unavailable = "В этой сборке нет истории изменений"
+running = "{date}, используемая вами версия"
+version = "Версия {version}"
+head = "{title}: {subtitle}"

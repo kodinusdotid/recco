@@ -1,0 +1,8 @@
+# Pemilih kawasan skrin penuh.
+title = "Pilih kawasan rakaman"
+area_label = "Pilih kawasan skrin dengan menyeret"
+empty = "Belum ada kawasan"
+size = "{width} × {height} piksel"
+hint = "Seret untuk memilih kawasan. Seret bahagian dalam untuk mengalih, tepi atau penjuru untuk mengubah saiz."
+cancel = "Batal (Esc)"
+confirm = "Rakam kawasan (Enter)"

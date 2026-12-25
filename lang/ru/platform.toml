@@ -1,0 +1,38 @@
+# Package type, support tier, and environment in the Diagnostics dialog; experimental platform banner.
+
+[package]
+label = "Тип пакета"
+appimage = "AppImage"
+flatpak = "Flatpak"
+system = "Системный или из исходного кода"
+windows = "Windows, переносимый zip (экспериментально)"
+macos = "macOS, пакет .app (экспериментально)"
+
+[support]
+label = "Уровень поддержки"
+validated = "Проверено (Ubuntu 26.10, GNOME, Wayland)"
+not_validated = "В этом окружении не проверено"
+experimental = "Экспериментально, не тестировалось"
+
+[env]
+distro = "Дистрибутив"
+portal_backend = "Бэкенд портала"
+portal_version = "xdg-desktop-portal"
+pipewire = "PipeWire"
+portal_backend_unknown = "конфигурация портала не найдена"
+not_found = "не найдено"
+
+# Windows and macOS diagnostics (experimental).
+[windows]
+media_foundation = "Media Foundation"
+mf_present = "есть"
+mf_missing = "нет (редакция N?): встроенные в Windows кодировщики H.264 и AAC недоступны"
+
+[banner]
+experimental_title = "Экспериментально, не тестировалось"
+experimental_body = "Recco для {os} собран из кода, который не проверялся на реальных устройствах. Запись может не получиться или быть неполной, поэтому не полагайтесь на неё для важных материалов."
+
+# Recco's screen picker labels (Windows and macOS, experimental).
+[picker]
+monitor = "Экран {n} ({width} × {height})"
+monitor_primary = "Экран {n} ({width} × {height}), основной"

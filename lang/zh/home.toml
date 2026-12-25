@@ -1,0 +1,77 @@
+[recovery]
+button = "恢复"
+title = "有 {n} 个录制未保存完成（例如 Recco 意外关闭）。可以恢复已录下的部分。"
+
+[tab]
+record = "录制"
+videos = "视频"
+screenshots = "截图"
+
+[record]
+heading = "选择要录制的屏幕范围"
+preview = "录制预览"
+start = "开始录制"
+screenshot = "截图"
+screenshot_tooltip = "将屏幕画面保存到截图文件夹"
+mode_hint = "{mode}。{hint}"
+cannot = "暂时无法录制"
+countdown = "{n} 秒后开始录制。按 STOP 取消。"
+
+[hint]
+screen = "开始录制时在系统对话框中选择屏幕。"
+window = "开始录制时在系统对话框中选择窗口。"
+region = "在系统对话框中选择屏幕，然后在其画面上拖出一个框。"
+mouse = "在系统对话框中选择屏幕。录制区域会在该屏幕上随鼠标移动。"
+
+[duration]
+hours = "{n}小时"
+minutes = "{n}分钟"
+seconds = "{n}秒"
+pair = "{first}{second}"
+
+[time]
+clock = "{hour}:{minute}"
+today = "今天 {clock}"
+yesterday = "昨天 {clock}"
+date = "{year}年{month}{day}日 {clock}"
+
+[month]
+jan = "1月"
+feb = "2月"
+mar = "3月"
+apr = "4月"
+may = "5月"
+jun = "6月"
+jul = "7月"
+aug = "8月"
+sep = "9月"
+oct = "10月"
+nov = "11月"
+dec = "12月"
+
+[item]
+thumbnail = "{name} 的缩略图"
+recorded = "录制于{when}。"
+taken = "截取于{when}。"
+open_video = "用默认视频播放器播放"
+open_image = "用默认图像查看器打开"
+show_tooltip = "在文件夹中显示"
+show_label = "在文件夹中显示 {name}"
+
+[list]
+open = "打开文件夹"
+open_tooltip = "在“文件”中打开该文件夹"
+loading = "正在加载文件…"
+unreadable = "无法读取此文件夹"
+unreadable_subtitle = "请检查该文件夹的权限，或在“输出”页面选择其他文件夹。"
+
+[videos]
+title = "最近的录制"
+empty = "还没有录制"
+empty_subtitle = "保存的录制会显示在这里。在“录制”标签页中选择模式，然后点击“开始录制”。"
+low_space = "可用空间仅剩 {free}。长时间录制可能会中断。请清理空间，或在“输出”页面选择其他文件夹。"
+
+[screenshots]
+title = "最近的截图"
+empty = "还没有截图"
+empty_subtitle = "点击“录制”标签页中的“截图”或顶部栏的相机按钮。截图会显示在这里。"
