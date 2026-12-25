@@ -3,8 +3,8 @@ subtitle = "Muncul di dalam video dan di pratinjau saat merekam."
 
 [mode]
 title = "Logo dan watermark"
-subtitle = "Pilih salah satu. Watermark bar berada di bawah video, berisi jam randik dan logo. Isi video diperkecil agar tidak tertutup."
-off = "Mati"
+subtitle = "Pilih salah satu. Watermark bar berada di bawah video, berisi lama rekaman dan logo. Isi video diperkecil agar tidak tertutup."
+off = "Nonaktif"
 corner = "Logo di pojok"
 bar = "Watermark bar"
 

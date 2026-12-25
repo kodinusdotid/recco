@@ -36,10 +36,10 @@ third_party_description = "Libraries Recco uses at runtime. Their copyrights and
 [diagnostics]
 title = "System information"
 hint = "Attach this when reporting a problem. It leaves out your user name, computer name, and personal folders."
-copy = "Copy specs"
+copy = "Copy information"
 copy_tooltip = "Copy the whole report to the clipboard"
 copied = "Copied"
 
 [diagnostics.copied_toast]
-one = "Specs copied to the clipboard ({n} line)."
-other = "Specs copied to the clipboard ({n} lines)."
+one = "System information copied to the clipboard ({n} line)."
+other = "System information copied to the clipboard ({n} lines)."

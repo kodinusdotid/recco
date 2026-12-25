@@ -104,7 +104,7 @@ container_missing = "{name} (tidak tersedia)"
 quality_small = "Hemat ruang"
 quality_balanced = "Seimbang"
 quality_high = "Tinggi"
-custom_kbps = "Kustom ({kbps} kbps)"
+custom_kbps = "Khusus ({kbps} kbps)"
 device_disconnected = "{id} (tidak tersambung)"
 
 [follow]

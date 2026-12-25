@@ -36,7 +36,7 @@ third_party_description = "Recco menggunakan pustaka ini saat berjalan. Setiap p
 [diagnostics]
 title = "Informasi sistem"
 hint = "Lampirkan saat melaporkan masalah. Laporan ini tidak memuat nama pengguna, nama komputer, atau folder pribadi."
-copy = "Salin spesifikasi"
+copy = "Salin informasi"
 copy_tooltip = "Salin seluruh laporan ke clipboard"
 copied = "Tersalin"
-copied_toast = "Spesifikasi disalin ke clipboard ({n} baris)."
+copied_toast = "Informasi sistem disalin ke clipboard ({n} baris)."

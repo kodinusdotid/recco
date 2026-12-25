@@ -368,7 +368,7 @@ fn diagnostic_groups(report: &DiagnosticsReport) -> Vec<adw::PreferencesGroup> {
         .collect()
 }
 
-/// Bilah atas: penjelasan singkat dan tombol Salin spesifikasi. Selalu terlihat, di atas area gulir.
+/// Bilah atas: penjelasan singkat dan tombol Salin informasi. Selalu terlihat, di atas area gulir.
 fn copy_bar(text: String, toasts: &adw::ToastOverlay) -> (gtk::Box, gtk::Button) {
     let bar = gtk::Box::builder()
         .spacing(12)

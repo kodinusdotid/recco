@@ -2000,7 +2000,7 @@ mod tests {
         custom.video_bitrate_kbps = 5000;
         assert_eq!(
             video_quality_choices(&custom).last().unwrap().label,
-            "Kustom (5000 kbps)"
+            "Khusus (5000 kbps)"
         );
         let mut s2 = s.clone();
         s2.container = "mp4".into();

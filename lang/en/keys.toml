@@ -32,9 +32,9 @@ later = "Later"
 
 [configure]
 heading = "Change the Key in System Settings"
-gnome = "The system holds this shortcut. Change its key in Settings, Keyboard, then View and Customize Shortcuts."
-kde = "The system holds this shortcut. Change its key in System Settings, Shortcuts."
-generic = "The system holds this shortcut. Change its key in your desktop's keyboard settings."
+gnome = "The system manages this shortcut. Change its key in Settings, Keyboard, then View and Customize Shortcuts."
+kde = "The system manages this shortcut. Change its key in System Settings, Shortcuts."
+generic = "The system manages this shortcut. Change its key in your desktop's keyboard settings."
 close = "Close"
 
 [command]

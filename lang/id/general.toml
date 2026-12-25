@@ -3,14 +3,14 @@ title = "Tampilan"
 
 [theme]
 title = "Tema"
-subtitle = "Pilihan Ikuti sistem menggunakan tema terang atau gelap dari Pengaturan GNOME."
+subtitle = "Ikuti sistem memakai tema terang atau gelap dari Pengaturan GNOME."
 system = "Ikuti sistem"
 dark = "Gelap"
 light = "Terang"
 
 [language]
 title = "Bahasa"
-subtitle = "Pilihan Ikuti sistem menggunakan bahasa desktop jika tersedia."
+subtitle = "Ikuti sistem memakai bahasa desktop jika tersedia."
 system = "Ikuti sistem"
 
 [notify]
