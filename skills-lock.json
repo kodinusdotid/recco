@@ -55,6 +55,14 @@
       "skillPath": "skills/antislop-ui/SKILL.md",
       "source": "miqdadbadjuber/anti-slop",
       "sourceType": "github"
+    },
+    "asd-ste100-indonesian": {
+      "commit": "2f7467be23b38437def4fc8309ede584ebf13ec5",
+      "computedHash": "a135b7610cc831efd927f9679413b1cbdc3df13f5fb552721e6e6b4d9adc80b0",
+      "installMode": "copy",
+      "skillPath": "skills/asd-ste100-indonesian/SKILL.md",
+      "source": "jshsinaga/asd-ste100-indonesian-skill",
+      "sourceType": "github"
     }
   },
   "version": 2
