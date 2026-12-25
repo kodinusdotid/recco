@@ -417,6 +417,11 @@ fn el(factory: &str, name: Option<&str>) -> Result<gst::Element, String> {
         .map_err(|e| format!("elemen {factory} tidak tersedia: {e}"))
 }
 
+/// Batas byte antrean frame mentah. Tanpa batas ini, 2 s frame 1080p60 BGRx saja sudah sekitar 1 GB saat encoder
+/// tertinggal.
+const RAW_QUEUE_BYTES: u32 = 256 * 1024 * 1024;
+const ENCODER_QUEUE_BYTES: u32 = 128 * 1024 * 1024;
+
 fn queue(name: &str, max_time: Duration) -> Result<gst::Element, String> {
     let q = el("queue", Some(name))?;
     q.set_property("max-size-buffers", 0u32);
@@ -547,6 +552,7 @@ pub(crate) fn build(
     // --- Video
     let vcrop = el("videocrop", Some("vcrop"))?;
     let vq = queue("vq", Duration::from_secs(2))?;
+    vq.set_property("max-size-bytes", RAW_QUEUE_BYTES);
     let vconv = el("videoconvert", None)?;
     let vrate = el("videorate", None)?;
     let vscale = el("videoscale", None)?;
@@ -570,6 +576,7 @@ pub(crate) fn build(
     vproc_q.set_property("max-size-time", 0u64);
     let vtee = el("tee", Some("vtee"))?;
     let venc_q = queue("venc_q", Duration::from_secs(2))?;
+    venc_q.set_property("max-size-bytes", ENCODER_QUEUE_BYTES);
     let venc = make_video_encoder(&v.id, req.video_bitrate_kbps, req.fps)?;
     let vmux_q = queue("vmux_q", Duration::from_secs(3))?;
     let mux = el("matroskamux", Some("mux"))?;
@@ -888,9 +895,9 @@ fn add_preview(
             })
             .build(),
     );
-    p.add_many([&q, &rate, &conv, &scale, &caps, &sink])
+    p.add_many([&q, &rate, &scale, &conv, &caps, &sink])
         .map_err(|e| e.to_string())?;
-    gst::Element::link_many([tee, &q, &rate, &conv, &scale, &caps, &sink])
+    gst::Element::link_many([tee, &q, &rate, &scale, &conv, &caps, &sink])
         .map_err(|e| format!("link pratinjau: {e}"))
 }
 
