@@ -201,9 +201,31 @@ pub fn make_video_encoder(id: &str, bitrate_kbps: u32, fps: u32) -> Result<gst::
             set_if(&el, "bitrate", &kbps);
             set_if(&el, "key-int-max", &gop);
             set_if(&el, "rate-control", "cbr");
+            // Sebagian GPU (mis. `vah264lpenc` pada Intel) hanya mendukung CQP, yang mengabaikan bitrate. Tanpa ini
+            // pilihan kualitas video tidak berpengaruh.
+            if uses_cqp(&el) {
+                let qp = cqp_for(bitrate_kbps).to_string();
+                set_if(&el, "qpi", &qp);
+                set_if(&el, "qpp", &qp);
+            }
         }
     }
     Ok(el)
+}
+
+fn uses_cqp(el: &gst::Element) -> bool {
+    el.find_property("rate-control").is_some()
+        && gst::glib::EnumValue::from_value(&el.property_value("rate-control"))
+            .is_some_and(|(_, v)| v.nick() == "cqp")
+}
+
+/// QP pengganti bitrate (lebih kecil = lebih tajam), mengikuti tiga pilihan kualitas: 16, 8, dan 4 Mbps.
+fn cqp_for(bitrate_kbps: u32) -> u32 {
+    match bitrate_kbps {
+        16_000.. => 18,
+        8_000.. => 22,
+        _ => 28,
+    }
 }
 
 /// Parser setelah encoder H.264/H.265. Encoder perangkat keras (mis. `vah264lpenc`) hanya mengeluarkan
@@ -442,6 +464,12 @@ pub const SOFTWARE_ONLY: ProbeSpec = ProbeSpec {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn higher_quality_choice_means_lower_qp() {
+        assert!(cqp_for(16_000) < cqp_for(8_000));
+        assert!(cqp_for(8_000) < cqp_for(4_000));
+    }
 
     #[test]
     fn set_if_ignores_bad_values_instead_of_panicking() {
